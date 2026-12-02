@@ -2848,7 +2848,7 @@
           name: name || velaExtractDomain(location.href),
           username: user,
           password: pw,
-          url: location.href
+          url: location.origin
         };
         if (isUpdate) {
           payload.item_id = updateLogin.id;
