@@ -94,6 +94,38 @@ pub async fn add_item(state: &Arc<AppState>, item: VaultItem) -> Result<VaultIte
     Ok(new_item)
 }
 
+/// Serializes background share pushes, so an older edit can never reach the
+/// server after a newer one.
+static SHARE_PUSH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Pushes `item_id`'s current contents to its share recipients in the
+/// background, so saving an edit doesn't wait on a server round trip.
+///
+/// Each push runs under [`SHARE_PUSH_LOCK`] and reads the item from the vault
+/// once it holds the lock, not from a snapshot taken when it was queued. Two
+/// quick edits therefore push in order, and the last push always carries the
+/// newest version. A locked vault (item gone) or a missing session token ends
+/// the push quietly, as the inline call did.
+fn spawn_sent_share_update(state: Arc<AppState>, item_id: String) {
+    let push = async move {
+        let _guard = SHARE_PUSH_LOCK.lock().await;
+        let Some(item) = state.vault.read().get_item(&item_id).cloned() else {
+            return;
+        };
+        if let Err(e) = crate::sharing::push_sent_share_update_inner(&state, &item).await {
+            tracing::warn!("Failed to push shared item update: {e}");
+        }
+    };
+    match tokio::runtime::Handle::try_current() {
+        Ok(handle) => {
+            handle.spawn(push);
+        }
+        // The HTTP client needs a tokio reactor; without one the push would
+        // panic, so skip it and say so.
+        Err(_) => tracing::warn!("No tokio runtime — shared item update not pushed"),
+    }
+}
+
 pub async fn update_item(state: &Arc<AppState>, item: VaultItem) -> Result<VaultItem, String> {
     // See add_item: without this, a locked vault silently drops the update
     // (save_vault no-ops) while still returning success.
@@ -150,7 +182,9 @@ pub async fn update_item(state: &Arc<AppState>, item: VaultItem) -> Result<Vault
         vault.update_item(updated.clone());
         Ok((updated, item_type))
     })?;
-    let _ = crate::sharing::push_sent_share_update_inner(state, &updated).await;
+    // Off the save path: the edit is already persisted, and the dialog
+    // shouldn't stay open for a server round trip.
+    spawn_sent_share_update(state.clone(), updated.id().to_string());
 
     record_audit_event(state, AuditAction::ItemUpdated { item_type });
 

@@ -14,10 +14,11 @@
 //! exposes no public "run this closure on the main thread" primitive to
 //! bridge from an arbitrary thread. So this type does what every other
 //! cross-thread hop in this codebase does (the ksni tray, see `tray.rs`):
-//! sends a plain `std::sync::mpsc` message that `main.rs` drains from a
-//! `cx.spawn` poll loop running on gpui's own executor.
+//! sends a message on an unbounded `futures` channel that `main.rs` awaits
+//! from a `cx.spawn` task on gpui's own executor. Awaiting (rather than
+//! polling on a timer) delivers each command as soon as it is sent.
 
-use std::sync::mpsc::Sender;
+use futures::channel::mpsc::UnboundedSender as Sender;
 use std::sync::Arc;
 
 use gpui::{App, Global};
@@ -101,7 +102,7 @@ impl Host for GpuiHost {
     }
 
     fn focus_main_window(&self) {
-        let _ = self.tx.send(HostCommand::FocusMainWindow);
+        let _ = self.tx.unbounded_send(HostCommand::FocusMainWindow);
     }
 
     fn app_identifier(&self) -> String {
@@ -109,18 +110,18 @@ impl Host for GpuiHost {
     }
 
     fn open_quick_search(&self) {
-        let _ = self.tx.send(HostCommand::OpenQuickSearch);
+        let _ = self.tx.unbounded_send(HostCommand::OpenQuickSearch);
     }
 
     fn notify_vault_items_changed(&self) {
-        let _ = self.tx.send(HostCommand::VaultItemsChanged);
+        let _ = self.tx.unbounded_send(HostCommand::VaultItemsChanged);
         // Keep the Windows OS autofill cache in step with the vault
         // (debounced inside core; a no-op off Windows).
         vela_desktop_core::commands::provider::schedule_autofill_sync(self.state());
     }
 
     fn show_toast(&self, message: &str) {
-        let _ = self.tx.send(HostCommand::ShowToast(message.to_string()));
+        let _ = self.tx.unbounded_send(HostCommand::ShowToast(message.to_string()));
     }
 
     /// Ask the human to approve or deny, and wait for the answer.
@@ -134,7 +135,7 @@ impl Host for GpuiHost {
         let (tx, rx) = std::sync::mpsc::channel();
         if self
             .tx
-            .send(HostCommand::ConfirmPresence {
+            .unbounded_send(HostCommand::ConfirmPresence {
                 title: title.to_string(),
                 prompt: prompt.to_string(),
                 reply: tx,
