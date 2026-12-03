@@ -176,6 +176,9 @@ function buildBrowser(browser) {
   copyRecursive(join(ROOT, "src", "shared", "fonts"), join(browserDist, "shared", "fonts"));
   copyFileSync(join(ROOT, "src", "shared", "instrument-ui.js"), join(browserDist, "shared", "instrument-ui.js"));
   copyFileSync(join(ROOT, "src", "shared", "instrument-fonts.css"), join(browserDist, "shared", "instrument-fonts.css"));
+  // The manifest's content scripts and the popup/manager pages load these.
+  copyFileSync(join(ROOT, "src", "shared", "i18n.js"), join(browserDist, "shared", "i18n.js"));
+  copyFileSync(join(ROOT, "src", "shared", "boot.js"), join(browserDist, "shared", "boot.js"));
   copyRecursive(join(ROOT, "_locales"), join(browserDist, "_locales"));
   copyRecursive(join(ROOT, "icons"), join(browserDist, "icons"));
 
