@@ -6,7 +6,7 @@
 //! belongs to the live serializer integration. Validation is for new writes,
 //! not a reason to discard a newer client's data during decode.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_casefold::UnicodeCaseFold;
@@ -519,8 +519,8 @@ pub struct Folder {
     pub name: String,
     pub parent_id: Option<Uuid>,
     pub revision: OrganizationRevision,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
     #[serde(flatten)]
     pub extra: ExtraProperties,
 }
@@ -531,8 +531,8 @@ pub struct Tag {
     pub id: Uuid,
     pub name: String,
     pub revision: OrganizationRevision,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
     #[serde(flatten)]
     pub extra: ExtraProperties,
 }
@@ -588,7 +588,7 @@ impl OrganizationData {
         name: &str,
         parent_id: Option<Uuid>,
         device: &str,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<Uuid> {
         let name = normalized_name(name)?;
         self.check_folder_name(&name, parent_id, None)?;
@@ -616,7 +616,7 @@ impl OrganizationData {
         id: Uuid,
         name: &str,
         device: &str,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<()> {
         let existing = self.folder(id).ok_or(ValidationError("Folder not found"))?;
         let name = normalized_name(name)?;
@@ -638,7 +638,7 @@ impl OrganizationData {
         id: Uuid,
         parent: Option<Uuid>,
         device: &str,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<()> {
         let existing = self.folder(id).ok_or(ValidationError("Folder not found"))?;
         self.check_folder_name(&existing.name, parent, Some(id))?;
@@ -712,7 +712,7 @@ impl OrganizationData {
         Ok(())
     }
 
-    pub fn create_tag(&mut self, name: &str, device: &str, now: DateTime<Utc>) -> Result<Uuid> {
+    pub fn create_tag(&mut self, name: &str, device: &str, now: Timestamp) -> Result<Uuid> {
         let name = normalized_name(name)?;
         self.check_tag_name(&name, None)?;
         let revision = OrganizationRevision {
@@ -737,7 +737,7 @@ impl OrganizationData {
         id: Uuid,
         name: &str,
         device: &str,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<()> {
         let name = normalized_name(name)?;
         self.check_tag_name(&name, Some(id))?;
@@ -770,7 +770,7 @@ impl OrganizationData {
 
     /// Caller must persist the organization and changed item assignments in one
     /// vault transaction. This method does not delete credential items.
-    pub fn delete_folder(&mut self, id: Uuid, device: &str, now: DateTime<Utc>) -> Result<()> {
+    pub fn delete_folder(&mut self, id: Uuid, device: &str, now: Timestamp) -> Result<()> {
         self.folder(id).ok_or(ValidationError("Folder not found"))?;
         let parent = self.display_parents().get(&id).copied().flatten();
         // Preflight all child revisions before changing anything.

@@ -9,7 +9,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-chrono = "0.4"
+jiff = "1"
 psl = "2"
 serde_json = "1"
 url = "2"

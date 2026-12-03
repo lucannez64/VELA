@@ -1,10 +1,10 @@
-use chrono::{DateTime, Utc};
+use jiff::{SignedDuration, Timestamp};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use uuid::Uuid;
 use vela_core::rich_items::*;
 
-fn now() -> DateTime<Utc> {
+fn now() -> Timestamp {
     "2026-10-20T10:00:00Z".parse().unwrap()
 }
 
@@ -205,9 +205,9 @@ fn concurrent_renames_converge_regardless_of_clock_and_merge_order() {
         .unwrap();
     let mut a = base.clone();
     let mut b = base.clone();
-    a.rename_folder(id, "A", "a", now() + chrono::Duration::days(2))
+    a.rename_folder(id, "A", "a", now() + SignedDuration::from_hours(48))
         .unwrap();
-    b.rename_folder(id, "B", "b", now() - chrono::Duration::days(2))
+    b.rename_folder(id, "B", "b", now() - SignedDuration::from_hours(48))
         .unwrap();
     let merged = a.merged(&b).unwrap();
     assert_eq!(merged.folder(id).unwrap().name, "B");
