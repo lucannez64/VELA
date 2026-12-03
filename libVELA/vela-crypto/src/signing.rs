@@ -38,8 +38,8 @@ use ed25519_dalek::{
 };
 use fips204::ml_dsa_87::{self, PrivateKey as MlDsaSk, PublicKey as MlDsaVk};
 use fips204::traits::{SerDes, Signer as _, Verifier as _};
-use rand_core::OsRng;
-use zeroize::ZeroizeOnDrop;
+use rand_core::{OsRng, RngCore};
+use zeroize::{ZeroizeOnDrop, Zeroizing};
 
 // ── Byte-length constants (FIPS 204, Table 1; Curve25519 spec) ───────────────
 
@@ -168,7 +168,11 @@ pub fn generate_keypair() -> Result<(HybridVerifyingKey, HybridSigningKey)> {
         .map_err(|e| VelaError::SigningError(format!("ML-DSA keygen: {e:?}")))?;
 
     // Ed25519 keygen
-    let ed25519_sk = Ed25519Sk::generate(&mut OsRng);
+    // ed25519-dalek 3 takes a rand_core 0.10 RNG; filling the 32-byte seed
+    // from the OS CSPRNG is exactly what `SigningKey::generate` does.
+    let mut ed25519_seed = Zeroizing::new([0u8; 32]);
+    OsRng.fill_bytes(ed25519_seed.as_mut());
+    let ed25519_sk = Ed25519Sk::from_bytes(&ed25519_seed);
     let ed25519_vk = ed25519_sk.verifying_key();
 
     let vk = HybridVerifyingKey {

@@ -40,7 +40,6 @@ use ml_kem::{
     },
     Kem, KeyExport, KeyInit, MlKem1024, TryKeyInit,
 };
-use rand_core::OsRng;
 use sha2::{Digest, Sha256};
 use x25519_dalek::{EphemeralSecret, PublicKey as X25519PublicKey, StaticSecret};
 use zeroize::{ZeroizeOnDrop, Zeroizing};
@@ -108,7 +107,7 @@ impl std::fmt::Debug for SharedSecret {
 /// Generate a fresh hybrid keypair.
 pub fn generate_keypair() -> (HybridPublicKey, HybridSecretKey) {
     let (mlkem_dk, mlkem_ek) = MlKem1024::generate_keypair();
-    let x25519_sk = StaticSecret::random_from_rng(OsRng);
+    let x25519_sk = StaticSecret::random();
     let x25519_pk = X25519PublicKey::from(&x25519_sk);
 
     let pk = HybridPublicKey {
@@ -131,7 +130,7 @@ pub fn encapsulate(pk: &HybridPublicKey) -> Result<(HybridCapsule, SharedSecret)
     let (mlkem_ct, mlkem_ss) = pk.mlkem_ek.encapsulate();
 
     // X25519 ephemeral DH
-    let x25519_esk = EphemeralSecret::random_from_rng(OsRng);
+    let x25519_esk = EphemeralSecret::random();
     let x25519_epk = X25519PublicKey::from(&x25519_esk);
     let x25519_ss = x25519_esk.diffie_hellman(&pk.x25519_pk);
     if !x25519_ss.was_contributory() {
