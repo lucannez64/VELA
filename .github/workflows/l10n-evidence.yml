@@ -1,0 +1,144 @@
+name: l10n-evidence
+
+# Temporary, evidence-only workflow for PR #195 (French translation). It lives
+# only on the l10n-evidence-195 branch, which is never merged. It builds the
+# apps that cannot be built on the author's laptop and captures the iOS
+# screens in French.
+on:
+  push:
+    branches: [l10n-evidence-195]
+    paths: [".github/workflows/l10n-evidence.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: l10n-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-fr:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: libVELA/vela-apple-bridge -> ../../target
+      - name: Build VelaCore.xcframework
+        run: bash libVELA/vela-apple-bridge/build-xcframework.sh
+      - name: Generate Xcode project
+        working-directory: iosVELA
+        run: brew install xcodegen && xcodegen generate
+      - name: Build for the simulator
+        working-directory: iosVELA
+        run: |
+          set -x
+          UDID=$(xcrun simctl list devices available | grep -m1 'iPhone' | grep -oiE '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}')
+          test -n "$UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcodebuild build -project VELA.xcodeproj -scheme VELA -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Screenshot every seeded screen in French and English
+        working-directory: iosVELA
+        run: |
+          set -x
+          APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name 'VELA.app' | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl status_bar "$UDID" override --time 9:41 || true
+          mkdir -p screens/fr screens/en
+          # Same seeded surfaces as ios-app.yml. -AppleLanguages picks the app
+          # language for this launch only, like the per-app language setting.
+          shot() {
+            lang=$1; shift
+            SIMCTL_CHILD_VELA_DEMO=1 SIMCTL_CHILD_VELA_TAB="$2" SIMCTL_CHILD_VELA_THEME="$3" \
+              SIMCTL_CHILD_VELA_OPEN="${4:-}" SIMCTL_CHILD_VELA_SHEET="${5:-}" \
+              SIMCTL_CHILD_VELA_ROUTE="${6:-}" SIMCTL_CHILD_VELA_DEMO_RICH=1 \
+              xcrun simctl launch "$UDID" com.vela.vault -AppleLanguages "($lang)" -AppleLocale "${lang}_FR"
+            sleep 7
+            xcrun simctl io "$UDID" screenshot "screens/$lang/$1.png"
+            xcrun simctl terminate "$UDID" com.vela.vault || true
+          }
+          for lang in fr en; do
+            shot $lang overview overview night
+            shot $lang vault vault night
+            shot $lang generate generate night
+            shot $lang more more night
+            shot $lang detail-login vault night Proton
+            shot $lang detail-card vault night "Everyday Visa"
+            shot $lang detail-identity vault night "Personal identity"
+            shot $lang detail-rich vault night GitHub
+            shot $lang add-sheet vault night "" add
+            shot $lang collections more night "" "" collections
+            shot $lang settings more night "" settings
+          done
+          # Without the seed the demo vault is locked.
+          xcrun simctl launch "$UDID" com.vela.vault -AppleLanguages "(fr)" -AppleLocale fr_FR
+          sleep 6
+          xcrun simctl io "$UDID" screenshot screens/fr/lock.png
+          ls -la screens/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-screens
+          path: iosVELA/screens
+
+  android-apk:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: "26.3.11579264"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Install Android NDK
+        run: |
+          sdkmanager "ndk;${NDK_VERSION}"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: libVELA/vela-android-bridge
+      - name: Build debug APK
+        working-directory: androidVELA
+        run: chmod +x ./gradlew && ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-debug-apk
+          path: androidVELA/app/build/outputs/apk/debug/*.apk
+
+  tauri-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libssl-dev libudev-dev libxdo-dev libsoup-3.0-dev libdbus-1-dev pkg-config
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - name: Build frontend
+        working-directory: desktopVELA
+        run: bun install --frozen-lockfile && bun run build
+      - name: Build the Tauri app (debug)
+        working-directory: desktopVELA
+        run: cargo build -p vela-desktop
+      - name: Collect binary
+        run: |
+          BIN=$(find . -path '*/target/debug/vela-desktop' -type f | head -1)
+          test -n "$BIN"
+          mkdir -p out && cp "$BIN" out/vela-tauri
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tauri-linux-debug
+          path: out/vela-tauri
