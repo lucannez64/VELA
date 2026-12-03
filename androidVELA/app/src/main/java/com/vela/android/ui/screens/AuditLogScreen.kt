@@ -56,6 +56,19 @@ private fun kindOf(type: String): ActivityKind = when {
     else -> ActivityKind.Security
 }
 
+// Item events record the item type id (VaultItemType name, lowercased) as their
+// detail; show its label instead. Other details are data and stay as they are.
+@Composable
+private fun detailOf(actionType: String, detail: String): String =
+    if (!actionType.startsWith("item_")) detail else when (detail) {
+        "login" -> stringResource(R.string.item_type_login)
+        "creditcard" -> stringResource(R.string.item_type_card)
+        "securenote" -> stringResource(R.string.item_type_note)
+        "identity" -> stringResource(R.string.item_type_identity)
+        "passkey" -> stringResource(R.string.item_type_passkey)
+        else -> detail
+    }
+
 @Composable
 private fun labelOf(type: String): String = when (type) {
     "vault_unlocked" -> stringResource(R.string.audit_event_vault_unlocked)
@@ -207,7 +220,7 @@ private fun ActivityEntryRow(entry: AuditEntry, kind: ActivityKind, timeFormat: 
         Column(Modifier.weight(1f)) {
             Text(labelOf(entry.actionType), fontSize = 14.sp, color = VelaColors.TextPrimary)
             entry.detail?.takeIf { it.isNotBlank() }?.let {
-                Text(it, fontSize = 12.sp, color = VelaColors.TextMuted, modifier = Modifier.padding(top = 2.dp))
+                Text(detailOf(entry.actionType, it), fontSize = 12.sp, color = VelaColors.TextMuted, modifier = Modifier.padding(top = 2.dp))
             }
             Text(entry.deviceName, fontSize = 11.sp, color = Ink.faint, modifier = Modifier.padding(top = 3.dp))
         }

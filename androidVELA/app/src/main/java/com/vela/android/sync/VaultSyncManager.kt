@@ -70,7 +70,7 @@ class VaultSyncManager(
 
     fun <T> withAuthenticatedClient(block: (AndroidVelaApiClient, String) -> T): T {
         val settings = settingsStore.settings.value
-        require(settings.serverUrl.isNotBlank()) { "Server URL is not configured" }
+        require(settings.serverUrl.isNotBlank()) { context.getString(R.string.sync_server_url_missing) }
         // A durable token with no readable pin would otherwise be used against
         // a fresh empty baseline namespace. Refuse before any request.
         requireSyncBaselineAccount(settings.bearerToken.isNotBlank(), identityStore.load()?.userId)
@@ -216,7 +216,7 @@ class VaultSyncManager(
         recoverySetupMutex.withLock {
             check(security.session.value.unlocked) { "Unlock VELA before setting up recovery" }
             val settings = settingsStore.settings.value
-            require(settings.serverUrl.isNotBlank()) { "Server URL is not configured" }
+            require(settings.serverUrl.isNotBlank()) { context.getString(R.string.sync_server_url_missing) }
             val accountId = identityStore.load()?.userId
                 ?: error("Register with the server before setting up recovery")
             val client = AndroidVelaApiClient(settings.serverUrl, context)

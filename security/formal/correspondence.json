@@ -247,7 +247,7 @@
         "androidVELA/app/src/main/java/com/vela/android/sync/IdentityBinding.kt": "65090bf53387762ac4bbc59a2928ae8bdf7a38b190d0ca0135e2745b5bc1bbd2",
         "androidVELA/app/src/main/java/com/vela/android/sync/ServerIdentityStore.kt": "dbe7578dd82e2061f2b9a02bcc2c5f94e01dffa5313b04a7edc291cba96bdc11",
         "androidVELA/app/src/main/java/com/vela/android/sync/SyncSettingsStore.kt": "a57b7469a518889d98c303e5aa8cdf37921e33c75dc1615cfb8866c6eb75f478",
-        "androidVELA/app/src/main/java/com/vela/android/sync/VaultSyncManager.kt": "ea94eba4b9a181a35c66d4881d19470766e012507a75f5ad366a1069f338e14d",
+        "androidVELA/app/src/main/java/com/vela/android/sync/VaultSyncManager.kt": "cf1521cafe503442ba852524d2b10454eb2ef9d57544a5d53f95dd05e6698db7",
         "androidVELA/app/src/test/java/com/vela/android/core/AdmittedChunkFailureTest.kt": "195f445ec527f09b06b753eabd9a5373befd02b6e6ec2bb09a77ddace1b73833",
         "androidVELA/app/src/test/java/com/vela/android/core/LocalVaultAdmissionTest.kt": "4c7525c0075f0019e10be8e5fbecc9c0ac8fb4984ca4445f204a86f5d527814e",
         "androidVELA/app/src/test/java/com/vela/android/security/EncryptedVaultStoreTest.kt": "3bcb81314c68c915459eb560b484948a199949c38583b3a3cb107429c7acaff9",

@@ -378,6 +378,7 @@
     <string name="devices_web_access">Web access</string>
     <string name="devices_refresh">Refresh</string>
     <string name="devices_error_load">Failed to load devices</string>
+    <string name="sync_server_url_missing">Server URL is not configured</string>
     <plurals name="devices_count">
         <item quantity="one">%1$d device</item>
         <item quantity="other">%1$d devices</item>
