@@ -6,8 +6,8 @@
 //! whole ceremony is exercised without any live site.
 
 use super::*;
-use rsa::pkcs1v15::DecryptingKey;
-use rsa::traits::{PublicKeyParts, RandomizedDecryptor};
+use rsa::traits::PublicKeyParts;
+use rsa::Generate as _;
 use wiremock::matchers::{body_string_contains, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -444,8 +444,8 @@ fn steam_recipe(server: &MockServer) -> LoginRecipe {
 
 /// Mount the RSA-key fetch: the Web API answers it as plain JSON.
 async fn mount_steam_key(server: &MockServer, private: &rsa::RsaPrivateKey) {
-    let n = private.n().to_str_radix(16);
-    let e = private.e().to_str_radix(16);
+    let n = private.n().to_string_radix_vartime(16);
+    let e = private.e().to_string_radix_vartime(16);
     Mock::given(method("GET"))
         .and(path("/IAuthenticationService/GetPasswordRSAPublicKey/v1/"))
         .respond_with(
@@ -523,8 +523,8 @@ async fn assert_begin_auth_carried_the_plaintext_encrypted(
     let ciphertext = base64::engine::general_purpose::STANDARD
         .decode(&encrypted_b64)
         .expect("the password must be base64 of the RSA ciphertext");
-    let decrypted = DecryptingKey::new(private.clone())
-        .decrypt_with_rng(&mut OsRng, &ciphertext)
+    let decrypted = private
+        .pkcs1v15_decrypt(&ciphertext)
         .expect("the ciphertext must decrypt");
     assert_eq!(String::from_utf8(decrypted).unwrap(), PASSWORD);
 }
@@ -566,7 +566,7 @@ async fn mount_finalize(server: &MockServer, transfer_info: serde_json::Value) {
 #[tokio::test]
 async fn steam_login_encrypts_the_password_in_the_core_and_completes() {
     let server = MockServer::start().await;
-    let private = rsa::RsaPrivateKey::new(&mut OsRng, 2048).unwrap();
+    let private = rsa::RsaPrivateKey::generate();
     mount_steam_key(&server, &private).await;
     mount_begin_auth(&server, "1", begin_auth_response(false)).await;
     mount_poll(&server, poll_success_response()).await;
@@ -606,7 +606,7 @@ async fn steam_login_encrypts_the_password_in_the_core_and_completes() {
 #[tokio::test]
 async fn steam_login_answers_a_device_code_inside_the_same_approval() {
     let server = MockServer::start().await;
-    let private = rsa::RsaPrivateKey::new(&mut OsRng, 2048).unwrap();
+    let private = rsa::RsaPrivateKey::generate();
     mount_steam_key(&server, &private).await;
     mount_begin_auth(&server, "1", begin_auth_response(true)).await;
     // The guard-code submission is accepted...
@@ -659,7 +659,7 @@ async fn steam_login_answers_a_device_code_inside_the_same_approval() {
 #[tokio::test]
 async fn steam_login_reports_a_wrong_password_honestly() {
     let server = MockServer::start().await;
-    let private = rsa::RsaPrivateKey::new(&mut OsRng, 2048).unwrap();
+    let private = rsa::RsaPrivateKey::generate();
     mount_steam_key(&server, &private).await;
     // Steam answers the session begin with EResult 5 = InvalidPassword.
     mount_begin_auth(&server, "5", Vec::new()).await;

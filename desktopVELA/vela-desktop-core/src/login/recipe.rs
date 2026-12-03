@@ -33,10 +33,7 @@
 
 use base64::Engine;
 use once_cell::sync::Lazy;
-use rand_core::OsRng;
-use rsa::pkcs1v15::EncryptingKey;
-use rsa::traits::RandomizedEncryptor;
-use rsa::{BigUint, RsaPublicKey};
+use rsa::{BoxedUint, RsaPublicKey};
 
 use super::*;
 
@@ -846,25 +843,19 @@ const USER_AGENT_STEAM: &str = concat!(
 /// Steam hands out a fresh modulus/exponent per request and expects the
 /// password encrypted with them; the modern Web API takes the ciphertext as
 /// base64 (the classic form took hex). Done with the audited `rsa` crate —
-/// this is not hand-rolled big-number code — and the random padding is
-/// sourced from `OsRng`.
-///
-/// The `rsa` 0.9 line carries RUSTSEC-2023-0071 (the "Marvin Attack", a timing
-/// side-channel in PKCS#1 v1.5 *decryption*). It is accepted for this call
-/// site deliberately: the private key never exists in this process, so the
-/// decryption oracle the advisory describes is not reachable — only the
-/// public-key encryption path is used. See the entry in
-/// `security/deny.toml`.
+/// this is not hand-rolled big-number code — and the random padding comes
+/// from the operating system RNG (`rsa`'s default `getrandom` feature).
+/// rsa 0.10 fixes RUSTSEC-2023-0071; this path only ever encrypts anyway.
+/// The key is public, so its hex is parsed in variable time.
 fn rsa_encrypt_pkcs1v15(password: &str, modulus_hex: &str, exponent_hex: &str) -> Result<String, String> {
-    let modulus = BigUint::parse_bytes(modulus_hex.trim().as_bytes(), 16)
-        .ok_or_else(|| "Steam sent an RSA modulus that was not hex".to_string())?;
-    let exponent = BigUint::parse_bytes(exponent_hex.trim().as_bytes(), 16)
-        .ok_or_else(|| "Steam sent an RSA exponent that was not hex".to_string())?;
+    let modulus = BoxedUint::from_str_radix_vartime(modulus_hex.trim(), 16)
+        .map_err(|_| "Steam sent an RSA modulus that was not hex".to_string())?;
+    let exponent = BoxedUint::from_str_radix_vartime(exponent_hex.trim(), 16)
+        .map_err(|_| "Steam sent an RSA exponent that was not hex".to_string())?;
     let public = RsaPublicKey::new(modulus, exponent)
         .map_err(|e| format!("Steam's RSA key was unusable: {e}"))?;
-    let encrypting = EncryptingKey::new(public);
-    let encrypted = encrypting
-        .encrypt_with_rng(&mut OsRng, password.as_bytes())
+    let encrypted = public
+        .pkcs1v15_encrypt(password.as_bytes())
         .map_err(|e| format!("could not encrypt the password: {e}"))?;
     Ok(base64::engine::general_purpose::STANDARD.encode(encrypted))
 }
