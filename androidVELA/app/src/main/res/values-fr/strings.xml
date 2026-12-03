@@ -378,6 +378,7 @@
     <string name="devices_web_access">Accès web</string>
     <string name="devices_refresh">Actualiser</string>
     <string name="devices_error_load">Impossible de charger les appareils</string>
+    <string name="sync_server_url_missing">Aucune URL de serveur n’est configurée</string>
     <plurals name="devices_count">
         <item quantity="one">%1$d appareil</item>
         <item quantity="other">%1$d appareils</item>

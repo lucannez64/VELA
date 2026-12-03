@@ -6,6 +6,18 @@ import FaviconIcon from '../components/FaviconIcon';
 import RichItemDetails from '../components/RichItemDetails';
 import { t } from '../i18n';
 
+// The subtitle shows the item type; item_type itself is an untranslated id.
+function itemTypeLabel(type: string): string {
+  switch (type) {
+    case 'login': return t('addItem.type.login');
+    case 'creditCard': return t('addItem.type.card');
+    case 'secureNote': return t('addItem.type.secureNote');
+    case 'identity': return t('addItem.type.identity');
+    case 'passkey': return t('addItem.type.passkey');
+    default: return type;
+  }
+}
+
 interface Props {
   item: VaultItem;
   onEdit?: () => void;
@@ -171,7 +183,7 @@ export default function ItemDetail({ item, onEdit, paused = false }: Props) {
               <h1 className="font-headline text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight mb-1 [overflow-wrap:anywhere] leading-tight">{item.name}</h1>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="w-2 h-2 shrink-0 rounded-full bg-primary"></span>
-                <p className="text-on-surface-variant font-label text-xs tracking-wider uppercase">{t('itemDetail.zeroKnowledge', { type: item.item_type })}</p>
+                <p className="text-on-surface-variant font-label text-xs tracking-wider uppercase">{t('itemDetail.zeroKnowledge', { type: itemTypeLabel(item.item_type) })}</p>
                 {isReceivedShare && (
                   <span className="ml-2 px-2 py-0.5 rounded bg-on-secondary-container/20 text-[10px] text-secondary font-label font-bold uppercase tracking-widest">{t('itemDetail.sharedWithYou')}</span>
                 )}

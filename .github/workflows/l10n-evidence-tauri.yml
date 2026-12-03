@@ -1,0 +1,36 @@
+name: l10n-evidence-tauri
+
+# Evidence-only Tauri Linux build for PR #195. Lives only on l10n-evidence-195.
+on:
+  push:
+    branches: [l10n-evidence-195]
+    paths: [".github/workflows/l10n-evidence-tauri.yml"]
+  workflow_dispatch:
+
+jobs:
+  tauri-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libssl-dev libudev-dev libxdo-dev libsoup-3.0-dev libdbus-1-dev pkg-config
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - name: Build frontend
+        working-directory: desktopVELA
+        run: bun install --frozen-lockfile && bun run build
+      - name: Build the Tauri app (debug)
+        working-directory: desktopVELA
+        run: cargo build -p vela-desktop
+      - name: Collect binary
+        run: |
+          BIN=$(find . -path '*/target/debug/vela-desktop' -type f | head -1)
+          test -n "$BIN"
+          mkdir -p out && cp "$BIN" out/vela-tauri
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tauri-linux-debug
+          path: out/vela-tauri

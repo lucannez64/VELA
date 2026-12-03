@@ -69,7 +69,7 @@ impl InstrumentShell {
         for (id, label, glyph, active) in [
             (
                 "dock-overview",
-                tr(Key::NavOverview),
+                tr(Key::DockOverview),
                 "dashboard",
                 self.view == View::Overview,
             ),
