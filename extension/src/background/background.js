@@ -1201,7 +1201,15 @@ async function handleSaveCredentials(data, sender, sendResponse) {
         return;
       }
     }
-    const response = await sendNativeMessage({ action: "saveCredentials", ...data });
+    // Store the site, not the page: a full href carries paths, query strings
+    // and fragments (session ids, reset tokens, tracking params) that must
+    // not land in the vault and make the entry overly specific.
+    const origin = safeUrlOrigin(data?.url || "");
+    if (!origin) {
+      sendResponse({ success: false, error: "Unsupported URL" });
+      return;
+    }
+    const response = await sendNativeMessage({ action: "saveCredentials", ...data, url: origin });
     if (response && response.success) {
       sendResponse({ success: true });
     } else {
