@@ -11,7 +11,7 @@
         "security/formal/m19c_share_v1_baseline.spthy": "5e42bb07a3c6bfddeb4467736edbab9c8d89d12f8795907dbdefdcf82fed9b57",
         "desktopVELA/vela-desktop-core/src/lib.rs": "fc669ad646ca899e39cff2891e06d2f0d4d47d3332b610464ee9aecff7caa856",
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
-        "desktopVELA/Cargo.lock": "2239987b693143ca1ee3d3ec6d03edd0dba7f3863e8ca1f6c4d0847b2ba02b98"
+        "desktopVELA/Cargo.lock": "20a897fce58cd5f000b6a1bc33c3dbdf66fed6f5f3dbbb34de5c3ae98064460a"
       }
     },
     {
@@ -52,8 +52,8 @@
         "desktopVELA/vela-desktop-core/src/sharing.rs": "f9abad7b79de948bdfbdc3453636c3d2162d08880eaf34a132fe753834d3c3ba",
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
         "desktopVELA/vela-desktop-core/src/lib.rs": "fc669ad646ca899e39cff2891e06d2f0d4d47d3332b610464ee9aecff7caa856",
-        "desktopVELA/vela-desktop-core/Cargo.toml": "f213f083ac9a00e39509ebc999d6f122ad8990147e57b3d9a0c18b6dbae3224b",
-        "desktopVELA/Cargo.lock": "2239987b693143ca1ee3d3ec6d03edd0dba7f3863e8ca1f6c4d0847b2ba02b98",
+        "desktopVELA/vela-desktop-core/Cargo.toml": "f5de02a7f166438091485a093a6f8b83bcc39ed493fcbc6a8439053e778588e0",
+        "desktopVELA/Cargo.lock": "20a897fce58cd5f000b6a1bc33c3dbdf66fed6f5f3dbbb34de5c3ae98064460a",
         "security/formal/m28-trace-equivalence/M28TraceEquivalence.fst": "2e049ca0404d910891e88f33a144b3367204cb4b4130214123d01e197ca7b7a1",
         "security/formal/m28-trace-equivalence/README.md": "82efbc8111e9b22088f08f41266e82cb04ca5e45c26294c568d517cac0cfe8cd",
         "security/formal/m28-trace-equivalence/verify.sh": "7a9ab7652daf691fa3fc7220f7da6f0f47b308620e3a56fc885f8df13b10e958",
@@ -260,10 +260,10 @@
         "iosVELA/Sources/AccountViewModel.swift": "a7cef9587b3ba9bc8b8c2623198f2aa398cfbb6ff51d4b7bc35c39403d8872e6",
         "iosVELA/Sources/VaultViewModel.swift": "52995eb00768e9a5f8e7e9b0d2dd3c5538926c3ec2da2409e82328b03b90ae6a",
         "iosVELA/Tests/Phase4Tests.swift": "01d4e994f04ef5500fda0859c5c9030079bae4d2a14d56b560e5a87ffac11d36",
-        "libVELA/vela-android-bridge/Cargo.lock": "c419683068f89c7c793b21d99dec0b87792040f7a5c1b0a9757094976effb6fe",
+        "libVELA/vela-android-bridge/Cargo.lock": "2fa825ac67fceabdf302479cbb09545cbc3be4d2f61d1e2c6c050ec8af5d5ae0",
         "libVELA/vela-android-bridge/Cargo.toml": "8c6d0764f0e39b60587c905807fdb2b64ffb4f719449723b79013f6488904d4a",
         "libVELA/vela-android-bridge/src/lib.rs": "5b25f1dbbff3290234f57b0ca833e049e566ebdc0801884bb43831180cbec96b",
-        "libVELA/vela-apple-bridge/Cargo.lock": "8325994d3fef68ebc6e0008a9c5ee93c36173141301c13fd0748fa7116169e49",
+        "libVELA/vela-apple-bridge/Cargo.lock": "47ec5e56633eda7695a79ab06b928ee1bc7b1c2fa33cb03b0889467de7e1ef1c",
         "libVELA/vela-apple-bridge/Cargo.toml": "d46a41003468d361d6f42f6e987d020a59889fe40623adc6aa28ed53d9e9b316",
         "libVELA/vela-apple-bridge/include/vela_apple.h": "4af87996c92151504f2103ec989bd98d2568834bed52fdb3ea981863fdc9eacc",
         "libVELA/vela-apple-bridge/src/lib.rs": "b43f6aae46dd6dff59b0184d2d99ba719920edd468f2410e75f9144e89a5dbed",
