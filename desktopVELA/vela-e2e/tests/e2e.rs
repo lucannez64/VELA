@@ -108,7 +108,11 @@ async fn concurrent_edit_last_write_wins_after_android_merge() {
         vela_core::vault::VaultItem::Login { meta, .. } => meta.updated_at,
         _ => panic!("unexpected item type"),
     };
-    assert_eq!(updated, t2, "android merge must keep the newer edit");
+    assert_eq!(
+        updated,
+        vela_desktop_core::vault::core_timestamp(t2),
+        "android merge must keep the newer edit"
+    );
 
     // Desktop syncs again — no regression; converges on t2.
     let status = desktop.sync().await.unwrap();

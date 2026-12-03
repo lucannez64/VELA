@@ -1,7 +1,7 @@
 //! One validation and organization engine for mobile and browser clients.
 //! JSON crosses the FFI boundary, but errors never include values or credentials.
 use crate::rich_items::*;
-use chrono::Utc;
+use jiff::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -33,7 +33,7 @@ pub fn process(request: &str) -> Result<Value> {
         "mutate" => {
             let mut org = org.merged(&OrganizationData::default())?;
             let device = req["deviceId"].as_str().filter(|s| !s.trim().is_empty()).ok_or(ValidationError("Writer device ID is required"))?;
-            let now = Utc::now();
+            let now = Timestamp::now();
             match decode::<Action>(&req["action"])? {
                 Action::CreateFolder {name,parent} => { org.create_folder(&name,parent,device,now)?; }
                 Action::UpdateFolder {id,name,parent} => { org.rename_folder(id,&name,device,now)?; org.move_folder(id,parent,device,now)?; }

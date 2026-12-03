@@ -85,7 +85,7 @@ fuzz_target!(|data: &[u8]| {
     let (query, stored_url) = (&parts[0], &parts[1]);
 
     let mut store = VaultStore::new();
-    let now = chrono::Utc::now();
+    let now = jiff::Timestamp::now();
     store.add_item(VaultItem::Login {
         meta: VaultMeta {
                 rich: Default::default(),

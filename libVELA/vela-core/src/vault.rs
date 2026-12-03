@@ -1,16 +1,16 @@
 use crate::rich_items as vela_core_rich;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use uuid::Uuid;
 
-fn default_created_at() -> DateTime<Utc> {
-    Utc::now()
+fn default_created_at() -> Timestamp {
+    Timestamp::now()
 }
 
-fn default_updated_at() -> DateTime<Utc> {
-    Utc::now()
+fn default_updated_at() -> Timestamp {
+    Timestamp::now()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -35,9 +35,9 @@ pub struct VaultMeta {
     #[serde(default)]
     pub notes: Option<String>,
     #[serde(default = "default_created_at", alias = "created_at")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
     #[serde(default = "default_updated_at", alias = "updated_at")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: Timestamp,
     #[serde(default, alias = "last_modified_device")]
     pub last_modified_device: Option<String>,
     #[serde(default)]
@@ -128,7 +128,7 @@ pub enum VaultItem {
         meta: VaultMeta,
         email: String,
         #[serde(default, alias = "checked_at")]
-        checked_at: Option<DateTime<Utc>>,
+        checked_at: Option<Timestamp>,
         #[serde(default, alias = "breach_count")]
         breach_count: u32,
         #[serde(default)]
@@ -282,7 +282,7 @@ impl std::fmt::Debug for VaultItem {
 pub struct Tombstone {
     pub id: String,
     #[serde(default = "default_created_at")]
-    pub deleted_at: DateTime<Utc>,
+    pub deleted_at: Timestamp,
     #[serde(default)]
     pub deleted_by: Option<String>,
 }
@@ -386,11 +386,11 @@ impl VaultItem {
         self.meta().notes.as_deref()
     }
 
-    pub fn created_at(&self) -> DateTime<Utc> {
+    pub fn created_at(&self) -> Timestamp {
         self.meta().created_at
     }
 
-    pub fn updated_at(&self) -> DateTime<Utc> {
+    pub fn updated_at(&self) -> Timestamp {
         self.meta().updated_at
     }
 }
@@ -533,7 +533,7 @@ impl VaultStore {
         }
         self.tombstones.push(Tombstone {
             id: id.to_string(),
-            deleted_at: Utc::now(),
+            deleted_at: Timestamp::now(),
             deleted_by: device_id.map(ToOwned::to_owned),
         });
     }
@@ -754,7 +754,7 @@ mod tests {
     use super::*;
 
     fn login(id: &str, url: &str, username: &str) -> VaultItem {
-        let now = Utc::now();
+        let now = Timestamp::now();
         VaultItem::Login {
             meta: VaultMeta {
                 rich: Default::default(),
@@ -783,7 +783,7 @@ mod tests {
     /// hardening: plaintext `String`s lacked `Zeroize`).
     #[test]
     fn zeroizing_an_item_clears_every_secret_field() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let meta = |id: &str| VaultMeta {
                 rich: Default::default(),
             id: id.to_string(),
@@ -844,7 +844,7 @@ mod tests {
 
     #[test]
     fn debug_never_prints_a_secret() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let meta = |id: &str| VaultMeta {
                 rich: Default::default(),
             id: id.to_string(),

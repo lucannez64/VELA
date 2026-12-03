@@ -4945,6 +4945,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "jiff"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "js-sys",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0df46fc314b4f458aee614afcd8676ed6cb3637413aa359d47d2646cbc038b79"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.3",
+]
+
+[[package]]
 name = "jni"
 version = "0.21.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10557,8 +10594,8 @@ dependencies = [
 name = "vela-core"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "getrandom 0.2.17",
+ "jiff",
  "psl",
  "serde",
  "serde_json",
@@ -10654,6 +10691,7 @@ dependencies = [
  "getrandom 0.2.17",
  "hex",
  "hmac 0.12.1",
+ "jiff",
  "libc",
  "objc2 0.6.4",
  "objc2-foundation 0.3.2",
@@ -10730,6 +10768,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "chrono",
+ "jiff",
  "rand 0.8.7",
  "reqwest 0.12.28",
  "serde",
