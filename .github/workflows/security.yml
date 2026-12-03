@@ -604,7 +604,31 @@ jobs:
       runner: ${{ steps.pick.outputs.runner }}
       # "true" only for GitHub-hosted runners, which can pull the proof image.
       hosted: ${{ steps.pick.outputs.hosted }}
+      # "false" when a pull request touches no proof input; see the step below.
+      proofs: ${{ steps.changes.outputs.proofs }}
     steps:
+      # The workflow also triggers on extension/src for static-scan, but no
+      # proof reads the extension. A pull request whose every changed file is
+      # under extension/ skips the proof jobs (proof-image and everything after
+      # it). Pushes to main, manual runs, and any doubt (an API error, a diff
+      # too large to list) run them.
+      - id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          proofs=true
+          if [[ $EVENT == pull_request ]] \
+             && cmp=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --jq '[.files | length, (map(.filename) | all(startswith("extension/")))] | @tsv') \
+             && read -r count only_ext <<< "$cmp" \
+             && (( count > 0 && count < 300 )) && [[ $only_ext == true ]]; then
+            proofs=false
+          fi
+          echo "proofs=$proofs" >> "$GITHUB_OUTPUT"
+          echo "proof jobs run: $proofs"
       - id: pick
         env:
           ACTOR: ${{ github.actor }}
@@ -640,6 +664,7 @@ jobs:
   # is not assumed to provide docker containers, so it keeps its host tools.
   proof-image:
     needs: pick-runner
+    if: needs.pick-runner.outputs.proofs == 'true'
     runs-on: ubuntu-24.04
     outputs:
       image: ${{ steps.read.outputs.image }}
@@ -973,8 +998,8 @@ jobs:
   # crate, over the extractions the matrix jobs just regenerated and checked,
   # and republishes the combined evidence under the historical artifact names.
   refinement-boundary:
-    needs: refinement
-    if: always()
+    needs: [pick-runner, refinement]
+    if: always() && needs.pick-runner.outputs.proofs == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

@@ -308,7 +308,11 @@ path, still invalidate the affected jobs when changed. A hit restores that run's
 checked extractions, adds `reused.txt` to the logs, and the boundary job audits
 them as usual. `security/formal/tests/test_proof_inputs.py` fails if a script
 reads an outside path or local crate that the key does not cover. To force a
-full rerun, change the `proof-verdict-v1` prefix in the workflow.
+full rerun, change the `proof-verdict-v1` prefix in the workflow. A pull
+request whose every changed file is under `extension/` skips the proof jobs
+entirely (`pick-runner` decides from the GitHub compare API): the workflow
+triggers on `extension/src` only for static-scan, and no proof reads the
+extension. Pushes to `main`, manual runs, and any API error run them.
 
 ## Local checked-module cache
 
