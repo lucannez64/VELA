@@ -1,5 +1,5 @@
 # Keep the Docker build context small. The image needs serverVELA/,
-# libVELA/{vela-crypto,vela-core,vela-wasm-bridge}/ and webVELA/ (the web build
+# libVELA/{vela-crypto,vela-core,vela-wasm-bridge}/, webVELA/ and i18n/ (the web build
 # stage compiles the SPA), so exclude only build artifacts and unrelated parts.
 
 # Build artifacts (serverVELA/target can be gigabytes); the web stage regenerates
