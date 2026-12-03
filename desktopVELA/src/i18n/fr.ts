@@ -390,6 +390,7 @@ export const fr: Record<TranslationKey, string> = {
   'addItem.type.secureNote': 'Note sécurisée',
   'addItem.type.identity': 'Identité',
   'addItem.type.login': 'Identifiant',
+  'addItem.type.passkey': 'Clé d’accès',
   'addItem.nameLabel': 'Nom *',
   'addItem.namePlaceholder': 'Nom de l’élément',
   'addItem.generate': 'Générer',

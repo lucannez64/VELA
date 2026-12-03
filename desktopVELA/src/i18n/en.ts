@@ -391,6 +391,7 @@ export const en = {
   'addItem.type.secureNote': 'Secure Note',
   'addItem.type.identity': 'Identity',
   'addItem.type.login': 'Login',
+  'addItem.type.passkey': 'Passkey',
   'addItem.nameLabel': 'Name *',
   'addItem.namePlaceholder': 'Item name',
   'addItem.generate': 'Generate',
