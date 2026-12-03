@@ -66,7 +66,7 @@ export default function Sidebar({ onAddItem }: Props) {
             >
               {item.icon}
             </span>
-            <span className="hidden lg:inline">{t(item.labelKey)}</span>
+            <span className="hidden lg:inline min-w-0 text-left leading-snug">{t(item.labelKey)}</span>
           </button>
         ))}
       </div>

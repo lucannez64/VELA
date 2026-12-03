@@ -171,6 +171,8 @@ keys! {
 
     // Instrument navigation and profile.
     NavOverview => ("Overview", "Vue d’ensemble"),
+    // The bottom dock's buttons are narrow; same word as the iOS tab bar.
+    DockOverview => ("Overview", "Aperçu"),
     NavGenerate => ("Generate", "Générer"),
     NavMore => ("More", "Plus"),
     NavGroupVault => ("01 / Vault", "01 / Coffre-fort"),
@@ -263,7 +265,7 @@ keys! {
     ErrorDeleteItem => ("Deleting the item failed unexpectedly", "La suppression de l’élément a échoué de façon inattendue"),
     ItemDeleted => ("{name} deleted", "{name} supprimé"),
     NavAllItems => ("All items", "Tous les éléments"),
-    SearchLoginsCardsNotes => ("Search logins, cards, notes…", "Rechercher identifiants, cartes, notes…"),
+    SearchLoginsCardsNotes => ("Search logins, cards, notes…", "Rechercher dans le coffre-fort…"),
     StatusDemoVault => ("Demo vault · local only", "Coffre-fort de démonstration · local uniquement"),
     StatusUnlocked => ("Unlocked · encrypted at rest", "Déverrouillé · chiffré au repos"),
     TopNewItem => ("New item", "Nouvel élément"),

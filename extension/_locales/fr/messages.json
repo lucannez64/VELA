@@ -332,7 +332,7 @@
   "popup_saved": { "message": "Enregistré." },
   "popup_couldNotSave": { "message": "Impossible d’enregistrer." },
   "popup_willNotPromptSave": { "message": "Ne proposera plus d’enregistrer ici." },
-  "popup_desktopNotConnected": { "message": "Application de bureau non connectée" },
+  "popup_desktopNotConnected": { "message": "Bureau non connecté" },
   "popup_connectionFailed": { "message": "Échec de la connexion" },
   "popup_desktopConnected": { "message": "Bureau connecté" },
   "popup_retrying": { "message": "Nouvelle tentative..." },

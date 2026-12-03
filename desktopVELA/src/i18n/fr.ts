@@ -50,7 +50,8 @@ export const fr: Record<TranslationKey, string> = {
   'sidebar.nav.devices': 'Appareils',
   'sidebar.nav.sharing': 'Partage',
   'sidebar.nav.audit': 'Journal d’audit',
-  'sidebar.nav.breachMonitor': 'Surveillance des violations',
+  // Short form for the 256px sidebar; the page title keeps the glossary term.
+  'sidebar.nav.breachMonitor': 'Violations de données',
   'sidebar.nav.settings': 'Paramètres',
   'sidebar.addItem': 'Ajouter un élément',
   'sidebar.lockSession': 'Verrouiller la session',
