@@ -21,6 +21,7 @@ import Toast from './components/Toast';
 import AddItemModal from './components/AddItemModal';
 import ConflictResolution from './components/ConflictResolution';
 import { useClipboard } from './hooks/useClipboard';
+import { t } from './i18n';
 
 type SetupStep = 'welcome' | 'biometric' | 'password' | 'recovery' | 'complete';
 
@@ -89,13 +90,13 @@ function AppContent() {
         showToast(result.error, 'info');
       } else if (result.conflicts.length > 0) {
         setConflicts(result.conflicts);
-        showToast(`${result.conflicts.length} conflict(s) detected`, 'error');
+        showToast(t('app.conflictsDetected', { count: result.conflicts.length }), 'error');
       } else {
         setConflicts([]);
-        showToast('Vault synced', 'success');
+        showToast(t('app.vaultSynced'), 'success');
       }
     } catch (e) {
-      showToast('Sync failed: ' + String(e), 'error');
+      showToast(t('app.syncFailed', { error: String(e) }), 'error');
     } finally {
       syncingRef.current = false;
     }

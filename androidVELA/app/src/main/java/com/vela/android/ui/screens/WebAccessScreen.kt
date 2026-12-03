@@ -21,10 +21,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vela.android.MainActivity
+import com.vela.android.R
 import com.vela.android.core.VelaRepositories
 import com.vela.android.ui.components.SegmentedControl
 import com.vela.android.ui.components.VelaButton
@@ -37,13 +39,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class TtlOption(val label: String, val secs: Long)
+private data class TtlOption(val labelRes: Int, val secs: Long)
 
 private val TTL_OPTIONS = listOf(
-    TtlOption("30m", 30 * 60),
-    TtlOption("1h", 60 * 60),
-    TtlOption("8h", 8 * 60 * 60),
-    TtlOption("24h", 24 * 60 * 60),
+    TtlOption(R.string.web_access_ttl_30m, 30 * 60),
+    TtlOption(R.string.web_access_ttl_1h, 60 * 60),
+    TtlOption(R.string.web_access_ttl_8h, 8 * 60 * 60),
+    TtlOption(R.string.web_access_ttl_24h, 24 * 60 * 60),
 )
 
 /**
@@ -54,7 +56,8 @@ private val TTL_OPTIONS = listOf(
  */
 @Composable
 fun WebAccessScreen(onBack: () -> Unit) {
-    val activity = LocalContext.current as? MainActivity
+    val context = LocalContext.current
+    val activity = context as? MainActivity
     val scope = rememberCoroutineScope()
 
     var qrJson by remember { mutableStateOf<String?>(null) }
@@ -66,7 +69,7 @@ fun WebAccessScreen(onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().background(VelaColors.SurfaceBase)) {
-        VelaTopBar(title = "Web Access", onBack = onBack)
+        VelaTopBar(title = stringResource(R.string.web_access_title), onBack = onBack)
 
         Column(
             modifier = Modifier
@@ -77,8 +80,7 @@ fun WebAccessScreen(onBack: () -> Unit) {
         ) {
             Spacer(Modifier.height(8.dp))
             Text(
-                "Temporarily open this vault in a browser — no install, no permanent device. " +
-                    "Access expires automatically and can be revoked any time.",
+                stringResource(R.string.web_access_intro),
                 color = VelaColors.TextSecondary,
                 fontSize = 14.sp,
             )
@@ -86,17 +88,17 @@ fun WebAccessScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
 
             VelaButton(
-                text = if (qrJson == null) "Scan web access code" else "Code scanned ✓ — rescan",
+                text = if (qrJson == null) stringResource(R.string.web_access_scan_code) else stringResource(R.string.web_access_rescan),
                 onClick = {
                     if (activity == null) {
-                        error = "Unable to open the QR scanner"
+                        error = context.getString(R.string.web_access_error_scanner)
                     } else {
-                        activity.launchQrScanner("Scan the code from the web page") { contents ->
+                        activity.launchQrScanner(context.getString(R.string.web_access_scan_prompt)) { contents ->
                             if (contents.isNullOrBlank()) {
-                                status = "Scan cancelled"
+                                status = context.getString(R.string.web_access_scan_cancelled)
                             } else {
                                 qrJson = contents.trim()
-                                status = "Code scanned"
+                                status = context.getString(R.string.web_access_code_scanned)
                                 error = null
                             }
                         }
@@ -109,10 +111,10 @@ fun WebAccessScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(24.dp))
 
-            Text("Duration", color = VelaColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.web_access_duration), color = VelaColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             SegmentedControl(
-                options = TTL_OPTIONS.map { it.secs to it.label },
+                options = TTL_OPTIONS.map { it.secs to context.getString(it.labelRes) },
                 selected = ttlSecs,
                 onSelect = { ttlSecs = it }
             )
@@ -121,24 +123,23 @@ fun WebAccessScreen(onBack: () -> Unit) {
 
             if (!showAdvanced) {
                 VelaButton(
-                    text = "Advanced — I trust this device",
+                    text = stringResource(R.string.web_access_advanced_trust),
                     onClick = { showAdvanced = true },
                     style = VelaButtonStyle.TextOnly,
                     enabled = !busy,
                 )
             } else {
-                Text("Mode", color = VelaColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.web_access_mode), color = VelaColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 SegmentedControl(
-                    options = listOf("ro" to "Read-only", "rw" to "Read & write"),
+                    options = listOf("ro" to stringResource(R.string.web_access_mode_read_only), "rw" to stringResource(R.string.web_access_mode_read_write)),
                     selected = mode,
                     onSelect = { mode = it }
                 )
                 if (mode == "rw") {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Read & write sends this device's master key to the browser for the session. " +
-                            "Only use it on a device you trust.",
+                        stringResource(R.string.web_access_read_write_warning),
                         color = VelaColors.ErrorRed,
                         fontSize = 12.sp,
                     )
@@ -161,11 +162,11 @@ fun WebAccessScreen(onBack: () -> Unit) {
             }
 
             VelaButton(
-                text = if (busy) "Approving…" else "Approve",
+                text = if (busy) stringResource(R.string.web_access_approving) else stringResource(R.string.web_access_approve),
                 onClick = {
                     val code = qrJson
                     if (code == null) {
-                        error = "Scan the web access code first"
+                        error = context.getString(R.string.web_access_error_scan_first)
                         return@VelaButton
                     }
                     busy = true
@@ -177,14 +178,14 @@ fun WebAccessScreen(onBack: () -> Unit) {
                             .onSuccess {
                                 withContext(Dispatchers.Main) {
                                     busy = false
-                                    status = "Web access granted"
+                                    status = context.getString(R.string.web_access_granted)
                                     onBack()
                                 }
                             }
                             .onFailure { e ->
                                 withContext(Dispatchers.Main) {
                                     busy = false
-                                    error = e.message ?: "Could not grant web access"
+                                    error = e.message ?: context.getString(R.string.web_access_error_grant)
                                 }
                             }
                     }

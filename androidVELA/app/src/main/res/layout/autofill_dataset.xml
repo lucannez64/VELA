@@ -16,6 +16,6 @@
             android:maxLines="1" android:ellipsize="end" android:layout_marginTop="5dp" />
     </LinearLayout>
     <TextView android:id="@+id/type_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="VELA" android:textColor="@color/vela_violet" android:textSize="9sp"
+        android:text="@string/app_name" android:textColor="@color/vela_violet" android:textSize="9sp"
         android:fontFamily="@font/instrument_mono" android:letterSpacing="0.08" android:layout_marginStart="12dp" />
 </LinearLayout>

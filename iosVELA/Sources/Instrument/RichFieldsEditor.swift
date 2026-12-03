@@ -16,7 +16,7 @@ struct RichFieldsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            sectionLabel("Organise")
+            sectionLabel(String(localized: "Organise"))
             if organization.enabled {
                 folderPicker
                 tagPicker.padding(.top, 12)
@@ -24,7 +24,7 @@ struct RichFieldsSection: View {
                 enableCard
             }
 
-            sectionLabel("Custom fields")
+            sectionLabel(String(localized: "Custom fields"))
             ForEach($customFields) { $field in
                 CustomFieldRow(field: $field) {
                     withAnimation(.instrument(0.25)) { customFields.removeAll { $0.id == field.id } }
@@ -38,12 +38,12 @@ struct RichFieldsSection: View {
                     }
                 }
             } label: {
-                addLabel("Add field")
+                addLabel(String(localized: "Add field"))
             }
             .accessibilityIdentifier("addCustomFieldButton")
 
             if showWebsites {
-                sectionLabel("Other websites")
+                sectionLabel(String(localized: "Other websites"))
                 ForEach($extraURLs) { $entry in
                     WebsiteRow(entry: $entry) {
                         withAnimation(.instrument(0.25)) { extraURLs.removeAll { $0.id == entry.id } }
@@ -53,7 +53,7 @@ struct RichFieldsSection: View {
                 Button {
                     withAnimation(.instrument(0.25)) { extraURLs.append(AdditionalURLDraft()) }
                 } label: {
-                    addLabel("Add website")
+                    addLabel(String(localized: "Add website"))
                 }
                 .buttonStyle(PressScaleStyle())
                 .accessibilityIdentifier("addWebsiteButton")
@@ -83,8 +83,8 @@ struct RichFieldsSection: View {
                 InstrumentIcon(name: .grid, size: 18, color: ink.violet)
                 Text("Folders and tags").font(InstrumentFont.medium(13)).foregroundColor(ink.text)
             }
-            FineText("Group items into folders, tag them, and add your own fields. This upgrades your vault once.", size: 10)
-            InstrumentPill(text: "Turn on", icon: .spark, style: .signal, action: onEnable)
+            FineText(String(localized: "Group items into folders, tag them, and add your own fields. This upgrades your vault once."), size: 10)
+            InstrumentPill(text: String(localized: "Turn on"), icon: .spark, style: .signal, action: onEnable)
                 .accessibilityIdentifier("enableCollectionsButton")
         }
         .padding(15)
@@ -102,8 +102,8 @@ struct RichFieldsSection: View {
             HStack(spacing: 10) {
                 InstrumentIcon(name: .vault, size: 16, color: ink.violet)
                 VStack(alignment: .leading, spacing: 3) {
-                    MonoLabel("Folder", size: 8)
-                    Text(folderID.isEmpty ? "Unfiled" : organization.path(of: folderID))
+                    MonoLabel(String(localized: "Folder"), size: 8)
+                    Text(folderID.isEmpty ? String(localized: "Unfiled") : organization.path(of: folderID))
                         .font(InstrumentFont.body(12))
                         .foregroundColor(folderID.isEmpty ? ink.faint : ink.text)
                         .lineLimit(1)
@@ -121,7 +121,7 @@ struct RichFieldsSection: View {
 
     @ViewBuilder private var tagPicker: some View {
         if organization.tags.isEmpty {
-            FineText("No tags yet. Create them in More → Folders & tags.", size: 10)
+            FineText(String(localized: "No tags yet. Create them in More → Folders & tags."), size: 10)
         } else {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
@@ -154,9 +154,9 @@ private struct CustomFieldRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                MonoLabel(field.kind?.title ?? "Field", color: ink.violet, size: 8)
+                MonoLabel(field.kind?.title ?? String(localized: "Field"), color: ink.violet, size: 8)
                 Spacer()
-                InstrumentIconButton(icon: .trash, label: "Remove field", size: 32, iconSize: 14, bordered: false,
+                InstrumentIconButton(icon: .trash, label: String(localized: "Remove field"), size: 32, iconSize: 14, bordered: false,
                                      tint: ink.muted, action: onRemove)
             }
             if field.isEditable {
@@ -170,7 +170,7 @@ private struct CustomFieldRow: View {
                 valueEditor
             } else {
                 Text(field.label).font(InstrumentFont.medium(12)).foregroundColor(ink.text)
-                FineText("Added by a newer VELA. Kept as is.", size: 10)
+                FineText(String(localized: "Added by a newer VELA. Kept as is."), size: 10)
             }
         }
         .padding(.horizontal, 14)
@@ -183,9 +183,9 @@ private struct CustomFieldRow: View {
         switch field.kind {
         case .boolean:
             HStack {
-                Text(field.flag ? "On" : "Off").font(InstrumentFont.body(12)).foregroundColor(ink.muted)
+                Text(field.flag ? String(localized: "On") : String(localized: "Off")).font(InstrumentFont.body(12)).foregroundColor(ink.muted)
                 Spacer()
-                InstrumentToggle(isOn: $field.flag, label: field.label.isEmpty ? "Value" : field.label)
+                InstrumentToggle(isOn: $field.flag, label: field.label.isEmpty ? String(localized: "Value") : field.label)
             }
         case .concealed:
             HStack {
@@ -201,7 +201,7 @@ private struct CustomFieldRow: View {
                 .textInputAutocapitalization(.never)
                 .disableAutocorrection(true)
                 .accessibilityIdentifier("customFieldValue")
-                InstrumentIconButton(icon: reveal ? .eyeoff : .eye, label: reveal ? "Hide value" : "Show value",
+                InstrumentIconButton(icon: reveal ? .eyeoff : .eye, label: reveal ? String(localized: "Hide value") : String(localized: "Show value"),
                                      size: 32, iconSize: 15, bordered: false, tint: ink.muted) { reveal.toggle() }
             }
         default:
@@ -235,7 +235,7 @@ private struct WebsiteRow: View {
                     .disableAutocorrection(true)
                     .accessibilityLabel("Website")
                     .accessibilityIdentifier("extraWebsiteField")
-                InstrumentIconButton(icon: .trash, label: "Remove website", size: 32, iconSize: 14, bordered: false,
+                InstrumentIconButton(icon: .trash, label: String(localized: "Remove website"), size: 32, iconSize: 14, bordered: false,
                                      tint: ink.muted, action: onRemove)
             }
             if entry.mode != nil {
@@ -247,7 +247,7 @@ private struct WebsiteRow: View {
                     }
                 }
             } else {
-                FineText("Matching rule from a newer VELA. Kept as is.", size: 10)
+                FineText(String(localized: "Matching rule from a newer VELA. Kept as is."), size: 10)
             }
         }
         .padding(.horizontal, 14)

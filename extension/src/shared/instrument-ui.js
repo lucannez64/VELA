@@ -6,6 +6,20 @@
   const KEY = "velaInstrumentTheme";
   const api = typeof browser !== "undefined" ? browser : typeof chrome !== "undefined" ? chrome : null;
   const escape = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const t = (key, substitutions) => {
+    try {
+      return (api && api.i18n && api.i18n.getMessage(key, substitutions)) || key;
+    } catch (_) {
+      return key;
+    }
+  };
+  function localize(root = document) {
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    root.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+    root.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.setAttribute("placeholder", t(el.dataset.i18nPlaceholder)); });
+    root.querySelectorAll("[data-i18n-aria-label]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel)); });
+    root.querySelectorAll("[data-i18n-title]").forEach(el => { el.setAttribute("title", t(el.dataset.i18nTitle)); });
+  }
   const icon = (name, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.shield}</svg>`;
   const glyphs = ["11111/10001/10011/10101/11001/10001/11111","00100/01100/00100/00100/00100/00100/01110","11110/00001/00001/01110/10000/10000/11111","11110/00001/00001/01110/00001/00001/11110","10010/10010/10010/11111/00010/00010/00010","11111/10000/10000/11110/00001/00001/11110","01111/10000/10000/11110/10001/10001/01110","11111/00001/00010/00100/01000/01000/01000","01110/10001/10001/01110/10001/10001/01110","01110/10001/10001/01111/00001/00001/11110"];
   function dots(value, pitch = 4) {
@@ -31,7 +45,7 @@
     if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches || !el.animate) return;
     el.animate([{opacity:.4,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});
   }
-  globalThis.VelaInstrument = {icon,dots,mark,setTheme,applyTheme,animateReadout};
+  globalThis.VelaInstrument = {icon,dots,mark,setTheme,applyTheme,animateReadout,t,localize};
   if (typeof document === "undefined") return;
   applyTheme("night");
   api?.storage?.local?.get(KEY).then(data => applyTheme(data[KEY])).catch(() => {});

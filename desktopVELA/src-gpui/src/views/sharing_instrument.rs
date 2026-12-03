@@ -1,4 +1,5 @@
 use super::*;
+use crate::i18n::{t as tr, tf, Key};
 use crate::instrument::dot_matrix::{dot_text, DotStyle};
 use crate::instrument::icons::icon;
 use crate::instrument::shell::{icon_btn, pill};
@@ -29,10 +30,15 @@ impl SharingScreen {
             .border_1()
             .border_color(t.line);
         for (id, label, tab, count) in [
-            ("sharing-links", "Links", Tab::Links, links.len()),
+            (
+                "sharing-links",
+                tr(Key::ShareLinks),
+                Tab::Links,
+                links.len(),
+            ),
             (
                 "sharing-sent",
-                "Sent",
+                tr(Key::ShareSent),
                 Tab::Sent,
                 shares
                     .iter()
@@ -41,7 +47,7 @@ impl SharingScreen {
             ),
             (
                 "sharing-received",
-                "Received",
+                tr(Key::ShareReceived),
                 Tab::Received,
                 shares
                     .iter()
@@ -105,7 +111,10 @@ impl SharingScreen {
                                         .text_size(px(12.))
                                         .text_color(t.muted)
                                         .mt(px(4.))
-                                        .child(format!("Expires in {hours} hours")),
+                                        .child(tf(
+                                            Key::ShareExpiresInHours,
+                                            &[("hours", &hours.to_string())],
+                                        )),
                                 )
                                 .child(
                                     div()
@@ -113,10 +122,14 @@ impl SharingScreen {
                                         .gap(px(6.))
                                         .mt(px(6.))
                                         .when(link.view_once, |el| {
-                                            el.child(tag("One view", TagKind::Plain, &t))
+                                            el.child(tag(tr(Key::TagOneView), TagKind::Plain, &t))
                                         })
                                         .when(link.has_passphrase, |el| {
-                                            el.child(tag("Passphrase", TagKind::Plain, &t))
+                                            el.child(tag(
+                                                tr(Key::TagPassphrase),
+                                                TagKind::Plain,
+                                                &t,
+                                            ))
                                         }),
                                 ),
                         )
@@ -132,14 +145,18 @@ impl SharingScreen {
                         .child(
                             icon_btn(format!("copy-link-{id}"), "content_copy", &t).on_click(
                                 cx.listener(move |_, _, _, cx| {
-                                    crate::clipboard::copy(cx, "Link", &copy)
+                                    crate::clipboard::copy(cx, tr(Key::CopyLinkLabel), &copy)
                                 }),
                             ),
                         )
                         .child(
                             pill(
                                 format!("revoke-link-{id}"),
-                                if confirm { "Confirm" } else { "Revoke" },
+                                if confirm {
+                                    tr(Key::Confirm)
+                                } else {
+                                    tr(Key::Revoke)
+                                },
                                 false,
                                 &t,
                             )
@@ -177,14 +194,14 @@ impl SharingScreen {
                 if received && share.accepted.is_none() {
                     actions = actions
                         .child(
-                            pill(format!("decline-{id}"), "Decline", false, &t)
+                            pill(format!("decline-{id}"), tr(Key::Decline), false, &t)
                                 .h(px(32.))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.decline_share(id2.clone(), cx)
                                 })),
                         )
                         .child(
-                            pill(format!("accept-{id}"), "Accept", true, &t)
+                            pill(format!("accept-{id}"), tr(Key::Accept), true, &t)
                                 .h(px(32.))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.accept_share(id3.clone(), cx)
@@ -193,11 +210,11 @@ impl SharingScreen {
                 } else {
                     actions = actions.child(tag(
                         if share.accepted == Some(true) {
-                            "Accepted"
+                            tr(Key::ShareAccepted)
                         } else if share.accepted == Some(false) {
-                            "Declined"
+                            tr(Key::ShareDeclined)
                         } else {
-                            "Pending"
+                            tr(Key::SharePending)
                         },
                         if share.accepted == Some(true) {
                             TagKind::Ok
@@ -210,7 +227,11 @@ impl SharingScreen {
                         actions = actions.child(
                             pill(
                                 format!("revoke-share-{id}"),
-                                if confirm { "Confirm" } else { "Revoke access" },
+                                if confirm {
+                                    tr(Key::Confirm)
+                                } else {
+                                    tr(Key::RevokeAccess)
+                                },
                                 false,
                                 &t,
                             )
@@ -250,11 +271,17 @@ impl SharingScreen {
                                         .mt(px(4.))
                                         .text_color(t.muted)
                                         .child(if received {
-                                            format!("From {}", share.from)
+                                            tf(Key::ShareFrom, &[("name", &share.from)])
                                         } else {
-                                            format!(
-                                                "To {}",
-                                                share.to.as_deref().unwrap_or("Unknown recipient")
+                                            tf(
+                                                Key::ShareTo,
+                                                &[(
+                                                    "name",
+                                                    share
+                                                        .to
+                                                        .as_deref()
+                                                        .unwrap_or(tr(Key::UnknownRecipient)),
+                                                )],
                                             )
                                         }),
                                 ),
@@ -281,30 +308,95 @@ impl SharingScreen {
                         t.faint,
                     ))
                     .child(div().text_size(px(16.)).child(match self.tab {
-                        Tab::Links => "No active share links",
-                        Tab::Sent => "You haven't shared any items yet",
-                        Tab::Received => "No items shared with you yet",
+                        Tab::Links => tr(Key::NoActiveLinks),
+                        Tab::Sent => tr(Key::NoSharedItems),
+                        Tab::Received => tr(Key::NoReceivedItems),
                     }))
                     .child(div().text_size(px(12.5)).text_color(t.muted).child(
                         if self.tab == Tab::Links {
-                            "Create one to send an item to someone without VELA."
+                            tr(Key::CreateLinkHint)
                         } else {
-                            "Shared items will appear here."
+                            tr(Key::SharedItemsAppear)
                         },
                     )),
             );
         }
         let user_id = self.app_state.store.load_user_id().unwrap_or_default();
         let copy_id = user_id.clone();
-        let aside=div().flex().flex_col().gap(px(12.))
-            .child(div().relative().h(px(270.)).rounded(px(22.)).overflow_hidden().text_color(t.hero_fg)
-                .child(div().absolute().inset_0().child(paint::sunrise(t,t.bg,22.,1.)))
-                .child(div().relative().p(px(20.)).child(mono("Active links",alpha(t.hero_fg,0.7))).child(div().mt(px(26.)).child(dot_text(format!("{:02}",links.len()),DotStyle::new(8.,t.hero_fg))))
-                    .child(div().mt(px(18.)).text_size(px(13.)).line_height(px(20.)).text_color(alpha(t.hero_fg,0.75)).child("Anyone with a link can open its item until it expires or you revoke it. Send a passphrase through a different app."))))
-            .child(tile(&t).child(mono("Your VELA ID",t.muted)).child(div().text_size(px(12.5)).line_height(px(20.)).text_color(t.muted).mt(px(14.)).child("Give this to other VELA users so they can share items with you."))
-                .child(div().flex().items_center().gap(px(8.)).mt(px(12.)).p(px(10.)).rounded(px(14.)).bg(t.panel2).border_1().border_color(t.line)
-                    .child(div().flex_1().min_w_0().font_family(fonts::MONO).text_size(px(12.)).truncate().child(user_id))
-                    .child(icon_btn("copy-sharing-id","content_copy",&t).on_click(cx.listener(move|_,_,_,cx|crate::clipboard::copy(cx,"VELA ID",&copy_id))))));
+        let aside = div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .child(
+                div()
+                    .relative()
+                    .h(px(270.))
+                    .rounded(px(22.))
+                    .overflow_hidden()
+                    .text_color(t.hero_fg)
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .child(paint::sunrise(t, t.bg, 22., 1.)),
+                    )
+                    .child(
+                        div()
+                            .relative()
+                            .p(px(20.))
+                            .child(mono(tr(Key::ActiveLinks), alpha(t.hero_fg, 0.7)))
+                            .child(div().mt(px(26.)).child(dot_text(
+                                format!("{:02}", links.len()),
+                                DotStyle::new(8., t.hero_fg),
+                            )))
+                            .child(
+                                div()
+                                    .mt(px(18.))
+                                    .text_size(px(13.))
+                                    .line_height(px(20.))
+                                    .text_color(alpha(t.hero_fg, 0.75))
+                                    .child(tr(Key::ActiveLinksNote)),
+                            ),
+                    ),
+            )
+            .child(
+                tile(&t)
+                    .child(mono(tr(Key::YourVelaId), t.muted))
+                    .child(
+                        div()
+                            .text_size(px(12.5))
+                            .line_height(px(20.))
+                            .text_color(t.muted)
+                            .mt(px(14.))
+                            .child(tr(Key::SharingIdHint)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .mt(px(12.))
+                            .p(px(10.))
+                            .rounded(px(14.))
+                            .bg(t.panel2)
+                            .border_1()
+                            .border_color(t.line)
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .font_family(fonts::MONO)
+                                    .text_size(px(12.))
+                                    .truncate()
+                                    .child(user_id),
+                            )
+                            .child(icon_btn("copy-sharing-id", "content_copy", &t).on_click(
+                                cx.listener(move |_, _, _, cx| {
+                                    crate::clipboard::copy(cx, tr(Key::VelaId), &copy_id)
+                                }),
+                            )),
+                    ),
+            );
         let wide = f32::from(window.viewport_size().width) > 1060.;
         div()
             .id("instrument-sharing")
@@ -321,18 +413,18 @@ impl SharingScreen {
                     .gap(px(16.))
                     .pb(px(24.))
                     .child(page::heading(
-                        "Security / Sharing",
-                        "Sharing",
-                        "Send items to people with VELA, or make a link for anyone else.",
+                        tr(Key::SharingCrumb),
+                        tr(Key::NavSharing),
+                        tr(Key::SharingSubtitle),
                         &t,
                     ))
                     .child(div().flex_1())
                     .child(
-                        pill("instrument-share-item", "Share with a VELA user", false, &t)
+                        pill("instrument-share-item", tr(Key::ShareWithUser), false, &t)
                             .on_click(cx.listener(|this, _, _, cx| this.open_share_modal(cx))),
                     )
                     .child(
-                        pill("instrument-new-link", "New share link", true, &t)
+                        pill("instrument-new-link", tr(Key::NewShareLink), true, &t)
                             .child(icon("add", px(16.), t.primary_fg))
                             .on_click(cx.listener(|this, _, _, cx| this.open_link_modal(cx))),
                     ),
@@ -409,10 +501,22 @@ mod tests {
         cx.run_until_parked();
         assert!(screen.read_with(cx, |s, _| s.show_link_modal && s.picking_item));
         let results = ui::bounds(cx, "share-picker-results");
-        cx.simulate_mouse_move(gpui::point(results.left() + px(30.), results.top() + px(80.)), None, Modifiers::default());
+        cx.simulate_mouse_move(
+            gpui::point(results.left() + px(30.), results.top() + px(80.)),
+            None,
+            Modifiers::default(),
+        );
         cx.run_until_parked();
-        assert_eq!(screen.read_with(cx, |s, _| s.picker_active), 1, "hover must follow the pointer");
-        cx.simulate_mouse_move(gpui::point(results.left() + px(30.), results.top() + px(144.)), None, Modifiers::default());
+        assert_eq!(
+            screen.read_with(cx, |s, _| s.picker_active),
+            1,
+            "hover must follow the pointer"
+        );
+        cx.simulate_mouse_move(
+            gpui::point(results.left() + px(30.), results.top() + px(144.)),
+            None,
+            Modifiers::default(),
+        );
         cx.run_until_parked();
         assert_eq!(screen.read_with(cx, |s, _| s.picker_active), 2);
         // Choosing an item must continue to link options, not direct sharing.
@@ -429,7 +533,9 @@ mod tests {
         cx.simulate_mouse_move(b.center(), None, Modifiers::default());
         cx.simulate_click(b.center(), Modifiers::default());
         cx.run_until_parked();
-        assert!(screen.read_with(cx, |s, _| s.show_share_modal && !s.show_link_modal && s.picking_item));
+        assert!(screen.read_with(cx, |s, _| s.show_share_modal
+            && !s.show_link_modal
+            && s.picking_item));
         let search = screen.read_with(cx, |s, _| s.share_search_state.clone());
         search.update(cx, |s, cx| s.emplace("Personal email", cx));
         cx.run_until_parked();

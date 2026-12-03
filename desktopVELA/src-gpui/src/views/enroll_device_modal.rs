@@ -34,6 +34,7 @@ use vela_desktop_core::AppState;
 
 use crate::animation;
 use crate::fonts;
+use crate::i18n::{t, tf, Key};
 use crate::icon::icon;
 use crate::theme::Palette;
 
@@ -128,7 +129,10 @@ impl EnrollDeviceModal {
                         this.spawn_poll(cx);
                     }
                     Ok(Err(e)) => this.phase = Phase::Failed(e.into()),
-                    Err(e) => this.phase = Phase::Failed(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.phase =
+                            Phase::Failed(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -184,8 +188,8 @@ impl EnrollDeviceModal {
                 .device_name
                 .clone()
                 .filter(|n| !n.trim().is_empty())
-                .unwrap_or_else(|| "The new device".to_string()),
-            _ => "The new device".to_string(),
+                .unwrap_or_else(|| t(Key::NewDevice).to_string()),
+            _ => t(Key::NewDevice).to_string(),
         };
         self.phase = Phase::Confirming;
         cx.notify();
@@ -206,7 +210,10 @@ impl EnrollDeviceModal {
                     // A wrong pick is not an error to retry: the core has
                     // already discarded the enrollment.
                     Ok(Err(_)) => this.phase = Phase::Rejected,
-                    Err(e) => this.phase = Phase::Failed(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.phase =
+                            Phase::Failed(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -235,7 +242,7 @@ impl EnrollDeviceModal {
 
     fn copy_code(&mut self, cx: &mut Context<Self>) {
         if let Some(code) = self.code.clone() {
-            crate::clipboard::copy(cx, "Enrollment code", &code);
+            crate::clipboard::copy(cx, t(Key::ClipboardEnrollmentCode), &code);
             self.copied = true;
             cx.notify();
         }
@@ -254,7 +261,7 @@ impl Render for EnrollDeviceModal {
             MouseButton::Left,
             cx.listener(|this, _, _, cx| this.close(cx)),
         );
-        let header = crate::modal::header("Enroll a device", close, &palette);
+        let header = crate::modal::header(t(Key::EnrollDeviceTitle), close, &palette);
         let content = div().id("enroll-phase-content").flex().flex_col().gap_4();
         let content = match &self.phase {
             Phase::Opening => content.child(div().py_8().flex().justify_center().child(icon(
@@ -270,7 +277,7 @@ impl Render for EnrollDeviceModal {
                 div()
                     .py_8()
                     .text_color(palette.on_surface_variant)
-                    .child("Enrolling…"),
+                    .child(t(Key::Enrolling)),
             ),
             Phase::Enrolled(name) => self.render_done(content, &palette, name.clone(), window, cx),
             Phase::Rejected => self.render_rejected(content, &palette, window, cx),
@@ -283,9 +290,9 @@ impl Render for EnrollDeviceModal {
             &palette,
             "enroll-v3-dismiss",
             if matches!(self.phase, Phase::Enrolled(_)) {
-                "Done"
+                t(Key::Done)
             } else {
-                "Close"
+                t(Key::Close)
             },
             ButtonKind::Neutral,
             window,
@@ -296,7 +303,7 @@ impl Render for EnrollDeviceModal {
             Phase::Waiting if self.seconds_left() == Some(0) => footer.child(modal_button(
                 &palette,
                 "enroll-v3-new-code",
-                "New code",
+                t(Key::NewCode),
                 ButtonKind::Primary,
                 window,
                 cx,
@@ -305,7 +312,11 @@ impl Render for EnrollDeviceModal {
             Phase::Waiting => footer.child(modal_button(
                 &palette,
                 "enroll-v3-copy",
-                if self.copied { "Copied!" } else { "Copy code" },
+                if self.copied {
+                    t(Key::Copied)
+                } else {
+                    t(Key::CopyCode)
+                },
                 ButtonKind::Primary,
                 window,
                 cx,
@@ -314,7 +325,7 @@ impl Render for EnrollDeviceModal {
             Phase::Claimed(_) => footer.child(modal_button(
                 &palette,
                 "enroll-v3-cancel",
-                "Cancel enrollment",
+                t(Key::CancelEnrollment),
                 ButtonKind::Neutral,
                 window,
                 cx,
@@ -323,7 +334,7 @@ impl Render for EnrollDeviceModal {
             Phase::Rejected | Phase::Failed(_) => footer.child(modal_button(
                 &palette,
                 "enroll-v3-retry",
-                "Try again",
+                t(Key::TryAgain),
                 ButtonKind::Primary,
                 window,
                 cx,
@@ -347,14 +358,12 @@ impl Render for EnrollDeviceModal {
                     &palette,
                 )
                 .map(|el| crate::keyboard::trap_tab(el, "enroll-v3-trap", window, cx))
-                .on_key_down(cx.listener(
-                    |this, event: &gpui::KeyDownEvent, _, cx| {
-                        if event.keystroke.key == "escape" {
-                            cx.stop_propagation();
-                            this.close(cx);
-                        }
-                    },
-                ))
+                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        this.close(cx);
+                    }
+                }))
                 .map(|card| crate::modal::animate(card, palette.instrument, false)),
             );
         crate::modal::present(window, overlay)
@@ -373,38 +382,98 @@ impl EnrollDeviceModal {
         let expired = secs == Some(0);
 
         let qr_edge = (f32::from(window.viewport_size().height) - 300.).clamp(144., 280.);
-        el.when(palette.instrument, |el| el.child(
-            div().py(px(8.))
-                .child(crate::instrument::mono("01 / CONNECT A DEVICE", palette.on_surface_variant))
-                .child(div().text_size(px(30.)).font_family(fonts::HEADLINE).mt(px(12.)).child("Your vault. Another device."))
-                .child(div().mt(px(8.)).text_size(px(13.)).text_color(palette.on_surface_variant).child("Scan to join, then verify the matching codes."))))
+        el.when(palette.instrument, |el| {
+            el.child(
+                div()
+                    .py(px(8.))
+                    .child(crate::instrument::mono(
+                        t(Key::ConnectDeviceGroup),
+                        palette.on_surface_variant,
+                    ))
+                    .child(
+                        div()
+                            .text_size(px(30.))
+                            .font_family(fonts::HEADLINE)
+                            .mt(px(12.))
+                            .child(t(Key::ConnectDeviceTitle)),
+                    )
+                    .child(
+                        div()
+                            .mt(px(8.))
+                            .text_size(px(13.))
+                            .text_color(palette.on_surface_variant)
+                            .child(t(Key::ConnectDeviceSubtitle)),
+                    ),
+            )
+        })
         .when_some(self.qr_image.clone(), |el, image| {
             el.child(
                 div()
-                    .w_full().max_w(px(qr_edge + 24.)).self_center()
+                    .w_full()
+                    .max_w(px(qr_edge + 24.))
+                    .self_center()
                     .debug_selector(|| "enroll-v3-qr".into())
                     .p_3()
                     .rounded_xl()
                     .bg(gpui::white())
                     .flex()
                     .justify_center()
-                    .child(img(ImageSource::Image(image)).w_full().max_w(px(qr_edge)).aspect_square().object_fit(gpui::ObjectFit::Contain)),
+                    .child(
+                        img(ImageSource::Image(image))
+                            .w_full()
+                            .max_w(px(qr_edge))
+                            .aspect_square()
+                            .object_fit(gpui::ObjectFit::Contain),
+                    ),
             )
         })
-        .child(div().text_sm().text_color(palette.on_surface_variant)
-            .child("On your other device, choose Join existing account and scan this code. Then compare the short codes on both screens."))
-        .child(div().id("enroll-v3-show-code").text_sm().text_color(palette.primary).cursor_pointer()
-            .child(if self.show_code { "Hide manual enrollment code" } else { "Can’t scan? Show enrollment code" })
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.show_code = !this.show_code; cx.notify(); })))
-        .when(self.show_code, |el| el.when_some(self.code.clone(), |el, code| el.child(
-            div().id("enroll-v3-manual-code").p_3().rounded_lg().bg(palette.surface_bright)
-                .font_family(fonts::MONO).text_xs().text_color(palette.on_surface)
-                .overflow_x_scroll().whitespace_nowrap().child(code))))
+        .child(
+            div()
+                .text_sm()
+                .text_color(palette.on_surface_variant)
+                .child(t(Key::ScanInstructions)),
+        )
+        .child(
+            div()
+                .id("enroll-v3-show-code")
+                .text_sm()
+                .text_color(palette.primary)
+                .cursor_pointer()
+                .child(if self.show_code {
+                    t(Key::HideManualCode)
+                } else {
+                    t(Key::ShowManualCode)
+                })
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| {
+                        this.show_code = !this.show_code;
+                        cx.notify();
+                    }),
+                ),
+        )
+        .when(self.show_code, |el| {
+            el.when_some(self.code.clone(), |el, code| {
+                el.child(
+                    div()
+                        .id("enroll-v3-manual-code")
+                        .p_3()
+                        .rounded_lg()
+                        .bg(palette.surface_bright)
+                        .font_family(fonts::MONO)
+                        .text_xs()
+                        .text_color(palette.on_surface)
+                        .overflow_x_scroll()
+                        .whitespace_nowrap()
+                        .child(code),
+                )
+            })
+        })
         .child(
             div()
                 .text_xs()
                 .text_color(palette.on_surface_variant)
-                .child("Only approve a device when the short codes match. You can close this dialog and resume until the invitation expires."),
+                .child(t(Key::ApproveOnlyWhenMatch)),
         )
         .child(
             div()
@@ -419,11 +488,15 @@ impl EnrollDeviceModal {
                         .opacity(animation::pulse_alpha(1.0)),
                 )
                 .child(match (expired, secs) {
-                    (true, _) => "This code has expired.".to_string(),
-                    (false, Some(s)) => {
-                        format!("Waiting for scan · {}:{:02} left", s / 60, s % 60)
-                    }
-                    (false, None) => "Waiting for a device to scan".to_string(),
+                    (true, _) => t(Key::CodeExpired).to_string(),
+                    (false, Some(s)) => tf(
+                        Key::WaitingForScanLeft,
+                        &[
+                            ("minutes", &(s / 60).to_string()),
+                            ("seconds", &format!("{:02}", s % 60)),
+                        ],
+                    ),
+                    (false, None) => t(Key::WaitingForScan).to_string(),
                 }),
         )
     }
@@ -440,7 +513,7 @@ impl EnrollDeviceModal {
             .device_name
             .clone()
             .filter(|n| !n.trim().is_empty())
-            .unwrap_or_else(|| "The new device".to_string());
+            .unwrap_or_else(|| t(Key::NewDevice).to_string());
         let type_suffix = claim
             .device_type
             .clone()
@@ -452,8 +525,9 @@ impl EnrollDeviceModal {
             div()
                 .text_sm()
                 .text_color(palette.on_surface_variant)
-                .child(format!(
-                    "{label}{type_suffix} is asking to join. It is showing a code on its screen. Pick the same code below to give it your vault."
+                .child(tf(
+                    Key::JoinRequest,
+                    &[("device", &format!("{label}{type_suffix}"))],
                 )),
         );
 
@@ -470,10 +544,13 @@ impl EnrollDeviceModal {
                 div()
                     .p_4()
                     .rounded_xl()
-                    .bg(gpui::Hsla { a: 0.1, ..palette.primary })
+                    .bg(gpui::Hsla {
+                        a: 0.1,
+                        ..palette.primary
+                    })
                     .text_xs()
                     .text_color(palette.on_surface_variant)
-                    .child("This device could not generate the usual set of alternatives, so compare the two codes yourself instead of picking from a list."),
+                    .child(t(Key::NoDecoysNote)),
             )
             .child(
                 div()
@@ -491,7 +568,7 @@ impl EnrollDeviceModal {
             .child(modal_button(
                 palette,
                 "enroll-v3-match",
-                "The codes match — enroll it",
+                t(Key::CodesMatchEnroll),
                 ButtonKind::Primary,
                 window,
                 cx,
@@ -502,21 +579,19 @@ impl EnrollDeviceModal {
                 div()
                     .text_xs()
                     .text_color(palette.on_surface_variant)
-                    .child(format!(
-                        "Only one of these is real. If none of them matches what {label} shows, cancel — do not guess."
-                    )),
+                    .child(tf(Key::OnlyOneIsReal, &[("device", &label)])),
             )
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .children(claim.fingerprint_choices.iter().enumerate().map(
-                        |(index, choice)| {
+                div().flex().flex_col().gap_3().children(
+                    claim
+                        .fingerprint_choices
+                        .iter()
+                        .enumerate()
+                        .map(|(index, choice)| {
                             let choice = choice.clone();
                             fingerprint_choice_button(palette, index, choice, window, cx)
-                        },
-                    )),
+                        }),
+                ),
             )
         }
     }
@@ -551,16 +626,14 @@ impl EnrollDeviceModal {
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .text_sm()
                                 .text_color(palette.primary)
-                                .child("Device enrolled"),
+                                .child(t(Key::AuditDeviceEnrolled)),
                         ),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child(format!(
-                            "{name} now has access to your vault. It is downloading the vault now."
-                        )),
+                        .child(tf(Key::DeviceHasAccess, &[("name", &name)])),
                 ),
         )
     }
@@ -576,7 +649,10 @@ impl EnrollDeviceModal {
             div()
                 .p_4()
                 .rounded_xl()
-                .bg(gpui::Hsla { a: 0.1, ..palette.error })
+                .bg(gpui::Hsla {
+                    a: 0.1,
+                    ..palette.error
+                })
                 .flex()
                 .flex_col()
                 .gap_1()
@@ -591,14 +667,14 @@ impl EnrollDeviceModal {
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .text_sm()
                                 .text_color(palette.error)
-                                .child("Enrollment cancelled"),
+                                .child(t(Key::EnrollmentCancelled)),
                         ),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("That was not the code the other device is showing, so nothing was enrolled. If you picked in a hurry, start again and compare the two screens carefully. If you are certain you picked the code your device displayed, stop: something else answered this enrollment, and it should not be retried on this network."),
+                        .child(t(Key::RejectedNote)),
                 ),
         )
     }
@@ -711,7 +787,12 @@ fn modal_button(
         .min_h(px(44.))
         .py_3()
         .rounded_xl()
-        .when(palette.instrument, |el| el.rounded_full().border_1().border_color(palette.outline_variant).text_size(px(13.)))
+        .when(palette.instrument, |el| {
+            el.rounded_full()
+                .border_1()
+                .border_color(palette.outline_variant)
+                .text_size(px(13.))
+        })
         .flex()
         .items_center()
         .justify_center()
@@ -758,93 +839,95 @@ mod modal_tests {
         let _guard = runtime.enter();
         let directory = tempfile::tempdir().unwrap();
         for instrument in [false, true] {
-        for stage in 0..7 {
-            for (width, height) in [(945., 508.), (360., 480.)] {
-                let state = ui::state(&directory);
-                let closes = Rc::new(Cell::new(0));
-                let (host, cx) = cx.add_window_view(|_, cx| {
-                    ui::fonts(cx);
-                    cx.set_global(crate::instrument::ActiveInterface(if instrument {
-                        crate::instrument::InterfaceMode::Instrument
-                    } else { crate::instrument::InterfaceMode::Classic }));
-                    let child = cx.new(|_| {
-                        let code = "VELA-ENROLL:v3:synthetic-layout-verification";
-                        EnrollDeviceModal {
-                            app_state: state,
-                            phase: match stage {
-                                0 => Phase::Opening,
-                                1 => Phase::Waiting,
-                                2 => Phase::Claimed(ClaimedDevice {
-                                    device_name: Some(
-                                        "A device with a long name for testing".into(),
-                                    ),
-                                    device_type: Some("desktop".into()),
-                                    fingerprint_choices: vec![
-                                        "123-456".into(),
-                                        "234-567".into(),
-                                        "345-678".into(),
-                                    ],
-                                    decoys_unavailable: false,
-                                }),
-                                3 => Phase::Confirming,
-                                4 => Phase::Enrolled("Example device".into()),
-                                5 => Phase::Rejected,
-                                _ => Phase::Failed("Synthetic network error".into()),
-                            },
-                            grant_id: Some("synthetic".into()),
-                            code: Some(code.into()),
-                            qr_image: crate::qr::render_qr_image(code, 6).map(Arc::new),
-                            expires_at: Some(Instant::now() + Duration::from_secs(300)),
-                            copied: false,
-                            show_code: true,
-                            _poll_task: None,
-                            _tick_task: Task::ready(()),
-                        }
-                    });
-                    let _subscription = cx.subscribe(&child, {
-                        let closes = closes.clone();
-                        move |_: &mut Host, _, event, _| {
-                            if matches!(event, EnrollDeviceModalEvent::Close) {
-                                closes.set(closes.get() + 1);
+            for stage in 0..7 {
+                for (width, height) in [(945., 508.), (360., 480.)] {
+                    let state = ui::state(&directory);
+                    let closes = Rc::new(Cell::new(0));
+                    let (host, cx) = cx.add_window_view(|_, cx| {
+                        ui::fonts(cx);
+                        cx.set_global(crate::instrument::ActiveInterface(if instrument {
+                            crate::instrument::InterfaceMode::Instrument
+                        } else {
+                            crate::instrument::InterfaceMode::Classic
+                        }));
+                        let child = cx.new(|_| {
+                            let code = "VELA-ENROLL:v3:synthetic-layout-verification";
+                            EnrollDeviceModal {
+                                app_state: state,
+                                phase: match stage {
+                                    0 => Phase::Opening,
+                                    1 => Phase::Waiting,
+                                    2 => Phase::Claimed(ClaimedDevice {
+                                        device_name: Some(
+                                            "A device with a long name for testing".into(),
+                                        ),
+                                        device_type: Some("desktop".into()),
+                                        fingerprint_choices: vec![
+                                            "123-456".into(),
+                                            "234-567".into(),
+                                            "345-678".into(),
+                                        ],
+                                        decoys_unavailable: false,
+                                    }),
+                                    3 => Phase::Confirming,
+                                    4 => Phase::Enrolled("Example device".into()),
+                                    5 => Phase::Rejected,
+                                    _ => Phase::Failed("Synthetic network error".into()),
+                                },
+                                grant_id: Some("synthetic".into()),
+                                code: Some(code.into()),
+                                qr_image: crate::qr::render_qr_image(code, 6).map(Arc::new),
+                                expires_at: Some(Instant::now() + Duration::from_secs(300)),
+                                copied: false,
+                                show_code: true,
+                                _poll_task: None,
+                                _tick_task: Task::ready(()),
                             }
+                        });
+                        let _subscription = cx.subscribe(&child, {
+                            let closes = closes.clone();
+                            move |_: &mut Host, _, event, _| {
+                                if matches!(event, EnrollDeviceModalEvent::Close) {
+                                    closes.set(closes.get() + 1);
+                                }
+                            }
+                        });
+                        Host {
+                            child,
+                            _subscription,
                         }
                     });
-                    Host {
-                        child,
-                        _subscription,
+                    cx.simulate_resize(size(px(width), px(height)));
+                    cx.run_until_parked();
+                    let close = ui::bounds(cx, "enroll-v3-close");
+                    let footer = ui::bounds(cx, "enroll-v3-body-footer");
+                    let body = ui::bounds(cx, "enroll-v3-scroll");
+                    assert!(close.top() >= px(56.) && footer.bottom() <= px(height));
+                    if stage == 1 {
+                        let qr = ui::bounds(cx, "enroll-v3-qr");
+                        assert!(
+                            qr.size.height <= body.size.height - px(24.),
+                            "QR is taller than visible enrollment content"
+                        );
                     }
-                });
-                cx.simulate_resize(size(px(width), px(height)));
-                cx.run_until_parked();
-                let close = ui::bounds(cx, "enroll-v3-close");
-                let footer = ui::bounds(cx, "enroll-v3-body-footer");
-                let body = ui::bounds(cx, "enroll-v3-scroll");
-                assert!(close.top() >= px(56.) && footer.bottom() <= px(height));
-                if stage == 1 {
-                    let qr = ui::bounds(cx, "enroll-v3-qr");
-                    assert!(
-                        qr.size.height <= body.size.height - px(24.),
-                        "QR is taller than visible enrollment content"
+                    cx.simulate_event(ScrollWheelEvent {
+                        position: body.center(),
+                        delta: ScrollDelta::Pixels(point(px(0.), px(-3000.))),
+                        ..Default::default()
+                    });
+                    cx.run_until_parked();
+                    assert_eq!(ui::bounds(cx, "enroll-v3-close"), close);
+                    assert_eq!(ui::bounds(cx, "enroll-v3-body-footer"), footer);
+                    cx.simulate_click(close.center(), Modifiers::default());
+                    cx.run_until_parked();
+                    assert_eq!(
+                        closes.get(),
+                        1,
+                        "enrollment stage {stage} cannot close at {width}×{height}"
                     );
+                    drop(host);
                 }
-                cx.simulate_event(ScrollWheelEvent {
-                    position: body.center(),
-                    delta: ScrollDelta::Pixels(point(px(0.), px(-3000.))),
-                    ..Default::default()
-                });
-                cx.run_until_parked();
-                assert_eq!(ui::bounds(cx, "enroll-v3-close"), close);
-                assert_eq!(ui::bounds(cx, "enroll-v3-body-footer"), footer);
-                cx.simulate_click(close.center(), Modifiers::default());
-                cx.run_until_parked();
-                assert_eq!(
-                    closes.get(),
-                    1,
-                    "enrollment stage {stage} cannot close at {width}×{height}"
-                );
-                drop(host);
             }
-        }
         }
     }
 }

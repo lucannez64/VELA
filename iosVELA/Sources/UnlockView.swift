@@ -21,22 +21,22 @@ struct UnlockView: View {
             ink.bg.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 0) {
-                    InstrumentBrand(trailingLabel: "Vault locked").arrive(0)
+                    InstrumentBrand(trailingLabel: String(localized: "Vault locked")).arrive(0)
                     LockOrbit {
                         InstrumentIcon(name: .lock, size: 42, color: ink.violet)
                     }
                     .padding(.bottom, 22)
                     .arrive(1, distance: 16)
                     VStack(spacing: 0) {
-                        MonoLabel("Your private space")
+                        MonoLabel(String(localized: "Your private space"))
                         Text("Still yours.")
                             .font(InstrumentFont.display(34))
                             .tracking(-1.5)
                             .foregroundColor(ink.text)
                             .padding(.top, 14)
                         FineText(usesPassword
-                                 ? "Your vault is locked.\nOpen it with your master password."
-                                 : "Your vault is locked.\nOpen it with Face ID or Touch ID.",
+                                 ? String(localized: "Your vault is locked.\nOpen it with your master password.")
+                                 : String(localized: "Your vault is locked.\nOpen it with Face ID or Touch ID."),
                                  alignment: .center)
                             .frame(maxWidth: 240)
                             .padding(.top, 15)
@@ -59,7 +59,7 @@ struct UnlockView: View {
                     }
                     .arrive(3)
 
-                    FineText("Your keys stay on your devices.", size: 9).padding(.top, 30)
+                    FineText(String(localized: "Your keys stay on your devices."), size: 9).padding(.top, 30)
                     Button("Reset this device") { confirmReset = true }
                         .font(InstrumentFont.body(10))
                         .foregroundColor(ink.faint)
@@ -111,14 +111,14 @@ struct UnlockView: View {
                 guard !reduceMotion else { return }
                 withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) { breathe = true }
             }
-            FineText("Touch to unlock", size: 10).padding(.top, 12)
+            FineText(String(localized: "Touch to unlock"), size: 10).padding(.top, 12)
         }
     }
 
     private var passwordControls: some View {
         VStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
-                MonoLabel("Master password")
+                MonoLabel(String(localized: "Master password"))
                 SecureField("", text: $password)
                     .font(InstrumentFont.body(13))
                     .foregroundColor(ink.text)
@@ -133,7 +133,7 @@ struct UnlockView: View {
                     .accessibilityIdentifier("unlockPasswordField")
                     .onSubmit(submit)
             }
-            InstrumentPill(text: "Unlock vault", icon: .lock, style: .primary, fullWidth: true,
+            InstrumentPill(text: String(localized: "Unlock vault"), icon: .lock, style: .primary, fullWidth: true,
                            enabled: !password.isEmpty, action: submit)
                 .accessibilityIdentifier("unlockButton")
         }

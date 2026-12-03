@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { VaultItem, Settings } from '../context/AppContext';
 import { applyTheme } from '../themes';
+import { t } from '../i18n';
 
 // Standalone UI for the dedicated `quick-search` window (see
 // commands/window.rs). Runs in its own webview without AppProvider — the
@@ -131,11 +132,11 @@ export default function QuickSearchWindow() {
           type="text"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="Search vault..."
+          placeholder={t('quickSearch.placeholder')}
           className="flex-1 bg-transparent text-lg text-on-surface placeholder:text-on-surface-variant/50 outline-none"
           autoFocus
         />
-        <span className="text-xs text-outline font-label">ESC to close</span>
+        <span className="text-xs text-outline font-label">{t('quickSearch.escToClose')}</span>
       </div>
 
       <div className="flex-1 overflow-y-auto">
@@ -145,14 +146,14 @@ export default function QuickSearchWindow() {
             className="w-full px-6 py-8 text-center text-outline hover:bg-surface-container-high transition-colors"
           >
             <span className="material-symbols-outlined text-4xl mb-2 block">lock</span>
-            <p className="text-sm">Vault is locked — press Enter to open VELA</p>
+            <p className="text-sm">{t('quickSearch.locked')}</p>
           </button>
         )}
 
         {!locked && results.length === 0 && query.length > 0 && (
           <div className="px-6 py-8 text-center text-outline">
             <span className="material-symbols-outlined text-4xl mb-2 block">search_off</span>
-            <p className="text-sm">No results found</p>
+            <p className="text-sm">{t('quickSearch.noResults')}</p>
           </div>
         )}
 
@@ -173,7 +174,7 @@ export default function QuickSearchWindow() {
               )}
             </div>
             {index === selectedIndex && (
-              <span className="text-xs text-primary font-label">Enter to select</span>
+              <span className="text-xs text-primary font-label">{t('quickSearch.enterToSelect')}</span>
             )}
           </button>
         ))}

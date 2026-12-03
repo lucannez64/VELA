@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { unwrapPublicKeyOptions, decodeRequestOptions, credentialToJSON } from '../lib/webauthn';
+import { t } from '../i18n';
 
 interface Props {
   onComplete: () => void;
@@ -58,7 +59,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
         setRemotes(list);
         if (list.length > 0) setSelectedRemote(list[0]);
       })
-      .catch(e => setError(e instanceof Error ? e.message : 'Could not list rclone remotes'))
+      .catch(e => setError(e instanceof Error ? e.message : t('recover.listRemotesFailed')))
       .finally(() => setIsLoadingRemotes(false));
   }, []);
 
@@ -80,7 +81,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
         setStep('account');
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to download Share 1 from this remote');
+      setError(e instanceof Error ? e.message : t('recover.shareDownloadFailed'));
     } finally {
       setIsFetchingShare(false);
     }
@@ -89,7 +90,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
   const handleVerify = async () => {
     if (!share) return;
     if (!navigator.credentials?.get) {
-      setError('WebAuthn is not available in this WebView.');
+      setError(t('common.webauthnUnavailable'));
       return;
     }
     setIsVerifying(true);
@@ -101,13 +102,13 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
         publicKey: decodeRequestOptions(publicKey),
       });
       if (!assertion) {
-        throw new Error('No security key response was received');
+        throw new Error(t('recover.noKeyResponse'));
       }
       setCredential(credentialToJSON(assertion as PublicKeyCredential));
       setRecoveryId(response?.recovery_id ?? response?.recoveryId ?? undefined);
       setStep('device');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Security key verification failed');
+      setError(e instanceof Error ? e.message : t('recover.keyVerificationFailed'));
     } finally {
       setIsVerifying(false);
     }
@@ -124,25 +125,25 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
       setRequestSecretKey(request.secret_key_b64);
       setStep('contact');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not start contact recovery');
+      setError(e instanceof Error ? e.message : t('recover.contactStartFailed'));
     }
   };
 
   const handleContactFinish = async () => {
     if (!share || !requestSecretKey) return;
     if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+      setError(t('recover.passwordTooShort'));
       return;
     }
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError(t('recover.passwordsMismatch'));
       return;
     }
     let parsed: ContactResponse;
     try {
       parsed = JSON.parse(contactResponseText);
     } catch (e) {
-      setError('The trusted-contact response is not valid JSON');
+      setError(t('recover.invalidContactJson'));
       return;
     }
     setIsFinishing(true);
@@ -161,7 +162,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
       });
       onComplete();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Account recovery failed');
+      setError(e instanceof Error ? e.message : t('recover.failed'));
     } finally {
       setIsFinishing(false);
     }
@@ -170,11 +171,11 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
   const handleFinish = async () => {
     if (!share || !credential) return;
     if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+      setError(t('recover.passwordTooShort'));
       return;
     }
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError(t('recover.passwordsMismatch'));
       return;
     }
     setIsFinishing(true);
@@ -192,7 +193,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
       });
       onComplete();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Account recovery failed');
+      setError(e instanceof Error ? e.message : t('recover.failed'));
     } finally {
       setIsFinishing(false);
     }
@@ -206,16 +207,16 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
       >
         <div className="flex items-center gap-3 mb-6">
           <span className="material-symbols-outlined text-2xl text-primary">restore</span>
-          <h2 className="font-headline text-2xl font-bold text-on-surface">Recover my account</h2>
+          <h2 className="font-headline text-2xl font-bold text-on-surface">{t('recover.title')}</h2>
         </div>
 
         {step === 'remote' && (
           <div className="space-y-4">
             <p className="text-on-surface-variant text-sm">
-              Pick the cloud remote where Share 1 of your recovery backup was uploaded.
+              {t('recover.pickRemote')}
             </p>
             {isLoadingRemotes ? (
-              <p className="text-sm text-on-surface-variant">Checking configured rclone remotes...</p>
+              <p className="text-sm text-on-surface-variant">{t('recover.checkingRemotes')}</p>
             ) : remotes && remotes.length > 0 ? (
               <>
                 <select
@@ -232,14 +233,14 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
                   disabled={isFetchingShare}
                   className="w-full py-3 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >
-                  {isFetchingShare ? 'Downloading...' : 'Continue'}
+                  {isFetchingShare ? t('recover.downloading') : t('common.continue')}
                 </button>
               </>
             ) : (
               <p className="text-sm text-on-surface-variant">
-                No configured rclone remotes found. Install{' '}
-                <span className="font-mono text-on-surface">rclone</span> and configure the same
-                remote used during recovery setup, then come back here.
+                {t('recover.noRemotesBefore')}
+                <span className="font-mono text-on-surface">rclone</span>
+                {t('recover.noRemotesAfter')}
               </p>
             )}
           </div>
@@ -248,8 +249,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
         {step === 'account' && (
           <div className="space-y-4">
             <p className="text-on-surface-variant text-sm">
-              This remote holds recovery backups for more than one account. Pick the one you are
-              recovering:
+              {t('recover.multipleAccounts')}
             </p>
             <div className="space-y-2">
               {shares.map(s => (
@@ -261,7 +261,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
                   }}
                   className="w-full text-left font-mono text-xs bg-surface-bright hover:bg-surface-container-highest rounded-lg px-4 py-3 break-all text-on-surface transition-colors"
                 >
-                  {s.user_id} · epoch {s.key_epoch}
+                  {t('recover.accountEpoch', { user: s.user_id, epoch: s.key_epoch })}
                 </button>
               ))}
             </div>
@@ -271,33 +271,32 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
         {step === 'confirm' && share && (
           <div className="space-y-4">
             <p className="text-on-surface-variant text-sm">
-              Found a recovery backup for account:
+              {t('recover.foundBackup')}
             </p>
             <div className="font-mono text-xs bg-surface-bright rounded-lg px-4 py-3 break-all text-on-surface">
-              {share.user_id} · epoch {share.key_epoch}
+              {t('recover.accountEpoch', { user: share.user_id, epoch: share.key_epoch })}
             </div>
             <p className="text-on-surface-variant text-sm">
-              Next, verify with the security key (passkey) you registered for recovery.
+              {t('recover.verifyNext')}
             </p>
             <button
               onClick={handleVerify}
               disabled={isVerifying}
               className="w-full py-3 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
             >
-              {isVerifying ? 'Waiting for security key...' : 'Verify with security key'}
+              {isVerifying ? t('recover.waitingForKey') : t('recover.verifyWithKey')}
             </button>
             <div className="flex items-center gap-2 text-xs text-on-surface-variant">
-              <span className="flex-1 border-t border-outline-variant/30" />or<span className="flex-1 border-t border-outline-variant/30" />
+              <span className="flex-1 border-t border-outline-variant/30" />{t('recover.or')}<span className="flex-1 border-t border-outline-variant/30" />
             </div>
             <p className="text-on-surface-variant text-sm">
-              Lost your security key? Recover through your trusted contact instead — they hand
-              back their sealed share and no security key is needed.
+              {t('recover.lostKey')}
             </p>
             <button
               onClick={handleStartContactFlow}
               className="w-full py-3 bg-surface-container-highest hover:bg-surface-bright rounded-xl text-on-surface font-medium transition-colors"
             >
-              Use trusted contact share
+              {t('recover.useContactShare')}
             </button>
           </div>
         )}
@@ -305,8 +304,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
         {step === 'contact' && (
           <div className="space-y-4">
             <p className="text-on-surface-variant text-sm">
-              Show this request code to your trusted contact. Their VELA app opens the envelope you
-              gave them and seals the share back to this device — only this device can open it.
+              {t('recover.contactIntro')}
             </p>
             <div className="font-mono text-xs bg-surface-bright rounded-lg px-4 py-3 break-all text-on-surface">
               {requestPublicKey}
@@ -317,14 +315,14 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
               }}
               className="w-full py-2 bg-surface-container-highest hover:bg-surface-bright rounded-xl text-sm text-on-surface transition-colors"
             >
-              Copy request code
+              {t('recover.copyRequestCode')}
             </button>
             <button
               onClick={() => setStep('contactRespond')}
               disabled={!requestPublicKey}
               className="w-full py-3 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
             >
-              I have their response
+              {t('recover.haveResponse')}
             </button>
           </div>
         )}
@@ -333,7 +331,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-on-surface-variant mb-1">
-                Trusted-contact response (paste the JSON their app produced)
+                {t('recover.contactResponseLabel')}
               </label>
               <textarea
                 value={contactResponseText}
@@ -347,7 +345,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
               disabled={!contactResponseText.trim()}
               className="w-full py-3 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
             >
-              Continue
+              {t('common.continue')}
             </button>
           </div>
         )}
@@ -355,35 +353,35 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
         {step === 'device' && (
           <div className="space-y-4">
             <p className="text-on-surface-variant text-sm">
-              Set a password to protect the vault on this device, and optionally name it.
+              {t('recover.deviceIntro')}
             </p>
             <div>
-              <label className="block text-xs font-medium text-on-surface-variant mb-1">Device name (optional)</label>
+              <label className="block text-xs font-medium text-on-surface-variant mb-1">{t('recover.deviceName')}</label>
               <input
                 type="text"
                 value={deviceName}
                 onChange={e => setDeviceName(e.target.value)}
-                placeholder="This device"
+                placeholder={t('recover.devicePlaceholder')}
                 className="w-full bg-surface-bright border border-outline-variant/30 rounded-xl px-4 py-3 text-on-surface placeholder-on-surface-variant/40 focus:outline-none focus:border-primary"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-on-surface-variant mb-1">Vault password (this device)</label>
+              <label className="block text-xs font-medium text-on-surface-variant mb-1">{t('recover.vaultPassword')}</label>
               <input
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="Set a password for this device"
+                placeholder={t('recover.vaultPasswordPlaceholder')}
                 className="w-full bg-surface-bright border border-outline-variant/30 rounded-xl px-4 py-3 text-on-surface placeholder-on-surface-variant/40 focus:outline-none focus:border-primary"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-on-surface-variant mb-1">Confirm password</label>
+              <label className="block text-xs font-medium text-on-surface-variant mb-1">{t('recover.confirmPassword')}</label>
               <input
                 type="password"
                 value={confirmPassword}
                 onChange={e => setConfirmPassword(e.target.value)}
-                placeholder="Confirm password"
+                placeholder={t('recover.confirmPlaceholder')}
                 className="w-full bg-surface-bright border border-outline-variant/30 rounded-xl px-4 py-3 text-on-surface placeholder-on-surface-variant/40 focus:outline-none focus:border-primary"
               />
             </div>
@@ -392,7 +390,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
               disabled={isFinishing}
               className="w-full py-3 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
             >
-              {isFinishing ? 'Recovering vault...' : 'Recover vault'}
+              {isFinishing ? t('recover.recovering') : t('recover.recoverVault')}
             </button>
           </div>
         )}
@@ -403,7 +401,7 @@ export default function RecoverAccountModal({ onComplete, onClose }: Props) {
           onClick={onClose}
           className="w-full mt-4 py-2 bg-surface-container-highest hover:bg-surface-bright rounded-xl text-sm transition-colors"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </div>

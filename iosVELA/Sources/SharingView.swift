@@ -12,19 +12,19 @@ struct SharingView: View {
     }
 
     var body: some View {
-        InstrumentScreenScaffold(backTitle: "Security / Sharing") {
+        InstrumentScreenScaffold(backTitle: String(localized: "Security / Sharing")) {
             HStack(alignment: .center) {
-                InstrumentHeading(eyebrow: "02 / Security", title: "Shared with care.",
-                                  subtitle: "Items others sent you, and what you've shared. End-to-end encrypted.")
-                InstrumentIconButton(icon: .refresh, label: "Refresh") { vm.refresh() }
+                InstrumentHeading(eyebrow: String(localized: "02 / Security"), title: String(localized: "Shared with care."),
+                                  subtitle: String(localized: "Items others sent you, and what you've shared. End-to-end encrypted."))
+                InstrumentIconButton(icon: .refresh, label: String(localized: "Refresh")) { vm.refresh() }
                     .accessibilityIdentifier("refreshSharesButton")
             }
             .arrive(1)
 
-            GroupLabel(text: "01 / Received · \(vm.received.count)").arrive(2)
+            GroupLabel(text: String(localized: "01 / Received · \(vm.received.count)")).arrive(2)
             InstrumentGroup {
                 if vm.received.isEmpty {
-                    empty("Nothing waiting for you.")
+                    empty(String(localized: "Nothing waiting for you."))
                 }
                 ForEach(Array(vm.received.enumerated()), id: \.element.id) { index, share in
                     if index > 0 { GroupDivider() }
@@ -39,11 +39,11 @@ struct SharingView: View {
                             Spacer(minLength: 0)
                         }
                         HStack(spacing: 8) {
-                            InstrumentPill(text: "Accept", icon: .check, style: .signal, enabled: share.item != nil) {
+                            InstrumentPill(text: String(localized: "Accept"), icon: .check, style: .signal, enabled: share.item != nil) {
                                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                                 vm.accept(share)
                             }
-                            InstrumentPill(text: "Decline") { vm.decline(share) }
+                            InstrumentPill(text: String(localized: "Decline")) { vm.decline(share) }
                         }
                     }
                     .padding(15)
@@ -51,10 +51,10 @@ struct SharingView: View {
             }
             .arrive(3)
 
-            GroupLabel(text: "02 / Sent · \(vm.sent.count)").arrive(4)
+            GroupLabel(text: String(localized: "02 / Sent · \(vm.sent.count)")).arrive(4)
             InstrumentGroup {
                 if vm.sent.isEmpty {
-                    empty("You haven't shared anything yet.")
+                    empty(String(localized: "You haven't shared anything yet."))
                 }
                 ForEach(Array(vm.sent.enumerated()), id: \.element.id) { index, share in
                     if index > 0 { GroupDivider() }
@@ -65,7 +65,7 @@ struct SharingView: View {
                             Text("to \(share.to.prefix(8))…").font(InstrumentFont.body(10)).foregroundColor(ink.muted)
                         }
                         Spacer(minLength: 8)
-                        DangerPill(text: "Revoke", icon: nil) { vm.revoke(share) }
+                        DangerPill(text: String(localized: "Revoke"), icon: nil) { vm.revoke(share) }
                     }
                     .padding(15)
                 }

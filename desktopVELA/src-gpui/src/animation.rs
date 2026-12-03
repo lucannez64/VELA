@@ -82,14 +82,16 @@ pub fn spawn_pulse_ticker<T: 'static>(cx: &mut Context<T>) -> Task<()> {
     cx.spawn(async move |this, cx| loop {
         let active = cx.update(|cx| cx.active_window().is_some());
         if !active {
-            cx.background_spawn(async { std::thread::sleep(IDLE_POLL_INTERVAL) }).await;
+            cx.background_spawn(async { std::thread::sleep(IDLE_POLL_INTERVAL) })
+                .await;
             continue;
         }
         let alive = this.update(cx, |_, cx| cx.notify()).is_ok();
         if !alive {
             break;
         }
-        cx.background_spawn(async { std::thread::sleep(TICK_INTERVAL) }).await;
+        cx.background_spawn(async { std::thread::sleep(TICK_INTERVAL) })
+            .await;
     })
 }
 

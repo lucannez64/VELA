@@ -53,11 +53,17 @@ fn decode_favicon_data_url(data_url: &str) -> Option<Image> {
         _ => return None,
     };
     use base64::Engine as _;
-    let bytes = base64::engine::general_purpose::STANDARD.decode(b64_payload).ok()?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(b64_payload)
+        .ok()?;
     Some(Image::from_bytes(format, bytes))
 }
 
-pub fn fallback_icon_box(palette: &Palette, icon_name: &'static str, size: Pixels) -> impl IntoElement {
+pub fn fallback_icon_box(
+    palette: &Palette,
+    icon_name: &'static str,
+    size: Pixels,
+) -> impl IntoElement {
     div()
         .flex_shrink_0()
         .w(size)
@@ -106,9 +112,11 @@ pub fn cached_or_fetch(
             let url = url.to_string();
             let cache = favicon_cache.clone();
             app.spawn(async move |cx| {
-                let result =
-                    gpui_tokio::Tokio::spawn(cx, vela_desktop_core::favicon::fetch_favicon(url.clone()))
-                        .await;
+                let result = gpui_tokio::Tokio::spawn(
+                    cx,
+                    vela_desktop_core::favicon::fetch_favicon(url.clone()),
+                )
+                .await;
                 let state = match result {
                     Ok(Ok(Some(data_url))) => match decode_favicon_data_url(&data_url) {
                         Some(image) => FaviconState::Loaded(Arc::new(image)),

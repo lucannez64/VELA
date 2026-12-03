@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import ConfirmResetModal from '../components/ConfirmResetModal';
+import { t } from '../i18n';
 
 const UNLOCK_TIMEOUT_MS = 15000;
 const MAX_ATTEMPTS = 5;
@@ -78,16 +79,16 @@ export default function BiometricGate({ onUnlock }: Props) {
           await invokeWithTimeout('unlock_session', { deviceId: 'device-1', userId: 'user-1' });
           await refreshSession();
         } catch (e) {
-          setError(e instanceof Error && e.message.includes('timed out') ? 'Unlock timed out. Try again or use master password.' : 'Failed to unlock session');
+          setError(e instanceof Error && e.message.includes('timed out') ? t('biometric.unlockTimedOutRetry') : t('biometric.unlockSessionFailed'));
           setRetryCount(prev => prev + 1);
           return;
         }
       } else {
-        setError(result.error_message || 'Authentication failed');
+        setError(result.error_message || t('biometric.authFailed'));
         setRetryCount(prev => prev + 1);
       }
     } catch (e) {
-      setError('Authentication failed');
+      setError(t('biometric.authFailed'));
       setRetryCount(prev => prev + 1);
     } finally {
       setIsAuthenticating(false);
@@ -96,7 +97,7 @@ export default function BiometricGate({ onUnlock }: Props) {
 
   const triggerPasswordAuth = async () => {
     if (!password.trim()) {
-      setError('Please enter your password');
+      setError(t('biometric.enterPassword'));
       return;
     }
     
@@ -111,15 +112,15 @@ export default function BiometricGate({ onUnlock }: Props) {
           await invokeWithTimeout('unlock_session_with_password', { password });
           await refreshSession();
         } catch (e) {
-          setError(e instanceof Error && e.message.includes('timed out') ? 'Unlock timed out. Check whether the server is reachable, then try again.' : 'Failed to unlock vault');
+          setError(e instanceof Error && e.message.includes('timed out') ? t('biometric.unlockTimedOutServer') : t('biometric.unlockVaultFailed'));
           setRetryCount(prev => prev + 1);
         }
       } else {
-        setError(result.error_message || 'Invalid password');
+        setError(result.error_message || t('biometric.invalidPassword'));
         setRetryCount(prev => prev + 1);
       }
     } catch (e) {
-      setError(e instanceof Error && e.message.includes('timed out') ? 'Authentication timed out' : 'Authentication failed');
+      setError(e instanceof Error && e.message.includes('timed out') ? t('biometric.authTimedOut') : t('biometric.authFailed'));
       setRetryCount(prev => prev + 1);
     } finally {
       setIsAuthenticating(false);
@@ -150,7 +151,7 @@ export default function BiometricGate({ onUnlock }: Props) {
             </div>
             <h1 className="font-headline text-3xl font-bold tracking-[0.25em] text-primary">VELA</h1>
           </div>
-          <p className="font-label text-xs uppercase tracking-[0.4em] text-on-surface-variant opacity-60">Zero-Knowledge Vault</p>
+          <p className="font-label text-xs uppercase tracking-[0.4em] text-on-surface-variant opacity-60">{t('biometric.zeroKnowledgeVault')}</p>
         </header>
 
         <section className="flex flex-col items-center justify-center space-y-8 w-full max-w-md">
@@ -159,10 +160,10 @@ export default function BiometricGate({ onUnlock }: Props) {
               password
             </span>
             <h2 className="font-headline text-2xl font-light tracking-tight text-on-surface mb-2">
-              Enter Master Password
+              {t('biometric.masterHeading')}
             </h2>
             <p className="text-on-surface-variant text-sm">
-              {biometricAvailable ? 'Biometric authentication failed' : 'Biometric not available on this device'}
+              {biometricAvailable ? t('biometric.biometricFailed') : t('biometric.biometricUnavailable')}
             </p>
           </div>
 
@@ -173,7 +174,7 @@ export default function BiometricGate({ onUnlock }: Props) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && triggerPasswordAuth()}
-                placeholder="Enter your master password"
+                placeholder={t('biometric.masterPlaceholder')}
                 className="w-full px-4 py-3 pr-12 bg-surface-container rounded-xl border border-outline-variant focus:border-primary outline-none text-on-surface placeholder:text-on-surface-variant/50"
                 disabled={isAuthenticating || isLocked}
               />
@@ -198,7 +199,7 @@ export default function BiometricGate({ onUnlock }: Props) {
               disabled={isAuthenticating || isLocked || !password.trim()}
               className="w-full py-4 px-6 bg-gradient-to-r from-primary to-primary-dim text-on-primary font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isAuthenticating ? 'Unlocking...' : 'Unlock'}
+              {isAuthenticating ? t('biometric.unlocking') : t('biometric.unlock')}
             </button>
           </div>
 
@@ -212,20 +213,20 @@ export default function BiometricGate({ onUnlock }: Props) {
               className="flex items-center gap-2 text-primary hover:underline text-sm"
             >
               <span className="material-symbols-outlined text-lg">fingerprint</span>
-              Use biometric instead
+              {t('biometric.useBiometric')}
             </button>
           )}
         </section>
 
         <footer className="text-center space-y-3">
           <p className="font-body text-xs text-on-surface-variant/40 italic">
-            Securely encrypted with Post-Quantum AES-256
+            {t('biometric.encryptedFooter')}
           </p>
           <button
             onClick={() => setShowResetModal(true)}
             className="text-xs text-on-surface-variant/40 hover:text-red-400/60 underline transition-colors"
           >
-            Can't access your vault? Reset
+            {t('biometric.reset')}
           </button>
         </footer>
 
@@ -248,7 +249,7 @@ export default function BiometricGate({ onUnlock }: Props) {
           </div>
           <h1 className="font-headline text-3xl font-bold tracking-[0.25em] text-primary">VELA</h1>
         </div>
-        <p className="font-label text-xs uppercase tracking-[0.4em] text-on-surface-variant opacity-60">Zero-Knowledge Vault</p>
+        <p className="font-label text-xs uppercase tracking-[0.4em] text-on-surface-variant opacity-60">{t('biometric.zeroKnowledgeVault')}</p>
       </header>
 
       <section className="flex flex-col items-center justify-center space-y-8 sm:space-y-12">
@@ -273,17 +274,17 @@ export default function BiometricGate({ onUnlock }: Props) {
 
         <div className="text-center space-y-3">
           <h2 className="font-headline text-2xl font-light tracking-tight text-on-surface">
-            {isLocked ? `Too many attempts — wait ${lockoutSecondsLeft}s` : 'Touch sensor to unlock'}
+            {isLocked ? t('biometric.tooManyAttempts', { seconds: lockoutSecondsLeft }) : t('biometric.touchSensor')}
           </h2>
           <div className="flex items-center justify-center gap-2">
             <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse shadow-[0_0_8px_rgb(var(--color-primary)/0.6)]"></span>
             <p className="font-label text-sm text-on-surface-variant tracking-wide">
-              {isLocked ? `RETRY IN ${lockoutSecondsLeft}S` : 'AUTHENTICATION READY'}
+              {isLocked ? t('biometric.retryIn', { seconds: lockoutSecondsLeft }) : t('biometric.ready')}
             </p>
           </div>
           {error && (
             <p className="text-red-400 text-sm mt-2">
-              {error} — try again ({Math.max(0, MAX_ATTEMPTS - retryCount)} attempts remaining)
+              {t('biometric.errorRetry', { error, count: Math.max(0, MAX_ATTEMPTS - retryCount) })}
             </p>
           )}
         </div>
@@ -292,7 +293,7 @@ export default function BiometricGate({ onUnlock }: Props) {
       <footer className="flex flex-col items-center space-y-4 sm:space-y-8 w-full max-w-md">
         <div className="w-full flex items-center gap-4 px-12">
           <div className="h-px flex-grow bg-outline-variant/20"></div>
-          <span className="font-label text-[10px] tracking-widest text-on-surface-variant uppercase">Alternative Access</span>
+          <span className="font-label text-[10px] tracking-widest text-on-surface-variant uppercase">{t('biometric.alternativeAccess')}</span>
           <div className="h-px flex-grow bg-outline-variant/20"></div>
         </div>
 
@@ -302,19 +303,19 @@ export default function BiometricGate({ onUnlock }: Props) {
             className="flex items-center gap-3 px-6 py-3 bg-surface-container rounded-xl border border-transparent hover:border-outline-variant/30 hover:bg-surface-container-high transition-all text-on-surface"
           >
             <span className="material-symbols-outlined text-xl">password</span>
-            <span className="font-body text-sm font-medium">Master Password</span>
+            <span className="font-body text-sm font-medium">{t('biometric.masterPassword')}</span>
           </button>
         </div>
 
         <p className="font-body text-xs text-on-surface-variant/40 italic">
-          Securely encrypted with Post-Quantum AES-256
+          {t('biometric.encryptedFooter')}
         </p>
 
         <button
           onClick={() => setShowResetModal(true)}
           className="text-xs text-on-surface-variant/40 hover:text-red-400/60 underline transition-colors mt-2"
         >
-          Can't access your vault? Reset
+          {t('biometric.reset')}
         </button>
       </footer>
 

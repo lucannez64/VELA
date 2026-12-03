@@ -43,11 +43,11 @@ final class CredentialListModel: ObservableObject {
         state = .loading
         Task { @MainActor in
             guard repo.hasVault() else {
-                state = .locked("No VELA vault on this device.")
+                state = .locked(String(localized: "No VELA vault on this device."))
                 return
             }
-            guard let context = await BiometricGate.authenticate(reason: "Unlock VELA to fill a password") else {
-                state = .locked("Authentication failed.")
+            guard let context = await BiometricGate.authenticate(reason: String(localized: "Unlock VELA to fill a password")) else {
+                state = .locked(String(localized: "Authentication failed."))
                 return
             }
             do {
@@ -57,7 +57,7 @@ final class CredentialListModel: ObservableObject {
                     ? .texts(CardInsert.insertables(from: items))
                     : .credentials(AutofillMatch.logins(items, matching: queries))
             } catch {
-                state = .locked("Couldn't open the vault.")
+                state = .locked(String(localized: "Couldn't open the vault."))
             }
         }
     }
@@ -69,7 +69,7 @@ struct CredentialListView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle(model.textInsertMode ? "VELA – Insert" : "VELA")
+                .navigationTitle(model.textInsertMode ? String(localized: "VELA – Insert") : "VELA")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -97,7 +97,7 @@ struct CredentialListView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .credentials(let logins):
             if logins.isEmpty {
-                emptyState(icon: "magnifyingglass", message: "No matching logins")
+                emptyState(icon: "magnifyingglass", message: String(localized: "No matching logins"))
             } else {
                 List(logins) { login in
                     Button { model.pick(login) } label: {
@@ -110,7 +110,7 @@ struct CredentialListView: View {
             }
         case .texts(let texts):
             if texts.isEmpty {
-                emptyState(icon: "creditcard", message: "No cards saved")
+                emptyState(icon: "creditcard", message: String(localized: "No cards saved"))
             } else {
                 List(texts) { text in
                     Button { model.insert(text) } label: {

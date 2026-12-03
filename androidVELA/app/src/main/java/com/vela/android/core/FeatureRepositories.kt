@@ -1,6 +1,7 @@
 package com.vela.android.core
 
 import android.content.Context
+import com.vela.android.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -417,14 +418,14 @@ class RecentItemStore(context: Context) {
 }
 
 object BreachCheckService {
-    fun checkEmail(email: String): List<BreachEntry> {
+    fun checkEmail(email: String, context: Context): List<BreachEntry> {
         val encoded = URLEncoder.encode(email, Charsets.UTF_8.name())
         val response = request("https://haveibeenpwned.com/api/v3/breachedaccount/$encoded?truncateResponse=false")
         if (response.code == 404) return emptyList()
         if (response.code == 401 || response.code == 403) {
-            error("HaveIBeenPwned email checks require an API key on this endpoint")
+            error(context.getString(R.string.breach_service_hibp_api_key))
         }
-        if (response.code !in 200..299) error("HIBP API error: HTTP ${response.code}")
+        if (response.code !in 200..299) error(context.getString(R.string.breach_service_hibp_http_error, response.code))
         val array = JSONArray(response.body)
         return buildList {
             for (index in 0 until array.length()) {
@@ -452,14 +453,14 @@ object BreachCheckService {
         }
     }
 
-    fun checkPassword(password: String): PasswordBreachResult {
+    fun checkPassword(password: String, context: Context): PasswordBreachResult {
         val hash = MessageDigest.getInstance("SHA-1")
             .digest(password.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02X".format(it) }
         val prefix = hash.take(5)
         val suffix = hash.drop(5)
         val response = request("https://api.pwnedpasswords.com/range/$prefix")
-        if (response.code !in 200..299) error("Pwned Passwords API error: HTTP ${response.code}")
+        if (response.code !in 200..299) error(context.getString(R.string.breach_service_pwned_http_error, response.code))
         response.body.lineSequence().forEach { line ->
             val parts = line.split(':')
             if (parts.size == 2 && parts[0] == suffix) {
@@ -467,11 +468,11 @@ object BreachCheckService {
                 return PasswordBreachResult(
                     breached = true,
                     count = count,
-                    description = "This password appears $count times in breached password databases."
+                    description = context.getString(R.string.breach_service_password_appears, count)
                 )
             }
         }
-        return PasswordBreachResult(false, 0, "This password has not been found in known breaches.")
+        return PasswordBreachResult(false, 0, context.getString(R.string.breach_service_password_not_found))
     }
 
     private fun request(url: String): HttpTextResponse {

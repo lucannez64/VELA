@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useApp } from '../context/AppContext';
+import { t } from '../i18n';
 
 interface Props {
   onComplete: () => void;
@@ -34,7 +35,7 @@ export default function TrustedContactRecovery({ onComplete, onSkip }: Props) {
   const handleSeal = async () => {
     const key = contactKey.trim();
     if (!key) {
-      setError("Paste your contact's public key first");
+      setError(t('trustedContact.pasteKeyFirst'));
       return;
     }
     setSealing(true);
@@ -45,7 +46,7 @@ export default function TrustedContactRecovery({ onComplete, onSkip }: Props) {
       });
       setHandoff(result);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to seal recovery envelope');
+      setError(e instanceof Error ? e.message : t('trustedContact.sealFailed'));
     } finally {
       setSealing(false);
     }
@@ -60,10 +61,10 @@ export default function TrustedContactRecovery({ onComplete, onSkip }: Props) {
       // it stays out of clipboard history like every other recovery artifact.
       await invoke('copy_secret', { text: handoffText });
       setCopied(true);
-      showToast('Recovery envelope copied', 'success');
+      showToast(t('trustedContact.copied'), 'success');
       setTimeout(() => setCopied(false), 2000);
     } catch (e) {
-      showToast('Failed to copy', 'error');
+      showToast(t('trustedContact.copyFailed'), 'error');
     }
   };
 
@@ -86,10 +87,9 @@ export default function TrustedContactRecovery({ onComplete, onSkip }: Props) {
         <div className="w-16 h-16 mx-auto mb-4 bg-secondary/20 rounded-full flex items-center justify-center">
           <span className="material-symbols-outlined text-secondary text-4xl">person_add</span>
         </div>
-        <h3 className="font-headline text-2xl font-bold text-on-surface mb-2">Trusted Contact Recovery</h3>
+        <h3 className="font-headline text-2xl font-bold text-on-surface mb-2">{t('trustedContact.title')}</h3>
         <p className="text-on-surface-variant">
-          One of three recovery pieces. Paste your contact's public key to seal this recovery
-          share into an envelope only they can open.
+          {t('trustedContact.intro')}
         </p>
       </div>
 
@@ -99,12 +99,12 @@ export default function TrustedContactRecovery({ onComplete, onSkip }: Props) {
         <div className="space-y-4">
           <div className="p-4 bg-surface-container rounded-xl">
             <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">
-              Contact public key
+              {t('trustedContact.publicKeyLabel')}
             </label>
             <textarea
               value={contactKey}
               onChange={(e) => setContactKey(e.target.value)}
-              placeholder="Base64 contact public key"
+              placeholder={t('trustedContact.publicKeyPlaceholder')}
               rows={3}
               className="w-full font-mono text-sm text-on-surface bg-surface-container-highest rounded-lg p-3 resize-none focus:outline-none"
             />
@@ -120,21 +120,21 @@ export default function TrustedContactRecovery({ onComplete, onSkip }: Props) {
             ) : (
               <span className="material-symbols-outlined text-lg">lock</span>
             )}
-            {sealing ? 'Sealing…' : 'Seal envelope'}
+            {sealing ? t('trustedContact.sealing') : t('trustedContact.seal')}
           </button>
 
           <button
             onClick={onSkip}
             className="w-full py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
           >
-            Skip for now
+            {t('trustedContact.skip')}
           </button>
         </div>
       ) : (
         <div className="space-y-4">
           <div className="p-4 bg-surface-container rounded-xl">
             <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">
-              Sealed recovery envelope — send this to your trusted contact
+              {t('trustedContact.envelopeLabel')}
             </label>
             <p className="font-mono text-xs text-on-surface break-all bg-surface-container-highest rounded-lg p-3 max-h-40 overflow-y-auto">
               {handoffText}
@@ -146,16 +146,14 @@ export default function TrustedContactRecovery({ onComplete, onSkip }: Props) {
             className="w-full py-3 bg-surface-container-highest hover:bg-surface-bright rounded-xl text-on-surface font-medium transition-colors flex items-center justify-center gap-2"
           >
             <span className="material-symbols-outlined text-lg">{copied ? 'check' : 'content_copy'}</span>
-            {copied ? 'Copied' : 'Copy to clipboard'}
+            {copied ? t('trustedContact.copiedLabel') : t('trustedContact.copyToClipboard')}
           </button>
 
           <div className="p-4 bg-surface-container rounded-xl">
             <div className="flex items-start gap-3">
               <span className="material-symbols-outlined text-primary text-lg">info</span>
               <p className="text-sm text-on-surface-variant">
-                Send this over any channel you trust. Only your contact can open it — it is bound
-                to them, to this account, and to the current key epoch, so a stale or redirected
-                copy is useless.
+                {t('trustedContact.envelopeInfo')}
               </p>
             </div>
           </div>
@@ -165,14 +163,14 @@ export default function TrustedContactRecovery({ onComplete, onSkip }: Props) {
               onClick={onSkip}
               className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
             >
-              Skip for now
+              {t('trustedContact.skip')}
             </button>
             <button
               onClick={handleDone}
               disabled={acknowledging}
               className="flex-1 py-3 bg-primary text-on-primary rounded-xl font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
             >
-              {acknowledging ? 'Saving...' : "I've sent it"}
+              {acknowledging ? t('trustedContact.saving') : t('trustedContact.sent')}
             </button>
           </div>
         </div>

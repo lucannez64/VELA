@@ -16,12 +16,14 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vela.android.R
 import com.vela.android.ui.theme.InstrumentBody
 import com.vela.android.ui.theme.InstrumentMono
 import com.vela.android.ui.theme.VelaColors
@@ -51,7 +53,8 @@ fun SheetInput(label: String, value: String, onValueChange: (String) -> Unit, pl
             )
         }
         if (secret) InstrumentIconButton(if (shown) InstrumentIcons.Eyeoff else InstrumentIcons.Eye,
-            if (shown) "Hide $label" else "Show $label", { shown = !shown }, size = 40.dp, bordered = false, tint = VelaColors.TextMuted)
+            stringResource(if (shown) R.string.field_hide_label else R.string.field_reveal_label, label),
+            { shown = !shown }, size = 40.dp, bordered = false, tint = VelaColors.TextMuted)
     }
 }
 
@@ -70,34 +73,41 @@ data class ShareDraft(val toUser: Boolean, val recipient: String, val access: St
 fun ShareItemSheet(visible: Boolean, itemName: String, onDismiss: () -> Unit,
     directOnly: Boolean = false, busy: Boolean = false, error: String? = null,
     onShare: (ShareDraft) -> Unit) {
+    val userTab = stringResource(R.string.sheets_user_tab)
+    val linkTab = stringResource(R.string.sheets_link_tab)
+    val viewOnly = stringResource(R.string.sheets_view_only)
+    val canEdit = stringResource(R.string.sheets_can_edit)
+    val oneHour = stringResource(R.string.sheets_expiry_1_hour)
+    val oneDay = stringResource(R.string.sheets_expiry_1_day)
+    val sevenDays = stringResource(R.string.sheets_expiry_7_days)
     var toUser by remember(visible) { mutableStateOf(true) }
     var recipient by remember(visible) { mutableStateOf("") }
-    var access by remember(visible) { mutableStateOf("View only") }
-    var expiry by remember(visible) { mutableStateOf("1 day") }
+    var access by remember(visible) { mutableStateOf(viewOnly) }
+    var expiry by remember(visible) { mutableStateOf(oneDay) }
     var passphrase by remember(visible) { mutableStateOf(true) }
     var once by remember(visible) { mutableStateOf(false) }
-    InstrumentSheet(visible, "Share $itemName", onDismiss) {
-        if (!directOnly) ChipRow(listOf("VELA user", "Share link"), if (toUser) "VELA user" else "Share link", { toUser = it == "VELA user" })
+    InstrumentSheet(visible, stringResource(R.string.sheets_share_title, itemName), onDismiss) {
+        if (!directOnly) ChipRow(listOf(userTab, linkTab), if (toUser) userTab else linkTab, { toUser = it == userTab })
         if (toUser) {
-            SheetInput(if (directOnly) "Recipient user ID" else "Recipient email", recipient, { recipient = it }, if (directOnly) "VELA user ID" else "name@example.com", keyboard = if (directOnly) KeyboardType.Text else KeyboardType.Email)
+            SheetInput(if (directOnly) stringResource(R.string.sheets_recipient_user_id) else stringResource(R.string.sheets_recipient_email), recipient, { recipient = it }, if (directOnly) stringResource(R.string.sheets_recipient_user_placeholder) else stringResource(R.string.sheets_recipient_email_placeholder), keyboard = if (directOnly) KeyboardType.Text else KeyboardType.Email)
             if (!directOnly) {
-                SheetLabel("Access")
-                ChipRow(listOf("View only", "Can edit"), access, { access = it })
+                SheetLabel(stringResource(R.string.sheets_access))
+                ChipRow(listOf(viewOnly, canEdit), access, { access = it })
             }
-            InstrumentFine("They'll get an encrypted copy. You can revoke access at any time.", Modifier.padding(top = 12.dp))
+            InstrumentFine(stringResource(R.string.sheets_encrypted_copy_hint), Modifier.padding(top = 12.dp))
         } else {
-            SheetLabel("Expires after")
-            ChipRow(listOf("1 hour", "1 day", "7 days"), expiry, { expiry = it })
+            SheetLabel(stringResource(R.string.sheets_expires_after))
+            ChipRow(listOf(oneHour, oneDay, sevenDays), expiry, { expiry = it })
             Spacer(Modifier.height(14.dp))
             InstrumentGroup {
-                InstrumentControlRow("Require a passphrase") { InstrumentToggle(passphrase, { passphrase = it }, "Require a passphrase") }
+                InstrumentControlRow(stringResource(R.string.sheets_require_passphrase)) { InstrumentToggle(passphrase, { passphrase = it }, stringResource(R.string.sheets_require_passphrase)) }
                 GroupDivider()
-                InstrumentControlRow("Delete after the first view") { InstrumentToggle(once, { once = it }, "Delete after the first view") }
+                InstrumentControlRow(stringResource(R.string.sheets_delete_after_first_view)) { InstrumentToggle(once, { once = it }, stringResource(R.string.sheets_delete_after_first_view)) }
             }
-            InstrumentFine("Anyone with the link can open it until it expires or you revoke it.")
+            InstrumentFine(stringResource(R.string.sheets_link_warning))
         }
         error?.let { androidx.compose.material3.Text(it, color = Ink.red) }
-        InstrumentPill(if (busy) "Sending…" else if (toUser) "Send securely" else "Create link", { onShare(ShareDraft(toUser, recipient, access, expiry, passphrase, once)) },
+        InstrumentPill(if (busy) stringResource(R.string.sheets_sending) else if (toUser) stringResource(R.string.sheets_send_securely) else stringResource(R.string.sheets_create_link), { onShare(ShareDraft(toUser, recipient, access, expiry, passphrase, once)) },
             Modifier.fillMaxWidth().padding(top = 20.dp), icon = if (toUser) InstrumentIcons.Mail else InstrumentIcons.Link,
             style = PillStyle.Primary, enabled = !busy && (!toUser || if (directOnly) recipient.isNotBlank() else recipient.contains('@')))
     }

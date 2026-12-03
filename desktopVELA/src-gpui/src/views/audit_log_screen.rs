@@ -28,9 +28,10 @@ use gpui::{
 use vela_desktop_core::audit::{AuditAction, AuditEntry};
 use vela_desktop_core::AppState;
 
-use crate::background::GuardedSpawn;
 use crate::animation;
+use crate::background::GuardedSpawn;
 use crate::fonts;
+use crate::i18n::{t, tf, Key};
 use crate::icon::icon;
 use crate::theme::Palette;
 
@@ -59,7 +60,8 @@ pub struct AuditLogScreen {
 
 impl AuditLogScreen {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
-        cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
+            .detach();
         cx.spawn(async move |this, cx| {
             let log = cx
                 .background_spawn_guarded("load audit log", async move {
@@ -83,7 +85,7 @@ impl AuditLogScreen {
                         this.rows = Arc::new(rows);
                         this.entries = Some(Arc::new(entries));
                     }
-                    None => this.error = Some("Failed to load audit log".into()),
+                    None => this.error = Some(t(Key::AuditFailedLoad).into()),
                 }
                 // Loading is over either way; the spinner's repaint loop has
                 // nothing left to animate.
@@ -109,27 +111,27 @@ impl AuditLogScreen {
 /// table. Color is derived separately since it needs a live `&Palette`.
 pub(crate) fn action_label_icon(action: &AuditAction) -> (&'static str, &'static str) {
     match action {
-        AuditAction::VaultSync { .. } => ("Vault synced", "sync"),
-        AuditAction::VaultCreated => ("Vault created", "add_circle"),
-        AuditAction::VaultUnlocked => ("Vault unlocked", "lock_open"),
-        AuditAction::VaultLocked => ("Vault locked", "lock"),
-        AuditAction::DeviceEnrolled { .. } => ("Device enrolled", "devices"),
-        AuditAction::DeviceRevoked { .. } => ("Device revoked", "device_unknown"),
-        AuditAction::ShareSent { .. } => ("Share sent", "send"),
-        AuditAction::ShareReceived { .. } => ("Share received", "inbox"),
-        AuditAction::ShareLinkCreated { .. } => ("Share link created", "link"),
-        AuditAction::ShareLinkRevoked { .. } => ("Share link revoked", "link_off"),
-        AuditAction::ItemAdded { .. } => ("Item added", "add"),
-        AuditAction::ItemUpdated { .. } => ("Item updated", "edit"),
-        AuditAction::ItemDeleted { .. } => ("Item deleted", "delete"),
-        AuditAction::PasswordGenerated { .. } => ("Password generated", "password"),
-        AuditAction::SettingsChanged => ("Settings changed", "settings"),
-        AuditAction::WebSessionGranted { .. } => ("Web session granted", "devices"),
-        AuditAction::VaultRekeyed { .. } => ("Vault keys rotated", "sync"),
+        AuditAction::VaultSync { .. } => (t(Key::AuditVaultSynced), "sync"),
+        AuditAction::VaultCreated => (t(Key::AuditVaultCreated), "add_circle"),
+        AuditAction::VaultUnlocked => (t(Key::AuditVaultUnlocked), "lock_open"),
+        AuditAction::VaultLocked => (t(Key::AuditVaultLocked), "lock"),
+        AuditAction::DeviceEnrolled { .. } => (t(Key::AuditDeviceEnrolled), "devices"),
+        AuditAction::DeviceRevoked { .. } => (t(Key::AuditDeviceRevoked), "device_unknown"),
+        AuditAction::ShareSent { .. } => (t(Key::AuditShareSent), "send"),
+        AuditAction::ShareReceived { .. } => (t(Key::AuditShareReceived), "inbox"),
+        AuditAction::ShareLinkCreated { .. } => (t(Key::AuditShareLinkCreated), "link"),
+        AuditAction::ShareLinkRevoked { .. } => (t(Key::AuditShareLinkRevoked), "link_off"),
+        AuditAction::ItemAdded { .. } => (t(Key::AuditItemAdded), "add"),
+        AuditAction::ItemUpdated { .. } => (t(Key::AuditItemUpdated), "edit"),
+        AuditAction::ItemDeleted { .. } => (t(Key::AuditItemDeleted), "delete"),
+        AuditAction::PasswordGenerated { .. } => (t(Key::AuditPasswordGenerated), "password"),
+        AuditAction::SettingsChanged => (t(Key::AuditSettingsChanged), "settings"),
+        AuditAction::WebSessionGranted { .. } => (t(Key::AuditWebSessionGranted), "devices"),
+        AuditAction::VaultRekeyed { .. } => (t(Key::AuditVaultRekeyed), "sync"),
         AuditAction::PlaintextIdentityKeysMigrated => {
-            ("Device keys were stored unencrypted", "warning")
+            (t(Key::AuditPlaintextKeysMigrated), "warning")
         }
-        AuditAction::CredentialReleased { .. } => ("Credential filled", "key"),
+        AuditAction::CredentialReleased { .. } => (t(Key::AuditCredentialFilled), "key"),
     }
 }
 
@@ -151,25 +153,41 @@ fn action_color(action: &AuditAction, palette: &Palette) -> gpui::Hsla {
 /// Port of the original's `getActionDetails`.
 pub(crate) fn action_details(action: &AuditAction) -> Option<String> {
     match action {
-        AuditAction::PlaintextIdentityKeysMigrated => Some(
-            "This device's signing keys were found in cleartext and have been encrypted. Anything that could read the data directory before now had them — consider re-enrolling this device."
-                .to_string(),
-        ),
-        AuditAction::VaultSync { chunk_count } => Some(format!("{chunk_count} chunk(s)")),
-        AuditAction::DeviceEnrolled { device_id, .. } => Some(format!("Device {}…", short_id(device_id))),
-        AuditAction::DeviceRevoked { device_id, .. } => Some(format!("Device {}…", short_id(device_id))),
-        AuditAction::ShareSent { recipient_user_id } => Some(format!("To {}…", short_id(recipient_user_id))),
-        AuditAction::ShareReceived { sender_user_id } => Some(format!("From {}…", short_id(sender_user_id))),
-        AuditAction::ItemAdded { item_type } | AuditAction::ItemUpdated { item_type } | AuditAction::ItemDeleted { item_type } => {
-            Some(item_type.clone())
+        AuditAction::PlaintextIdentityKeysMigrated => {
+            Some(t(Key::AuditPlaintextKeysDetail).to_string())
         }
-        AuditAction::PasswordGenerated { length } => Some(format!("{length} characters")),
-        AuditAction::CredentialReleased { caller, domain } => {
-            Some(format!("{domain} → {caller}"))
+        AuditAction::VaultSync { chunk_count } => {
+            Some(tf(Key::AuditChunks, &[("count", &chunk_count.to_string())]))
         }
-        AuditAction::VaultRekeyed { from_epoch, to_epoch } => {
-            Some(format!("Epoch {from_epoch} → {to_epoch}"))
+        AuditAction::DeviceEnrolled { device_id, .. } => {
+            Some(tf(Key::AuditDeviceId, &[("id", short_id(device_id))]))
         }
+        AuditAction::DeviceRevoked { device_id, .. } => {
+            Some(tf(Key::AuditDeviceId, &[("id", short_id(device_id))]))
+        }
+        AuditAction::ShareSent { recipient_user_id } => {
+            Some(tf(Key::AuditToId, &[("id", short_id(recipient_user_id))]))
+        }
+        AuditAction::ShareReceived { sender_user_id } => {
+            Some(tf(Key::AuditFromId, &[("id", short_id(sender_user_id))]))
+        }
+        AuditAction::ItemAdded { item_type }
+        | AuditAction::ItemUpdated { item_type }
+        | AuditAction::ItemDeleted { item_type } => Some(item_type.clone()),
+        AuditAction::PasswordGenerated { length } => {
+            Some(tf(Key::AuditCharacters, &[("count", &length.to_string())]))
+        }
+        AuditAction::CredentialReleased { caller, domain } => Some(format!("{domain} → {caller}")),
+        AuditAction::VaultRekeyed {
+            from_epoch,
+            to_epoch,
+        } => Some(tf(
+            Key::AuditEpoch,
+            &[
+                ("from", &from_epoch.to_string()),
+                ("to", &to_epoch.to_string()),
+            ],
+        )),
         _ => None,
     }
 }
@@ -247,20 +265,23 @@ impl Render for AuditLogScreen {
                 .justify_center()
                 .py_16()
                 .text_color(palette.on_surface_variant)
-                .child("No activity yet")
+                .child(t(Key::AuditNoActivity))
                 .into_any_element(),
-            (Some(_), _) => list(self.list_state.clone(), move |ix, window, app| match &rows[ix] {
-                AuditRow::Date(date) => date_header(&palette, date).into_any_element(),
-                AuditRow::Entry(entry_ix) => {
-                    // `rows` and `entries` are snapshots from the same load
-                    // (rebuilt together, above), so the index is always valid.
-                    let entries = entries.as_ref().expect("rows imply loaded entries");
-                    div()
-                        .pb_2()
-                        .child(audit_row(&palette, &entries[*entry_ix], window, app))
-                        .into_any_element()
-                }
-            })
+            (Some(_), _) => list(
+                self.list_state.clone(),
+                move |ix, window, app| match &rows[ix] {
+                    AuditRow::Date(date) => date_header(&palette, date).into_any_element(),
+                    AuditRow::Entry(entry_ix) => {
+                        // `rows` and `entries` are snapshots from the same load
+                        // (rebuilt together, above), so the index is always valid.
+                        let entries = entries.as_ref().expect("rows imply loaded entries");
+                        div()
+                            .pb_2()
+                            .child(audit_row(&palette, &entries[*entry_ix], window, app))
+                            .into_any_element()
+                    }
+                },
+            )
             .flex_1()
             .min_h(px(0.))
             .w_full()
@@ -291,7 +312,7 @@ impl Render for AuditLogScreen {
                                     .font_weight(gpui::FontWeight::BOLD)
                                     .text_3xl()
                                     .text_color(palette.on_surface)
-                                    .child("Activity Log"),
+                                    .child(t(Key::AuditHeading)),
                             )
                             .child(
                                 div()
@@ -303,7 +324,7 @@ impl Render for AuditLogScreen {
                                         div()
                                             .text_sm()
                                             .text_color(palette.on_surface_variant)
-                                            .child("Encrypted end-to-end. Only your enrolled devices can read this."),
+                                            .child(t(Key::AuditEncryptedNote)),
                                     ),
                             ),
                     )
@@ -315,10 +336,19 @@ impl Render for AuditLogScreen {
                             .px_4()
                             .py_2()
                             .rounded_full()
-                            .bg(gpui::Hsla { a: 0.1, ..palette.secondary })
-                            .child(div().w(px(8.)).h(px(8.)).rounded_full().bg(palette.secondary))
+                            .bg(gpui::Hsla {
+                                a: 0.1,
+                                ..palette.secondary
+                            })
                             .child(
-                                fonts::tracked_text("ENCRYPTED", px(12.), 0.1)
+                                div()
+                                    .w(px(8.))
+                                    .h(px(8.))
+                                    .rounded_full()
+                                    .bg(palette.secondary),
+                            )
+                            .child(
+                                fonts::tracked_text(t(Key::AuditEncryptedBadge), px(12.), 0.1)
                                     .font_family(fonts::LABEL)
                                     .text_xs()
                                     .text_color(palette.secondary),
@@ -335,15 +365,12 @@ impl Render for AuditLogScreen {
 /// A day separator inside the virtualized list. Padding rather than margin so
 /// the `list` measurement stays a simple box height.
 fn date_header(palette: &Palette, date: &str) -> impl IntoElement {
-    div()
-        .pt_4()
-        .pb_2()
-        .child(
-            fonts::tracked_text(date, px(12.), 0.1)
-                .font_family(fonts::LABEL)
-                .text_xs()
-                .text_color(palette.outline),
-        )
+    div().pt_4().pb_2().child(
+        fonts::tracked_text(date, px(12.), 0.1)
+            .font_family(fonts::LABEL)
+            .text_xs()
+            .text_color(palette.outline),
+    )
 }
 
 fn audit_row(
@@ -404,7 +431,12 @@ fn audit_row(
                         .child(label),
                 )
                 .when_some(details, |el, details| {
-                    el.child(div().text_sm().text_color(palette.on_surface_variant).child(details))
+                    el.child(
+                        div()
+                            .text_sm()
+                            .text_color(palette.on_surface_variant)
+                            .child(details),
+                    )
                 }),
         )
         .child(
@@ -439,7 +471,9 @@ mod tests {
             id: id.into(),
             timestamp: ts,
             action,
-            subject: AuditSubject::Device { device_name: "test-box".into() },
+            subject: AuditSubject::Device {
+                device_name: "test-box".into(),
+            },
         }
     }
 
@@ -454,16 +488,35 @@ mod tests {
             AuditAction::VaultCreated,
             AuditAction::VaultUnlocked,
             AuditAction::VaultLocked,
-            AuditAction::DeviceEnrolled { device_id: "d".into(), enrolling_device_id: None },
-            AuditAction::DeviceRevoked { device_id: "d".into(), revoking_device_id: "r".into() },
-            AuditAction::ShareSent { recipient_user_id: "u".into() },
-            AuditAction::ShareReceived { sender_user_id: "u".into() },
-            AuditAction::ItemAdded { item_type: "login".into() },
-            AuditAction::ItemUpdated { item_type: "login".into() },
-            AuditAction::ItemDeleted { item_type: "login".into() },
+            AuditAction::DeviceEnrolled {
+                device_id: "d".into(),
+                enrolling_device_id: None,
+            },
+            AuditAction::DeviceRevoked {
+                device_id: "d".into(),
+                revoking_device_id: "r".into(),
+            },
+            AuditAction::ShareSent {
+                recipient_user_id: "u".into(),
+            },
+            AuditAction::ShareReceived {
+                sender_user_id: "u".into(),
+            },
+            AuditAction::ItemAdded {
+                item_type: "login".into(),
+            },
+            AuditAction::ItemUpdated {
+                item_type: "login".into(),
+            },
+            AuditAction::ItemDeleted {
+                item_type: "login".into(),
+            },
             AuditAction::PasswordGenerated { length: 20 },
             AuditAction::SettingsChanged,
-            AuditAction::WebSessionGranted { mode: "ro".into(), ttl_secs: 60 },
+            AuditAction::WebSessionGranted {
+                mode: "ro".into(),
+                ttl_secs: 60,
+            },
             AuditAction::CredentialReleased {
                 caller: "firefox (pid 4321)".into(),
                 domain: "github.com".into(),
@@ -474,22 +527,27 @@ mod tests {
             assert!(!label.is_empty(), "label missing for {action:?}");
             assert!(!icon.is_empty(), "icon missing for {action:?}");
         }
-        assert_eq!(action_label_icon(&AuditAction::VaultLocked), ("Vault locked", "lock"));
+        assert_eq!(
+            action_label_icon(&AuditAction::VaultLocked),
+            (t(Key::AuditVaultLocked), "lock")
+        );
     }
 
     #[test]
     fn action_details_render_payload_fields() {
         assert_eq!(
             action_details(&AuditAction::VaultSync { chunk_count: 5 }),
-            Some("5 chunk(s)".into())
+            Some(tf(Key::AuditChunks, &[("count", "5")]))
         );
         assert_eq!(
-            action_details(&AuditAction::ItemAdded { item_type: "login".into() }),
+            action_details(&AuditAction::ItemAdded {
+                item_type: "login".into()
+            }),
             Some("login".into())
         );
         assert_eq!(
             action_details(&AuditAction::PasswordGenerated { length: 20 }),
-            Some("20 characters".into())
+            Some(tf(Key::AuditCharacters, &[("count", "20")]))
         );
         assert_eq!(
             action_details(&AuditAction::CredentialReleased {
@@ -503,7 +561,7 @@ mod tests {
                 device_id: "abcdefgh1234".into(),
                 enrolling_device_id: None,
             }),
-            Some("Device abcdefgh…".into())
+            Some(tf(Key::AuditDeviceId, &[("id", "abcdefgh")]))
         );
         assert_eq!(action_details(&AuditAction::VaultLocked), None);
         assert_eq!(action_details(&AuditAction::SettingsChanged), None);
@@ -522,7 +580,9 @@ mod tests {
         assert_eq!(device_name(&device), "test-box");
 
         let session = AuditEntry {
-            subject: AuditSubject::Session { device_name: "web".into() },
+            subject: AuditSubject::Session {
+                device_name: "web".into(),
+            },
             ..entry("b", ts("2025-03-01T12:00:00Z"), AuditAction::VaultLocked)
         };
         assert_eq!(device_name(&session), "web");
@@ -545,9 +605,15 @@ mod tests {
             panic!("expected day headers at rows 0 and 3");
         };
         assert_ne!(first_day, second_day, "group headers are the day labels");
-        let AuditRow::Entry(c) = &rows[1] else { panic!("row 1 is an entry") };
-        let AuditRow::Entry(b) = &rows[2] else { panic!("row 2 is an entry") };
-        let AuditRow::Entry(a) = &rows[4] else { panic!("row 4 is an entry") };
+        let AuditRow::Entry(c) = &rows[1] else {
+            panic!("row 1 is an entry")
+        };
+        let AuditRow::Entry(b) = &rows[2] else {
+            panic!("row 2 is an entry")
+        };
+        let AuditRow::Entry(a) = &rows[4] else {
+            panic!("row 4 is an entry")
+        };
         assert_eq!(entries[*c].id, "c");
         assert_eq!(entries[*b].id, "b");
         assert_eq!(entries[*a].id, "a");
@@ -570,7 +636,9 @@ mod tests {
         let rows = build_rows(&entries);
         // header, a, b, header, c
         assert!(matches!(rows[3], AuditRow::Date(_)));
-        let AuditRow::Entry(third) = &rows[4] else { panic!("row 4 is the day-2 entry") };
+        let AuditRow::Entry(third) = &rows[4] else {
+            panic!("row 4 is the day-2 entry")
+        };
         assert_eq!(*third, 2);
         assert_eq!(entries[*third].id, "c");
     }
@@ -578,13 +646,45 @@ mod tests {
     #[test]
     fn action_color_semantics() {
         let palette = Palette::vela();
-        let eq = |a: gpui::Hsla, b: gpui::Hsla| a.h == b.h && a.s == b.s && a.l == b.l && a.a == b.a;
+        let eq =
+            |a: gpui::Hsla, b: gpui::Hsla| a.h == b.h && a.s == b.s && a.l == b.l && a.a == b.a;
 
-        assert!(eq(action_color(&AuditAction::ItemDeleted { item_type: "login".into() }, &palette), palette.error));
-        assert!(eq(action_color(&AuditAction::DeviceRevoked { device_id: "d".into(), revoking_device_id: "r".into() }, &palette), palette.error));
-        assert!(eq(action_color(&AuditAction::VaultCreated, &palette), palette.secondary));
-        assert!(eq(action_color(&AuditAction::VaultLocked, &palette), palette.on_surface_variant));
-        assert!(eq(action_color(&AuditAction::ItemAdded { item_type: "login".into() }, &palette), palette.primary));
+        assert!(eq(
+            action_color(
+                &AuditAction::ItemDeleted {
+                    item_type: "login".into()
+                },
+                &palette
+            ),
+            palette.error
+        ));
+        assert!(eq(
+            action_color(
+                &AuditAction::DeviceRevoked {
+                    device_id: "d".into(),
+                    revoking_device_id: "r".into()
+                },
+                &palette
+            ),
+            palette.error
+        ));
+        assert!(eq(
+            action_color(&AuditAction::VaultCreated, &palette),
+            palette.secondary
+        ));
+        assert!(eq(
+            action_color(&AuditAction::VaultLocked, &palette),
+            palette.on_surface_variant
+        ));
+        assert!(eq(
+            action_color(
+                &AuditAction::ItemAdded {
+                    item_type: "login".into()
+                },
+                &palette
+            ),
+            palette.primary
+        ));
     }
 
     #[test]
@@ -594,7 +694,9 @@ mod tests {
         let entries = [entry("x", t, AuditAction::VaultLocked)];
         let rows = build_rows(&entries);
         assert_eq!(rows.len(), 2);
-        let AuditRow::Date(date) = &rows[0] else { panic!("first row is the day header") };
+        let AuditRow::Date(date) = &rows[0] else {
+            panic!("first row is the day header")
+        };
         assert!(date.contains("2025"));
     }
 }

@@ -94,12 +94,22 @@ fn demo_activity(state: &AppState, now: chrono::DateTime<chrono::Utc>) -> Result
     use vela_desktop_core::audit::{AuditAction, AuditEntry, AuditLog, AuditSubject};
     let actions = [
         AuditAction::VaultUnlocked,
-        AuditAction::CredentialReleased { caller: "Firefox extension".into(), domain: "mail.example.test".into() },
-        AuditAction::ItemUpdated { item_type: "login".into() },
+        AuditAction::CredentialReleased {
+            caller: "Firefox extension".into(),
+            domain: "mail.example.test".into(),
+        },
+        AuditAction::ItemUpdated {
+            item_type: "login".into(),
+        },
         AuditAction::PasswordGenerated { length: 20 },
         AuditAction::VaultLocked,
-        AuditAction::ShareLinkCreated { has_passphrase: true, view_once: true },
-        AuditAction::ItemAdded { item_type: "login".into() },
+        AuditAction::ShareLinkCreated {
+            has_passphrase: true,
+            view_once: true,
+        },
+        AuditAction::ItemAdded {
+            item_type: "login".into(),
+        },
         AuditAction::SettingsChanged,
     ];
     let mut log = AuditLog::default();
@@ -110,14 +120,18 @@ fn demo_activity(state: &AppState, now: chrono::DateTime<chrono::Utc>) -> Result
             id: Uuid::new_v4().to_string(),
             timestamp: now - chrono::Duration::days(days) - chrono::Duration::minutes(minutes),
             action: actions[i as usize % actions.len()].clone(),
-            subject: AuditSubject::Device { device_name: "Demo laptop".into() },
+            subject: AuditSubject::Device {
+                device_name: "Demo laptop".into(),
+            },
         });
     }
     log.add_entry(AuditEntry {
         id: Uuid::new_v4().to_string(),
         timestamp: now - chrono::Duration::minutes(2),
         action: AuditAction::VaultUnlocked,
-        subject: AuditSubject::Device { device_name: "Demo laptop".into() },
+        subject: AuditSubject::Device {
+            device_name: "Demo laptop".into(),
+        },
     });
     log.entries.sort_by_key(|e| e.timestamp);
     vela_desktop_core::audit::save_audit_log(state, &log)
@@ -166,13 +180,37 @@ mod tests {
 /// Synthetic device cards, only used by the explicitly disposable demo.
 pub fn devices() -> Vec<vela_desktop_core::commands::devices::Device> {
     use vela_desktop_core::commands::devices::{Device, DeviceType};
-    let now=chrono::Utc::now();
-    [("demo-laptop","Demo laptop",DeviceType::Desktop,true,false),
-     ("demo-phone","Demo phone",DeviceType::Mobile,false,false),
-     ("demo-old","Old demo laptop",DeviceType::Desktop,false,true)]
-        .into_iter().enumerate().map(|(i,(id,name,device_type,this_device,revoked))|Device{
-            id:id.into(),name:name.into(),device_type,this_device,revoked,pending:false,
-            enrolled_at:now-chrono::Duration::days(20+i as i64*40),
-            last_active:Some(now-chrono::Duration::minutes(i as i64*120)),
-        }).collect()
+    let now = chrono::Utc::now();
+    [
+        (
+            "demo-laptop",
+            "Demo laptop",
+            DeviceType::Desktop,
+            true,
+            false,
+        ),
+        ("demo-phone", "Demo phone", DeviceType::Mobile, false, false),
+        (
+            "demo-old",
+            "Old demo laptop",
+            DeviceType::Desktop,
+            false,
+            true,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(
+        |(i, (id, name, device_type, this_device, revoked))| Device {
+            id: id.into(),
+            name: name.into(),
+            device_type,
+            this_device,
+            revoked,
+            pending: false,
+            enrolled_at: now - chrono::Duration::days(20 + i as i64 * 40),
+            last_active: Some(now - chrono::Duration::minutes(i as i64 * 120)),
+        },
+    )
+    .collect()
 }

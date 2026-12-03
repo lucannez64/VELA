@@ -54,11 +54,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vela.android.R
 import com.vela.android.sync.SyncSettings
 import com.vela.android.sync.SyncState
 import com.vela.android.ui.components.*
@@ -118,19 +121,19 @@ fun SettingsScreen(
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             importing = true
-            importStatus = "Reading the export…"
+            importStatus = context.getString(R.string.settings_import_reading)
             importScope.launch {
                 val outcome = withContext(Dispatchers.IO) {
                     runCatching {
                         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: error("Could not read the selected file")
+                            ?: error(context.getString(R.string.settings_import_read_error))
                         VelaRepositories.vault.importVaultBytes(bytes)
                     }
                 }
                 importing = false
                 importStatus = outcome.fold(
                     onSuccess = { it.summary() },
-                    onFailure = { "Import failed: ${it.message ?: "unknown error"}" },
+                    onFailure = { context.getString(R.string.settings_import_failed, it.message ?: context.getString(R.string.settings_import_unknown_error)) },
                 )
             }
         }
@@ -150,16 +153,25 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
         ) {
         item {
-            if (onBack != null) BackHead("THIS DEVICE / SETTINGS", onBack)
+            if (onBack != null) BackHead(stringResource(R.string.settings_back_head), onBack)
             Spacer(Modifier.height(20.dp))
-            com.vela.android.ui.components.InstrumentHeading("07 / PREFERENCES", "Make it yours.", "Your preferences, your devices, your keys.")
+            com.vela.android.ui.components.InstrumentHeading(
+                stringResource(R.string.settings_heading_eyebrow),
+                stringResource(R.string.settings_heading_title),
+                stringResource(R.string.settings_heading_subtitle),
+            )
         }
 
         item {
-            SectionHeader("Appearance")
+            SectionHeader(stringResource(R.string.settings_section_appearance))
             Spacer(Modifier.height(14.dp))
-            val themes = VelaThemes.ALL + VelaThemes.Meta(VelaThemes.SYSTEM, "System", "Follow device", false,
-                listOf(0xFF0B0B10, 0xFFF7F6F2, 0xFFA28AFF))
+            val themes = VelaThemes.ALL + VelaThemes.Meta(
+                VelaThemes.SYSTEM,
+                stringResource(R.string.settings_theme_system),
+                stringResource(R.string.settings_theme_system_desc),
+                false,
+                listOf(0xFF0B0B10, 0xFFF7F6F2, 0xFFA28AFF),
+            )
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 themes.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -170,32 +182,40 @@ fun SettingsScreen(
             Spacer(Modifier.height(24.dp))
         }
         item {
-            SectionHeader("Security")
+            SectionHeader(stringResource(R.string.settings_section_security))
             Spacer(Modifier.height(14.dp))
             InstrumentGroup {
                 if (biometricUnlockEnabled != null) {
-                    InstrumentControlRow("Unlock with biometrics") {
-                        InstrumentTag(if (biometricUnlockEnabled) "Enabled" else "Not configured")
+                    InstrumentControlRow(stringResource(R.string.settings_unlock_biometrics)) {
+                        InstrumentTag(if (biometricUnlockEnabled) stringResource(R.string.settings_biometrics_enabled) else stringResource(R.string.settings_biometrics_not_configured))
                     }
                     GroupDivider()
                 }
-                InstrumentMenuRow(null, "Auto-lock", "$autoLockMinutes minutes") { choice = "lock" }
+                InstrumentMenuRow(
+                    null,
+                    stringResource(R.string.settings_auto_lock),
+                    pluralStringResource(R.plurals.settings_minutes, autoLockMinutes, autoLockMinutes),
+                ) { choice = "lock" }
                 GroupDivider()
-                InstrumentMenuRow(null, "Clear clipboard", "$clipboardClearSeconds seconds") { choice = "clipboard" }
+                InstrumentMenuRow(
+                    null,
+                    stringResource(R.string.settings_clear_clipboard),
+                    pluralStringResource(R.plurals.settings_seconds, clipboardClearSeconds, clipboardClearSeconds),
+                ) { choice = "clipboard" }
                 GroupDivider()
-                InstrumentMenuRow(InstrumentIcons.Lock, "Lock vault", onClick = onLock)
+                InstrumentMenuRow(InstrumentIcons.Lock, stringResource(R.string.common_lock_vault), onClick = onLock)
             }
             Spacer(Modifier.height(12.dp))
         }
         item {
-            SectionHeader("Trusted browsers")
+            SectionHeader(stringResource(R.string.settings_section_trusted_browsers))
             Spacer(Modifier.height(14.dp))
             VelaCard { TrustedBrowsersSection() }
             Spacer(Modifier.height(24.dp))
         }
         // Account
         item {
-            SectionHeader("Account")
+            SectionHeader(stringResource(R.string.settings_section_account))
             Spacer(Modifier.height(12.dp))
             VelaCard {
                 if (userId != null) {
@@ -209,45 +229,45 @@ fun SettingsScreen(
                             Icon(Icons.Filled.Person, null, tint = VelaColors.TextSecondary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("User ID", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = VelaColors.TextPrimary)
+                                Text(stringResource(R.string.settings_user_id), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = VelaColors.TextPrimary)
                                 Text(userId, fontSize = 12.sp, color = VelaColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         IconButton(onClick = { clipboard.setText(AnnotatedString(userId)) }) {
-                            Icon(Icons.Filled.ContentCopy, "Copy user ID", tint = VelaColors.TextSecondary, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Filled.ContentCopy, stringResource(R.string.settings_copy_user_id), tint = VelaColors.TextSecondary, modifier = Modifier.size(18.dp))
                         }
                     }
                     Spacer(Modifier.height(12.dp))
                 }
-                VelaListItem(title = "Devices", subtitle = "View and revoke devices with vault access", icon = Icons.Filled.Devices, onClick = onOpenDevices)
+                VelaListItem(title = stringResource(R.string.settings_devices_title), subtitle = stringResource(R.string.settings_devices_subtitle), icon = Icons.Filled.Devices, onClick = onOpenDevices)
                 Spacer(Modifier.height(12.dp))
-                VelaListItem(title = "Activity Log", subtitle = "Review Android vault activity", icon = Icons.Filled.ManageSearch, onClick = onOpenAuditLog)
+                VelaListItem(title = stringResource(R.string.settings_activity_log_title), subtitle = stringResource(R.string.settings_activity_log_subtitle), icon = Icons.Filled.ManageSearch, onClick = onOpenAuditLog)
                 Spacer(Modifier.height(12.dp))
-                VelaListItem(title = "Breach Monitor", subtitle = "Check monitored emails and exposed passwords", icon = Icons.Filled.Warning, onClick = onOpenBreachMonitor)
+                VelaListItem(title = stringResource(R.string.settings_breach_monitor_title), subtitle = stringResource(R.string.settings_breach_monitor_subtitle), icon = Icons.Filled.Warning, onClick = onOpenBreachMonitor)
                 Spacer(Modifier.height(12.dp))
-                VelaListItem(title = "Recovery setup", subtitle = "Restore this vault if every device is lost", icon = Icons.Filled.Key, onClick = onOpenRecoverySetup)
+                VelaListItem(title = stringResource(R.string.settings_recovery_setup_title), subtitle = stringResource(R.string.settings_recovery_setup_subtitle), icon = Icons.Filled.Key, onClick = onOpenRecoverySetup)
             }
             Spacer(Modifier.height(24.dp))
         }
 
         // Autofill
         item {
-            SectionHeader("Autofill")
+            SectionHeader(stringResource(R.string.settings_section_autofill))
             Spacer(Modifier.height(12.dp))
             VelaCard {
-                VelaListItem(title = "Enable VELA Autofill", subtitle = "Set VELA as system autofill provider", icon = Icons.Filled.Fingerprint, onClick = onOpenAutofillSettings)
+                VelaListItem(title = stringResource(R.string.settings_enable_autofill), subtitle = stringResource(R.string.settings_enable_autofill_subtitle), icon = Icons.Filled.Fingerprint, onClick = onOpenAutofillSettings)
             }
             Spacer(Modifier.height(24.dp))
         }
 
         // Passkeys
         item {
-            SectionHeader("Passkeys")
+            SectionHeader(stringResource(R.string.settings_section_passkeys))
             Spacer(Modifier.height(12.dp))
             VelaCard {
                 VelaListItem(
-                    title = "Use VELA for passkeys system-wide",
-                    subtitle = "Serve your passkeys to any browser or app (Android 14+)",
+                    title = stringResource(R.string.settings_passkeys_title),
+                    subtitle = stringResource(R.string.settings_passkeys_subtitle),
                     icon = Icons.Filled.Fingerprint,
                     onClick = onOpenPasskeyProviderSettings,
                 )
@@ -257,10 +277,10 @@ fun SettingsScreen(
 
         // Server Sync
         item {
-            SectionHeader("Server Sync")
+            SectionHeader(stringResource(R.string.settings_section_server_sync))
             Spacer(Modifier.height(12.dp))
             VelaCard {
-                VelaTextField(value = editUrl, onValueChange = { editUrl = it }, label = "Server URL", placeholder = "https://your-server.com")
+                VelaTextField(value = editUrl, onValueChange = { editUrl = it }, label = stringResource(R.string.settings_server_url_label), placeholder = stringResource(R.string.settings_server_url_placeholder))
                 val urlProblem = SyncSettingsStore.serverUrlProblem(editUrl)
                 if (urlProblem != null) {
                     Text(
@@ -272,10 +292,10 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(16.dp))
                 Row {
-                    VelaButton(text = "Save", onClick = { onUpdateSyncServer(editUrl, "") }, style = VelaButtonStyle.Primary, fullWidth = false, enabled = urlProblem == null, modifier = Modifier.weight(1f))
+                    VelaButton(text = stringResource(R.string.common_save), onClick = { onUpdateSyncServer(editUrl, "") }, style = VelaButtonStyle.Primary, fullWidth = false, enabled = urlProblem == null, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(10.dp))
                     VelaButton(
-                        text = if (syncState.syncing) "Syncing..." else "Sync Now",
+                        text = if (syncState.syncing) stringResource(R.string.settings_syncing) else stringResource(R.string.settings_sync_now),
                         onClick = onSyncNow,
                         style = VelaButtonStyle.Surface,
                         fullWidth = false,
@@ -287,8 +307,8 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(16.dp))
                 ToggleRow(
-                    title = "Sync on startup",
-                    subtitle = "Automatically sync when vault is unlocked",
+                    title = stringResource(R.string.settings_sync_on_startup),
+                    subtitle = stringResource(R.string.settings_sync_on_startup_subtitle),
                     on = syncOnStartup,
                     onToggle = {
                         syncOnStartup = !syncOnStartup
@@ -298,12 +318,17 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(16.dp))
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Text("Background sync", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = VelaColors.TextPrimary)
+                    Text(stringResource(R.string.settings_background_sync), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = VelaColors.TextPrimary)
                     Spacer(Modifier.height(2.dp))
-                    Text("Periodically sync while vault is unlocked", fontSize = 12.sp, color = VelaColors.TextMuted)
+                    Text(stringResource(R.string.settings_background_sync_subtitle), fontSize = 12.sp, color = VelaColors.TextMuted)
                     Spacer(Modifier.height(10.dp))
                     SegmentedControl(
-                        options = listOf(1 to "1m", 5 to "5m", 15 to "15m", 30 to "30m"),
+                        options = listOf(
+                            1 to stringResource(R.string.settings_bg_sync_1m),
+                            5 to stringResource(R.string.settings_bg_sync_5m),
+                            15 to stringResource(R.string.settings_bg_sync_15m),
+                            30 to stringResource(R.string.settings_bg_sync_30m),
+                        ),
                         selected = backgroundSyncMinutes,
                         onSelect = {
                             backgroundSyncMinutes = it
@@ -314,7 +339,7 @@ fun SettingsScreen(
 
                 if (syncState.lastSyncedAt != null) {
                     Spacer(Modifier.height(10.dp))
-                    Text("Last synced: ${syncState.lastSyncedAt}", color = VelaColors.TextMuted, fontSize = 12.sp)
+                    Text(stringResource(R.string.settings_last_synced, syncState.lastSyncedAt), color = VelaColors.TextMuted, fontSize = 12.sp)
                 }
                 syncState.error?.let {
                     Spacer(Modifier.height(8.dp))
@@ -327,9 +352,9 @@ fun SettingsScreen(
                         if (syncState.canResolveConflict) {
                             Spacer(Modifier.height(12.dp))
                             Row {
-                                VelaButton(text = "Keep Android", onClick = onResolveConflictUseLocal, style = VelaButtonStyle.Destructive, fullWidth = false, enabled = !syncState.syncing, modifier = Modifier.weight(1f))
+                                VelaButton(text = stringResource(R.string.settings_keep_android), onClick = onResolveConflictUseLocal, style = VelaButtonStyle.Destructive, fullWidth = false, enabled = !syncState.syncing, modifier = Modifier.weight(1f))
                                 Spacer(Modifier.width(10.dp))
-                                VelaButton(text = "Use Server", onClick = onResolveConflictUseRemote, style = VelaButtonStyle.Surface, fullWidth = false, enabled = !syncState.syncing, modifier = Modifier.weight(1f))
+                                VelaButton(text = stringResource(R.string.settings_use_server), onClick = onResolveConflictUseRemote, style = VelaButtonStyle.Surface, fullWidth = false, enabled = !syncState.syncing, modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -339,11 +364,11 @@ fun SettingsScreen(
         }
 
         item {
-            SectionHeader("Import")
+            SectionHeader(stringResource(R.string.settings_section_import))
             Spacer(Modifier.height(12.dp))
             VelaListItem(
-                title = "Import vault",
-                subtitle = "Bitwarden, 1Password (.1pif/.1pux), KeePass, browsers or Proton Pass",
+                title = stringResource(R.string.settings_import_vault),
+                subtitle = stringResource(R.string.settings_import_vault_subtitle),
                 icon = Icons.Filled.FileDownload,
                 onClick = {
                     if (!importing) {
@@ -362,24 +387,24 @@ fun SettingsScreen(
         }
 
         item {
-            SectionHeader("Local security")
+            SectionHeader(stringResource(R.string.settings_section_local_security))
             Spacer(Modifier.height(12.dp))
-            VelaButton("Reset local security", onReset, style = VelaButtonStyle.Destructive)
+            VelaButton(stringResource(R.string.settings_reset_local_security), onReset, style = VelaButtonStyle.Destructive)
             Spacer(Modifier.height(24.dp))
         }
         // About
         item {
-            SectionHeader("About")
+            SectionHeader(stringResource(R.string.settings_section_about))
             Spacer(Modifier.height(12.dp))
             VelaCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Version", color = VelaColors.TextSecondary, fontSize = 14.sp)
+                    Text(stringResource(R.string.settings_version), color = VelaColors.TextSecondary, fontSize = 14.sp)
                     Text("0.1.0", fontSize = 14.sp)
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Min SDK", color = VelaColors.TextSecondary, fontSize = 14.sp)
-                    Text("26 (Android 8)", fontSize = 14.sp)
+                    Text(stringResource(R.string.settings_min_sdk), color = VelaColors.TextSecondary, fontSize = 14.sp)
+                    Text(stringResource(R.string.settings_min_sdk_value), fontSize = 14.sp)
                 }
             }
             Spacer(Modifier.height(40.dp))
@@ -387,10 +412,13 @@ fun SettingsScreen(
         }
         val autoLockOptions = listOf(1, 5, 15, 30)
         val clipboardOptions = listOf(5, 15, 30, 60)
-        ChoiceSheet(choice != null, if (choice == "lock") "Auto-lock" else "Clear clipboard",
-            if (choice == "lock") autoLockOptions.map { "$it minutes" } else clipboardOptions.map { "$it seconds" },
-            if (choice == "lock") "$autoLockMinutes minutes" else "$clipboardClearSeconds seconds",
-            { choice = null }) { selected ->
+        ChoiceSheet(
+            choice != null,
+            if (choice == "lock") stringResource(R.string.settings_auto_lock) else stringResource(R.string.settings_clear_clipboard),
+            if (choice == "lock") autoLockOptions.map { pluralStringResource(R.plurals.settings_minutes, it, it) } else clipboardOptions.map { pluralStringResource(R.plurals.settings_seconds, it, it) },
+            if (choice == "lock") pluralStringResource(R.plurals.settings_minutes, autoLockMinutes, autoLockMinutes) else pluralStringResource(R.plurals.settings_seconds, clipboardClearSeconds, clipboardClearSeconds),
+            { choice = null }
+        ) { selected ->
                 val value = selected.substringBefore(' ').toInt()
                 if (choice == "lock") onUpdateAutoLockMinutes(value) else onUpdateClipboardClearSeconds(value)
                 choice = null

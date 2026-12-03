@@ -33,6 +33,7 @@ use vela_desktop_core::AppState;
 use crate::animation;
 use crate::background::GuardedSpawn;
 use crate::fonts;
+use crate::i18n::{t as tr, tf, Key};
 use crate::icon::icon;
 use crate::theme::Palette;
 
@@ -176,12 +177,15 @@ impl SetupScreen {
                         this.security_key_done = true;
                         crate::toast::show(
                             cx,
-                            "Security key registered",
+                            tr(Key::SecurityKeyRegisteredToast),
                             crate::toast::ToastKind::Success,
                         );
                     }
                     Ok(Err(e)) => this.security_key_error = Some(e.into()),
-                    Err(e) => this.security_key_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.security_key_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -204,7 +208,7 @@ impl SetupScreen {
                     vela_desktop_core::recovery::list_cloud_backup_remotes().await
                 })
                 .await
-                .unwrap_or_else(|| Err("Listing cloud remotes failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(tr(Key::ListingRemotesFailed).to_string()));
             this.update(cx, |this, cx| {
                 this.loading_cloud_remotes = false;
                 match result {
@@ -249,9 +253,7 @@ impl SetupScreen {
                     .await
                 })
                 .await
-                .unwrap_or_else(|| {
-                    Err("Uploading the recovery share failed unexpectedly".to_string())
-                });
+                .unwrap_or_else(|| Err(tr(Key::UploadRecoveryShareFailed).to_string()));
             this.update(cx, |this, cx| {
                 this.uploading_cloud_backup = false;
                 match result {
@@ -260,7 +262,7 @@ impl SetupScreen {
                         this.cloud_backup_done = true;
                         crate::toast::show(
                             cx,
-                            "Recovery share uploaded",
+                            tr(Key::RecoveryShareUploadedToast),
                             crate::toast::ToastKind::Success,
                         );
                     }
@@ -286,7 +288,7 @@ impl SetupScreen {
     fn seal_trusted_contact_envelope(&mut self, cx: &mut Context<Self>) {
         let contact_key = self.contact_key_state.read(cx).as_str().trim().to_string();
         if contact_key.is_empty() {
-            self.trusted_contact_error = Some("Paste your contact's public key first".into());
+            self.trusted_contact_error = Some(tr(Key::PasteContactKeyFirst).into());
             cx.notify();
             return;
         }
@@ -307,9 +309,7 @@ impl SetupScreen {
                     .await
                 })
                 .await
-                .unwrap_or_else(|| {
-                    Err("Sealing the recovery envelope failed unexpectedly".to_string())
-                });
+                .unwrap_or_else(|| Err(tr(Key::SealEnvelopeFailed).to_string()));
             this.update(cx, |this, cx| {
                 this.loading_trusted_contact = false;
                 match result {
@@ -342,7 +342,7 @@ impl SetupScreen {
         };
         // A share is key material: copy it as a secret so it stays out of
         // clipboard history, exactly like the enrollment code.
-        crate::clipboard::copy(cx, "Recovery share", share.as_ref());
+        crate::clipboard::copy(cx, tr(Key::RecoveryShareLabel), share.as_ref());
     }
 
     fn acknowledge_trusted_contact(&mut self, cx: &mut Context<Self>) {
@@ -356,7 +356,7 @@ impl SetupScreen {
                     vela_desktop_core::recovery::acknowledge_trusted_contact_share(&app_state).await
                 })
                 .await
-                .unwrap_or_else(|| Err("Recording the handover failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(tr(Key::RecordHandoverFailed).to_string()));
             this.update(cx, |this, cx| {
                 this.acknowledging_trusted_contact = false;
                 // Best-effort bookkeeping: the share was generated and shown
@@ -369,7 +369,7 @@ impl SetupScreen {
                 this.trusted_contact_share = None;
                 crate::toast::show(
                     cx,
-                    "Trusted contact share delivered",
+                    tr(Key::TrustedContactDeliveredToast),
                     crate::toast::ToastKind::Success,
                 );
                 cx.notify();
@@ -393,7 +393,7 @@ impl SetupScreen {
                     Some(Ok(())) => this.step = Step::Complete,
                     Some(Err(e)) => crate::toast::show(
                         cx,
-                        &format!("Recovery publication failed: {e}"),
+                        &tf(Key::RecoveryPublicationFailed, &[("error", &e.to_string())]),
                         crate::toast::ToastKind::Error,
                     ),
                     None => tracing::warn!("Recovery finalization task was cancelled"),
@@ -417,12 +417,12 @@ impl SetupScreen {
         let password = self.password_state.read(cx).as_str().to_string();
         let confirm = self.confirm_state.read(cx).as_str().to_string();
         if password.len() < 8 {
-            self.password_error = Some("Password must be at least 8 characters".into());
+            self.password_error = Some(tr(Key::PasswordMin8).into());
             cx.notify();
             return;
         }
         if password != confirm {
-            self.password_error = Some("Passwords do not match".into());
+            self.password_error = Some(tr(Key::PasswordsDoNotMatch).into());
             cx.notify();
             return;
         }
@@ -433,10 +433,7 @@ impl SetupScreen {
         // that. Refuse rather than trust the wizard to never be reachable
         // with a vault present.
         if session::check_vault_exists(&self._app_state) {
-            self.password_error = Some(
-                "A vault already exists on this device. Unlock it instead of creating a new one."
-                    .into(),
-            );
+            self.password_error = Some(tr(Key::VaultExistsError).into());
             cx.notify();
             return;
         }
@@ -462,7 +459,8 @@ impl SetupScreen {
                     }
                     Ok(Err(e)) => this.password_error = Some(e.into()),
                     Err(e) => {
-                        this.password_error = Some(format!("Vault creation failed: {e}").into())
+                        this.password_error =
+                            Some(tf(Key::VaultCreationFailed, &[("error", &e.to_string())]).into())
                     }
                 }
                 cx.notify();
@@ -519,9 +517,7 @@ impl SetupScreen {
                         this.password_error = Some(
                             result
                                 .error_message
-                                .unwrap_or_else(|| {
-                                    "Authentication failed - use password instead".to_string()
-                                })
+                                .unwrap_or_else(|| tr(Key::AuthFailedUsePassword).to_string())
                                 .into(),
                         );
                     }
@@ -631,7 +627,7 @@ fn trusted_contact_modal(
     let acknowledging = screen.acknowledging_trusted_contact;
 
     let body = modal_body(palette, "setup-trusted-contact")
-        .child(modal_header(palette, "person_add", "Trusted contact"))
+        .child(modal_header(palette, "person_add", tr(Key::TrustedContact)))
         .child(
             div()
                 .text_sm()
@@ -646,7 +642,7 @@ fn trusted_contact_modal(
             el.child(
                 text_input("setup-contact-public-key-input")
                     .state(screen.contact_key_state.downgrade())
-                    .placeholder("Base64 contact public key")
+                    .placeholder(tr(Key::ContactPublicKeyPlaceholder))
                     .caret_blink_interval_500ms()
                     .font_family(fonts::MONO)
                     .bg(palette.surface_container_highest)
@@ -660,7 +656,7 @@ fn trusted_contact_modal(
             .child(modal_primary_button(
                 palette,
                 "setup-trusted-contact-seal",
-                "Seal envelope",
+                tr(Key::SealEnvelope),
                 !screen.loading_trusted_contact,
                 cx.listener(|this, _, _, cx| this.seal_trusted_contact_envelope(cx)),
             ))
@@ -671,7 +667,7 @@ fn trusted_contact_modal(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("Sealing recovery envelope…"),
+                        .child(tr(Key::SealingRecoveryEnvelope)),
                 );
             }
             match screen.trusted_contact_share.as_ref() {
@@ -703,7 +699,7 @@ fn trusted_contact_modal(
             el.child(modal_primary_button(
                 palette,
                 "setup-trusted-contact-copy",
-                "Copy envelope",
+                tr(Key::CopyEnvelope),
                 !acknowledging,
                 cx.listener(|this, _, _, cx| this.copy_trusted_contact_share(cx)),
             ))
@@ -712,9 +708,9 @@ fn trusted_contact_modal(
             palette,
             "setup-trusted-contact-done",
             if acknowledging {
-                "Saving…"
+                tr(Key::Saving)
             } else {
-                "I've sent it"
+                tr(Key::IveSentIt)
             },
             has_share && !acknowledging,
             cx.listener(|this, _, _, cx| this.acknowledge_trusted_contact(cx)),
@@ -752,7 +748,7 @@ fn security_key_modal(
                     this.register_security_key(cx);
                 }
             }))
-            .child(modal_header(palette, "key", "Register security key"))
+            .child(modal_header(palette, "key", tr(Key::RegisterSecurityKey)))
             .child(
                 div()
                     .text_sm()
@@ -765,7 +761,7 @@ fn security_key_modal(
             .child(
                 text_input("setup-security-key-pin")
                     .state(screen.security_key_pin_state.downgrade())
-                    .placeholder("Security key PIN")
+                    .placeholder(tr(Key::SecurityKeyPinPlaceholder))
                     .caret_blink_interval_500ms()
                     .mask_char(Some('*'))
                     .bg(palette.surface_bright)
@@ -784,9 +780,9 @@ fn security_key_modal(
                 palette,
                 "setup-security-key-submit",
                 if registering {
-                    "Waiting for security key…"
+                    tr(Key::WaitingForSecurityKey)
                 } else {
-                    "Register"
+                    tr(Key::Register)
                 },
                 !registering,
                 cx.listener(|this, _, _, cx| this.register_security_key(cx)),
@@ -815,7 +811,7 @@ fn cloud_backup_modal(
     let has_remote = screen.selected_cloud_remote.is_some();
 
     let body = modal_body(palette, "setup-cloud-backup")
-        .child(modal_header(palette, "cloud_upload", "Cloud backup"))
+        .child(modal_header(palette, "cloud_upload", tr(Key::CloudBackup)))
         .child(
             div()
                 .text_sm()
@@ -831,66 +827,76 @@ fn cloud_backup_modal(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("Checking configured rclone remotes…"),
+                        .child(tr(Key::CheckingRcloneRemotesShort)),
                 );
             }
             match screen.cloud_remotes.as_ref() {
-            Some(remotes) if !remotes.is_empty() => el.child(
-                div()
-                    .id("setup-cloud-remotes")
-                    .max_h(px(180.))
-                    .overflow_y_scroll()
-                    .rounded_xl()
-                    .border_1()
-                    .border_color(gpui::Hsla { a: 0.3, ..palette.outline_variant })
-                    .bg(palette.surface_bright)
-                    .flex()
-                    .flex_col()
-                    .children(remotes.iter().enumerate().map(|(index, remote)| {
-                        let is_selected = screen.selected_cloud_remote.as_ref() == Some(remote);
-                        let remote_for_click = remote.clone();
-                        div()
-                            .id(("setup-cloud-remote", index))
-                            .px_4()
-                            .py_3()
-                            .flex()
-                            .items_center()
-                            .gap_3()
-                            .cursor_pointer()
-                            .when(is_selected, |el| {
-                                el.bg(gpui::Hsla { a: 0.1, ..palette.primary })
-                            })
-                            .child(icon(
-                                if is_selected {
-                                    "radio_button_checked"
-                                } else {
-                                    "radio_button_unchecked"
-                                },
-                                px(16.),
-                                if is_selected { palette.primary } else { palette.outline },
-                            ))
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(palette.on_surface)
-                                    .child(remote.clone()),
-                            )
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |this, _, _, cx| {
-                                    this.selected_cloud_remote = Some(remote_for_click.clone());
-                                    cx.notify();
-                                }),
-                            )
-                    })),
-            ),
-            _ => el.child(
-                div().text_sm().text_color(palette.on_surface_variant).child(
-                    "No configured rclone remotes found. Install rclone and configure a remote, \
-                     then come back here.",
+                Some(remotes) if !remotes.is_empty() => el.child(
+                    div()
+                        .id("setup-cloud-remotes")
+                        .max_h(px(180.))
+                        .overflow_y_scroll()
+                        .rounded_xl()
+                        .border_1()
+                        .border_color(gpui::Hsla {
+                            a: 0.3,
+                            ..palette.outline_variant
+                        })
+                        .bg(palette.surface_bright)
+                        .flex()
+                        .flex_col()
+                        .children(remotes.iter().enumerate().map(|(index, remote)| {
+                            let is_selected = screen.selected_cloud_remote.as_ref() == Some(remote);
+                            let remote_for_click = remote.clone();
+                            div()
+                                .id(("setup-cloud-remote", index))
+                                .px_4()
+                                .py_3()
+                                .flex()
+                                .items_center()
+                                .gap_3()
+                                .cursor_pointer()
+                                .when(is_selected, |el| {
+                                    el.bg(gpui::Hsla {
+                                        a: 0.1,
+                                        ..palette.primary
+                                    })
+                                })
+                                .child(icon(
+                                    if is_selected {
+                                        "radio_button_checked"
+                                    } else {
+                                        "radio_button_unchecked"
+                                    },
+                                    px(16.),
+                                    if is_selected {
+                                        palette.primary
+                                    } else {
+                                        palette.outline
+                                    },
+                                ))
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .text_color(palette.on_surface)
+                                        .child(remote.clone()),
+                                )
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, cx| {
+                                        this.selected_cloud_remote = Some(remote_for_click.clone());
+                                        cx.notify();
+                                    }),
+                                )
+                        })),
                 ),
-            ),
-        }
+                _ => el.child(
+                    div()
+                        .text_sm()
+                        .text_color(palette.on_surface_variant)
+                        .child(tr(Key::NoRcloneRemotesShort)),
+                ),
+            }
         })
         .when_some(screen.cloud_backup_error.clone(), |el, error| {
             el.child(div().text_sm().text_color(palette.error).child(error))
@@ -899,9 +905,9 @@ fn cloud_backup_modal(
             palette,
             "setup-cloud-backup-submit",
             if uploading {
-                "Uploading…"
+                tr(Key::Uploading)
             } else {
-                "Upload share"
+                tr(Key::UploadShare)
             },
             has_remote && !uploading,
             cx.listener(|this, _, _, cx| this.upload_cloud_backup(cx)),
@@ -1044,7 +1050,7 @@ fn modal_cancel_button(
         .text_sm()
         .text_color(palette.on_surface)
         .cursor_pointer()
-        .child("Cancel")
+        .child(tr(Key::Cancel))
         .on_hover(move |is_hovered, _, cx| {
             hover.update(cx, |v, cx| {
                 *v = *is_hovered as u8 as f32;
@@ -1070,7 +1076,7 @@ fn back_button(target: Step, cx: &mut Context<SetupScreen>) -> impl IntoElement 
         .text_color(palette.on_surface_variant)
         .cursor_pointer()
         .child(icon("arrow_back", px(16.), palette.on_surface_variant))
-        .child("Back")
+        .child(tr(Key::Back))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
@@ -1124,9 +1130,9 @@ fn welcome_step(
 ) -> gpui::AnyElement {
     let checking = screen.biometric_available.is_none();
     let label: SharedString = if checking {
-        "Checking…".into()
+        tr(Key::Checking).into()
     } else {
-        "Create new vault".into()
+        tr(Key::CreateNewVault).into()
     };
 
     div()
@@ -1135,11 +1141,8 @@ fn welcome_step(
         .items_center()
         .gap_6()
         .child(step_icon(palette, "lock"))
-        .child(step_title(palette, "Welcome to VELA"))
-        .child(step_body(
-            palette,
-            "Your passwordless, zero-knowledge vault with post-quantum security.",
-        ))
+        .child(step_title(palette, tr(Key::WelcomeToVela)))
+        .child(step_body(palette, tr(Key::WelcomeSetupBody)))
         .child(
             div()
                 .w_full()
@@ -1163,7 +1166,7 @@ fn welcome_step(
                 ))
                 .child(secondary_button(
                     "existing-vault",
-                    "I have an existing vault",
+                    tr(Key::ExistingVault),
                     !checking,
                     cx,
                     |this, cx| {
@@ -1187,17 +1190,14 @@ fn biometric_step(
         .flex_col()
         .gap_4()
         .child(step_icon(palette, "fingerprint"))
-        .child(step_title(palette, "Set up biometrics"))
-        .child(step_body(
-            palette,
-            "Your fingerprint or face will be the primary way to unlock VELA.",
-        ))
+        .child(step_title(palette, tr(Key::SetUpBiometrics)))
+        .child(step_body(palette, tr(Key::BiometricsBody)))
         .child(primary_button(
             "enroll",
             if working {
-                "Setting up…"
+                tr(Key::SettingUp)
             } else {
-                "Enable biometric unlock"
+                tr(Key::EnableBiometricUnlock)
             },
             !working,
             window,
@@ -1218,9 +1218,7 @@ fn biometric_step(
                         .font_family(fonts::BODY)
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child(
-                            "You'll also set up a master password as a backup in the next step.",
-                        ),
+                        .child(tr(Key::MasterPasswordNextStep)),
                 ),
         )
         .into_any_element()
@@ -1243,15 +1241,12 @@ fn password_step(
             this.submit_password(cx);
         }))
         .child(step_icon(palette, "password"))
-        .child(step_title(palette, "Set up master password"))
-        .child(step_body(
-            palette,
-            "Create a strong master password to protect your vault.",
-        ))
+        .child(step_title(palette, tr(Key::SetUpMasterPassword)))
+        .child(step_body(palette, tr(Key::CreateStrongMaster)))
         .child(masked_password_field(
             "setup-password",
             &screen.password_state,
-            "Master password (min 8 characters)",
+            tr(Key::MasterPasswordMin8),
             screen.password_visible,
             palette,
             cx,
@@ -1259,7 +1254,7 @@ fn password_step(
         .child(masked_password_field(
             "setup-confirm",
             &screen.confirm_state,
-            "Confirm password",
+            tr(Key::ConfirmPassword),
             screen.password_visible,
             palette,
             cx,
@@ -1275,7 +1270,7 @@ fn password_step(
         })
         .child(primary_button(
             "submit-password",
-            "Create Vault",
+            tr(Key::CreateVaultButton),
             true,
             window,
             cx,
@@ -1368,16 +1363,13 @@ fn recovery_step(
         .flex()
         .flex_col()
         .gap_4()
-        .child(step_title(palette, "Set up recovery"))
-        .child(step_body(
-            palette,
-            "Publish the cloud and security-key shares together; a trusted contact is optional but recommended.",
-        ))
+        .child(step_title(palette, tr(Key::SetUpRecovery)))
+        .child(step_body(palette, tr(Key::RecoveryStepBody)))
         .child(recovery_row(
             palette,
             "1",
-            "Cloud backup",
-            "Upload a recovery share via rclone",
+            tr(Key::CloudBackup),
+            tr(Key::CloudBackupRowSubtitle),
             screen.cloud_backup_done,
             true,
             cx,
@@ -1386,8 +1378,8 @@ fn recovery_step(
         .child(recovery_row(
             palette,
             "2",
-            "Security Key",
-            "Passkey recovery enabled",
+            tr(Key::SecurityKeyRow),
+            tr(Key::SecurityKeyRowSubtitle),
             screen.security_key_done,
             true,
             cx,
@@ -1396,8 +1388,8 @@ fn recovery_step(
         .child(recovery_row(
             palette,
             "3",
-            "Trusted contact",
-            "Hand a recovery share to someone you trust",
+            tr(Key::TrustedContact),
+            tr(Key::TrustedContactRowSubtitle),
             screen.trusted_contact_done,
             true,
             cx,
@@ -1414,8 +1406,11 @@ fn recovery_step(
                         .justify_between()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("Recovery setup progress")
-                        .child(format!("{required_completed}/2 required")),
+                        .child(tr(Key::RecoveryProgress))
+                        .child(tf(
+                            Key::RequiredOfTwo,
+                            &[("count", &required_completed.to_string())],
+                        )),
                 )
                 .child(
                     div()
@@ -1432,9 +1427,16 @@ fn recovery_step(
                         ),
                 ),
         )
-        .child(primary_button("continue", "Continue", can_continue, window, cx, |this, cx| {
-            this.finalize_recovery(cx);
-        }))
+        .child(primary_button(
+            "continue",
+            tr(Key::Continue),
+            can_continue,
+            window,
+            cx,
+            |this, cx| {
+                this.finalize_recovery(cx);
+            },
+        ))
         // The publication gate can be unreachable on a machine without cloud
         // or FIDO2 support, so users may explicitly defer it. Deferring
         // discards the local all-shares cache without reporting setup ready.
@@ -1457,14 +1459,14 @@ fn skip_recovery_button(palette: &Palette, cx: &mut Context<SetupScreen>) -> imp
             div()
                 .text_sm()
                 .text_color(palette.on_surface_variant)
-                .child("Skip for now"),
+                .child(tr(Key::SkipForNow)),
         )
         .child(
             div()
                 .text_xs()
                 .text_color(palette.on_surface_variant)
                 .opacity(0.7)
-                .child("You can set recovery up later in Settings"),
+                .child(tr(Key::SkipRecoveryHint)),
         )
         .on_mouse_down(
             MouseButton::Left,
@@ -1499,19 +1501,19 @@ fn complete_step(
                 .justify_center()
                 .child(icon("check_circle", px(48.), palette.primary)),
         )
-        .child(step_title(palette, "You're all set."))
+        .child(step_title(palette, tr(Key::AllSet)))
         .child(
             div()
                 .flex()
                 .flex_col()
                 .gap_2()
                 .w_full()
-                .child(check_row(palette, "Vault created"))
-                .child(check_row(palette, "Recovery configured")),
+                .child(check_row(palette, tr(Key::VaultCreatedCheck)))
+                .child(check_row(palette, tr(Key::RecoveryConfiguredCheck))),
         )
         .child(primary_button(
             "open-vault",
-            "Open my vault",
+            tr(Key::OpenMyVault),
             true,
             window,
             cx,
@@ -1621,7 +1623,7 @@ fn recovery_row(
                     .bg(palette.surface_container_highest)
                     .text_sm()
                     .cursor_pointer()
-                    .child("Enable")
+                    .child(tr(Key::Enable))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
@@ -1638,7 +1640,7 @@ fn recovery_row(
                     .text_sm()
                     .text_color(palette.on_surface_variant)
                     .opacity(0.6)
-                    .child("Not available yet"),
+                    .child(tr(Key::NotAvailableYet)),
             )
         })
 }

@@ -16,8 +16,8 @@ final class DevicesViewModel: ObservableObject {
     var currentDeviceID: String? { account.deviceID }
 
     func refresh() {
-        run("Loading") { [self] in
-            guard let client = account.makeClient() else { throw Fail("register first") }
+        run(String(localized: "Loading")) { [self] in
+            guard let client = account.makeClient() else { throw Fail(String(localized: "register first")) }
             // Keep authenticated calls sequential: the first can rotate and
             // revoke the bearer token that the second request would otherwise
             // already have captured.
@@ -27,31 +27,31 @@ final class DevicesViewModel: ObservableObject {
             await account.adoptToken(from: client)
             devices = list
             webSessions = sessions
-            return "\(list.filter { !$0.revoked }.count) active device(s)"
+            return String(localized: "\(list.filter { !$0.revoked }.count) active device(s)")
         }
     }
 
     func revoke(_ device: VelaClient.DeviceInfo) {
-        run("Revoking") { [self] in
-            guard let client = account.makeClient() else { throw Fail("register first") }
+        run(String(localized: "Revoking")) { [self] in
+            guard let client = account.makeClient() else { throw Fail(String(localized: "register first")) }
             try await client.revokeDevice(targetDeviceID: device.id)
             let list = try await client.listDevices()
             await account.adoptToken(from: client)
             devices = list
             AuditLog.shared.record("device_revoked", device.name)
-            return "Revoked \(device.name)"
+            return String(localized: "Revoked \(device.name)")
         }
     }
 
     func revokeWebSession(_ session: VelaClient.WebSessionInfo) {
-        run("Revoking web session") { [self] in
-            guard let client = account.makeClient() else { throw Fail("register first") }
+        run(String(localized: "Revoking web session")) { [self] in
+            guard let client = account.makeClient() else { throw Fail(String(localized: "register first")) }
             try await client.revokeWebSession(id: session.id)
             let sessions = try await client.listWebSessions()
             await account.adoptToken(from: client)
             webSessions = sessions
             AuditLog.shared.record("web_session_revoked", session.mode)
-            return "Web session revoked"
+            return String(localized: "Web session revoked")
         }
     }
 
@@ -60,10 +60,10 @@ final class DevicesViewModel: ObservableObject {
         // refresh racing a revoke) would run both concurrently.
         guard !busy else { return }
         busy = true
-        status = "\(label)…"
+        status = String(localized: "\(label)…")
         Task { @MainActor in
             do { status = try await work() }
-            catch { status = "\(label) failed: \(error.localizedDescription)" }
+            catch { status = String(localized: "\(label) failed: \(error.localizedDescription)") }
             busy = false
         }
     }

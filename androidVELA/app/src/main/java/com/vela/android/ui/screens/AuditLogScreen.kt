@@ -19,9 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vela.android.R
 import com.vela.android.core.AuditEntry
 import com.vela.android.core.VelaRepositories
 import com.vela.android.ui.components.Ink
@@ -54,23 +56,24 @@ private fun kindOf(type: String): ActivityKind = when {
     else -> ActivityKind.Security
 }
 
+@Composable
 private fun labelOf(type: String): String = when (type) {
-    "vault_unlocked" -> "Vault unlocked"
-    "vault_locked" -> "Vault locked"
-    "item_added" -> "Item added"
-    "item_updated" -> "Item updated"
-    "item_deleted" -> "Item deleted"
-    "share_sent" -> "Share sent"
-    "share_received" -> "Share received"
-    "share_declined" -> "Share declined"
-    "share_revoked" -> "Share revoked"
-    "vault_sync" -> "Vault synced"
-    "device_revoked" -> "Device revoked"
-    "web_session_granted" -> "Web access granted"
-    "web_session_revoked" -> "Web access revoked"
-    "breach_email_checked" -> "Email checked"
-    "breach_passwords_checked" -> "Passwords checked"
-    "sync_conflict_resolved" -> "Sync conflict resolved"
+    "vault_unlocked" -> stringResource(R.string.audit_event_vault_unlocked)
+    "vault_locked" -> stringResource(R.string.audit_event_vault_locked)
+    "item_added" -> stringResource(R.string.audit_event_item_added)
+    "item_updated" -> stringResource(R.string.audit_event_item_updated)
+    "item_deleted" -> stringResource(R.string.audit_event_item_deleted)
+    "share_sent" -> stringResource(R.string.audit_event_share_sent)
+    "share_received" -> stringResource(R.string.audit_event_share_received)
+    "share_declined" -> stringResource(R.string.audit_event_share_declined)
+    "share_revoked" -> stringResource(R.string.audit_event_share_revoked)
+    "vault_sync" -> stringResource(R.string.audit_event_vault_synced)
+    "device_revoked" -> stringResource(R.string.audit_event_device_revoked)
+    "web_session_granted" -> stringResource(R.string.audit_event_web_access_granted)
+    "web_session_revoked" -> stringResource(R.string.audit_event_web_access_revoked)
+    "breach_email_checked" -> stringResource(R.string.audit_event_email_checked)
+    "breach_passwords_checked" -> stringResource(R.string.audit_event_passwords_checked)
+    "sync_conflict_resolved" -> stringResource(R.string.audit_event_sync_conflict_resolved)
     else -> type.replace('_', ' ').replaceFirstChar { it.uppercase() }
 }
 
@@ -121,31 +124,31 @@ fun AuditLogScreen(onBack: () -> Unit, entriesOverride: List<AuditEntry>? = null
 
     Column(Modifier.fillMaxSize().background(VelaColors.SurfaceBase).padding(horizontal = 20.dp).padding(top = 4.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            InstrumentIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, size = 38.dp, iconSize = 17.dp)
+            InstrumentIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack, size = 38.dp, iconSize = 17.dp)
             Spacer(Modifier.width(10.dp))
             Text("VELA", fontFamily = InstrumentBody, fontWeight = FontWeight.Medium,
                 fontSize = 13.sp, letterSpacing = 1.8.sp, color = VelaColors.TextPrimary)
         }
-        InstrumentHeading("This device / Activity", "Activity",
-            "Every unlock, change and share on this account, newest first.")
+        InstrumentHeading(stringResource(R.string.audit_eyebrow), stringResource(R.string.audit_title),
+            stringResource(R.string.audit_subtitle))
 
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricTile("Events", entries.size.toString(), Modifier.weight(1f))
-            MetricTile("Today", todayCount.toString(), Modifier.weight(1f))
+            MetricTile(stringResource(R.string.audit_metric_events), entries.size.toString(), Modifier.weight(1f))
+            MetricTile(stringResource(R.string.audit_metric_today), todayCount.toString(), Modifier.weight(1f))
             ChartTile(counts, maximum, Modifier.weight(1.4f))
         }
 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 16.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(null to "All", ActivityKind.Security to "Security", ActivityKind.Items to "Items",
-                ActivityKind.Sharing to "Sharing", ActivityKind.Sync to "Sync").forEach { (kind, label) ->
+            listOf(null to stringResource(R.string.audit_filter_all), ActivityKind.Security to stringResource(R.string.audit_filter_security), ActivityKind.Items to stringResource(R.string.audit_filter_items),
+                ActivityKind.Sharing to stringResource(R.string.audit_filter_sharing), ActivityKind.Sync to stringResource(R.string.audit_filter_sync)).forEach { (kind, label) ->
                 InstrumentChip(label, filter == kind, { filter = kind })
             }
         }
 
         Column(Modifier.fillMaxWidth().weight(1f).instrumentPanel(22.dp, Ink.line, Ink.panel)) {
             if (rows.isEmpty()) {
-                Text("No activity in this category.", Modifier.padding(20.dp), color = VelaColors.TextMuted, fontSize = 13.sp)
+                Text(stringResource(R.string.audit_empty), Modifier.padding(20.dp), color = VelaColors.TextMuted, fontSize = 13.sp)
             } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
                 items(rows) { row ->
                     when (row) {
@@ -177,7 +180,7 @@ private fun MetricTile(label: String, value: String, modifier: Modifier = Modifi
 @Composable
 private fun ChartTile(counts: IntArray, maximum: Int, modifier: Modifier = Modifier) {
     Column(modifier.instrumentPanel(18.dp, Ink.line, Ink.panel).padding(14.dp)) {
-        InstrumentLabel("14 days")
+        InstrumentLabel(stringResource(R.string.audit_chart_14_days))
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {

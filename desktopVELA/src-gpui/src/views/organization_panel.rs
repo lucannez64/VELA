@@ -1,6 +1,7 @@
 use crate::{
     background::GuardedSpawn,
     fonts,
+    i18n::{t as tr, tf, Key},
     icon::icon,
     modal,
     theme::Palette,
@@ -95,17 +96,33 @@ impl OrganizationPanel {
     /// state in the panel that already owns them.
     pub fn open_picker(&mut self, cx: &mut Context<Self>) {
         let active = self.state.vault.read().schema_version == Some(2);
-        self.open(if active { Dialog::Navigate } else { Dialog::Setup }, cx);
+        self.open(
+            if active {
+                Dialog::Navigate
+            } else {
+                Dialog::Setup
+            },
+            cx,
+        );
     }
 
     pub fn filter_label(&self) -> String {
         let vault = self.state.vault.read();
         let org = &vault.organization;
         let folder = self.active_folder(org).map(|id| {
-            Uuid::parse_str(&id).ok().map(|id| folder_path(org, id)).unwrap_or_else(|| "Unfiled".into())
+            Uuid::parse_str(&id)
+                .ok()
+                .map(|id| folder_path(org, id))
+                .unwrap_or_else(|| tr(Key::Unfiled).into())
         });
-        let tag = self.active_tag(org).and_then(|id| org.tag(id).map(|tag| format!("#{}", tag.name)));
-        [folder, tag].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+        let tag = self
+            .active_tag(org)
+            .and_then(|id| org.tag(id).map(|tag| format!("#{}", tag.name)));
+        [folder, tag]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" · ")
     }
 
     pub fn toggle(&mut self, id: String, cx: &mut Context<Self>) {
@@ -151,9 +168,12 @@ impl OrganizationPanel {
             organization::activate_rich_items(&state).await
         });
         cx.spawn(async move |this, cx| {
-            let result = task
-                .await
-                .unwrap_or_else(|e| Err(format!("Activation interrupted: {e}")));
+            let result = task.await.unwrap_or_else(|e| {
+                Err(tf(
+                    Key::OrgActivationInterrupted,
+                    &[("error", &e.to_string())],
+                ))
+            });
             this.update(cx, |this, cx| {
                 this.busy = false;
                 match result {
@@ -175,7 +195,11 @@ impl OrganizationPanel {
     /// (otherwise the view stays empty and new items get a dangling folder).
     fn active_folder(&self, org: &OrganizationData) -> Option<String> {
         self.folder.clone().filter(|id| {
-            id.is_empty() || Uuid::parse_str(id).ok().and_then(|id| org.folder(id)).is_some()
+            id.is_empty()
+                || Uuid::parse_str(id)
+                    .ok()
+                    .and_then(|id| org.folder(id))
+                    .is_some()
         })
     }
     fn active_tag(&self, org: &OrganizationData) -> Option<Uuid> {
@@ -250,7 +274,7 @@ impl OrganizationPanel {
                     organization::mutate_organization(&state, action)
                 })
                 .await
-                .unwrap_or_else(|| Err("Could not save changes. Please try again.".into()));
+                .unwrap_or_else(|| Err(tr(Key::OrgSaveFailed).into()));
             this.update(cx, |this, cx| {
                 this.busy = false;
                 match result {
@@ -289,7 +313,7 @@ impl OrganizationPanel {
             return;
         }
         if kind != 0 && kind != 4 && self.target.is_none() {
-            self.error = Some("Choose a tag first.".into());
+            self.error = Some(tr(Key::OrgChooseTagFirst).into());
             cx.notify();
             return;
         }
@@ -327,7 +351,7 @@ impl OrganizationPanel {
                     organization::assign_items(&state, changes)
                 })
                 .await
-                .unwrap_or_else(|| Err("Could not organize selected items.".into()));
+                .unwrap_or_else(|| Err(tr(Key::OrgOrganizeFailed).into()));
             this.update(cx, |this, cx| {
                 this.busy = false;
                 match result {
@@ -365,16 +389,26 @@ impl OrganizationPanel {
                 a: 0.15,
                 ..p.primary
             })
-            .child(div().flex_1().text_sm().child(format!("{count} selected")));
+            .child(
+                div()
+                    .flex_1()
+                    .text_sm()
+                    .child(tf(Key::OrgSelected, &[("count", &count.to_string())])),
+            );
         for (id, label, symbol, dialog) in [
             (
                 "move-selected",
-                "Move to",
+                tr(Key::OrgMoveTo),
                 "drive_file_move",
                 Some(Dialog::Move),
             ),
-            ("tag-selected", "Edit tags", "label", Some(Dialog::Tags)),
-            ("clear-selection", "Clear", "close", None),
+            (
+                "tag-selected",
+                tr(Key::OrgEditTags),
+                "label",
+                Some(Dialog::Tags),
+            ),
+            ("clear-selection", tr(Key::OrgClear), "close", None),
         ] {
             let entity = entity.clone();
             bar = bar.child(
@@ -437,7 +471,7 @@ impl OrganizationPanel {
                         px(18.),
                         if enabled { p.primary } else { p.outline },
                     ))
-                    .child("Include subfolders")
+                    .child(tr(Key::OrgIncludeSubfolders))
                     .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                         entity.update(cx, |panel, cx| {
                             panel.descendants = !panel.descendants;
@@ -454,7 +488,9 @@ impl OrganizationPanel {
     pub fn new_item_organization(&self) -> vela_desktop_core::rich_items::RichItemData {
         let mut rich = vela_desktop_core::rich_items::RichItemData::default();
         let vault = self.state.vault.read();
-        rich.folder_id = self.active_folder(&vault.organization).or_else(|| Some(String::new()));
+        rich.folder_id = self
+            .active_folder(&vault.organization)
+            .or_else(|| Some(String::new()));
         rich.tag_ids = Some(self.active_tag(&vault.organization).into_iter().collect());
         rich
     }
@@ -469,27 +505,33 @@ impl OrganizationPanel {
                     Uuid::parse_str(id)
                         .ok()
                         .and_then(|id| org.folder(id).map(|f| f.name.clone()))
-                        .unwrap_or_else(|| "Unfiled".into())
+                        .unwrap_or_else(|| tr(Key::Unfiled).into())
                 })
             })
-            .unwrap_or_else(|| "All items".into());
+            .unwrap_or_else(|| tr(Key::NavAllItems).into());
         let count = vault
             .items
             .iter()
             .filter(|item| self.matches(item, org))
             .count();
         let subtitle = if active_tag.is_some() {
-            format!("{count} items with this tag")
+            tf(Key::OrgItemsWithTag, &[("count", &count.to_string())])
         } else if let Some(id) = active_folder.as_ref().filter(|id| !id.is_empty()) {
-            format!(
-                "{} · {count} items",
-                Uuid::parse_str(id)
-                    .ok()
-                    .map(|id| folder_path(org, id))
-                    .unwrap_or_default()
+            tf(
+                Key::OrgPathItems,
+                &[
+                    (
+                        "path",
+                        &Uuid::parse_str(id)
+                            .ok()
+                            .map(|id| folder_path(org, id))
+                            .unwrap_or_default(),
+                    ),
+                    ("count", &count.to_string()),
+                ],
             )
         } else {
-            format!("{count} items in your vault")
+            tf(Key::OrgItemsInVault, &[("count", &count.to_string())])
         };
         div()
             .flex()
@@ -556,7 +598,11 @@ impl OrganizationPanel {
             .child(
                 fonts::tracked_text(label, px(10.), 0.1)
                     .flex_1()
-                    .font_family(if p.instrument { fonts::MONO } else { fonts::LABEL })
+                    .font_family(if p.instrument {
+                        fonts::MONO
+                    } else {
+                        fonts::LABEL
+                    })
                     .when(p.instrument, |el| el.text_size(px(9.5)))
                     .text_color(p.outline),
             )
@@ -586,7 +632,11 @@ impl OrganizationPanel {
                             el.bg(hover_bg)
                         }
                     })
-                    .child(icon("add", px(if p.instrument { 15. } else { 16. }), p.on_surface_variant))
+                    .child(icon(
+                        "add",
+                        px(if p.instrument { 15. } else { 16. }),
+                        p.on_surface_variant,
+                    ))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| this.edit_record(tags, None, cx)),
@@ -607,8 +657,8 @@ impl OrganizationPanel {
             .font_family(fonts::BODY)
             .text_sm();
         for (key, label, value) in [
-            ("all", "All items", None),
-            ("unfiled", "Unfiled", Some(String::new())),
+            ("all", tr(Key::NavAllItems), None),
+            ("unfiled", tr(Key::Unfiled), Some(String::new())),
         ] {
             let selected = self.folder == value && self.tag.is_none();
             body = body.child(
@@ -641,10 +691,10 @@ impl OrganizationPanel {
                         .pt_4()
                         .text_xs()
                         .text_color(p.on_surface_variant)
-                        .child("Folders, tags and custom fields"),
+                        .child(tr(Key::OrgFoldersTagsFields)),
                 )
                 .child(
-                    button("manage-org".into(), "Set up your vault", p)
+                    button("manage-org".into(), tr(Key::OrgSetUpVault), p)
                         .mx_6()
                         .mt_3()
                         .on_mouse_down(
@@ -653,7 +703,7 @@ impl OrganizationPanel {
                         ),
                 );
         }
-        body = body.child(self.section_header("FOLDERS", false, p, cx));
+        body = body.child(self.section_header(tr(Key::OrgFoldersUpper), false, p, cx));
         let mut folders: Vec<_> = org
             .folders
             .iter()
@@ -697,7 +747,9 @@ impl OrganizationPanel {
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {
                         this.folder = Some(id.to_string());
-                        if !this.header_only { this.tag = None; }
+                        if !this.header_only {
+                            this.tag = None;
+                        }
                         if this.dialog == Some(Dialog::Navigate) {
                             this.dialog = None;
                         }
@@ -713,10 +765,10 @@ impl OrganizationPanel {
                     .py_2()
                     .text_xs()
                     .text_color(p.outline)
-                    .child("Create your first folder with +"),
+                    .child(tr(Key::OrgFirstFolder)),
             );
         }
-        body = body.child(self.section_header("TAGS", true, p, cx));
+        body = body.child(self.section_header(tr(Key::OrgTagsUpper), true, p, cx));
         let mut tags = org.tags.clone();
         tags.sort_by_key(|t| t.name.to_lowercase());
         for tag in tags {
@@ -749,7 +801,9 @@ impl OrganizationPanel {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
                             this.tag = Some(id);
-                            if !this.header_only { this.folder = None; }
+                            if !this.header_only {
+                                this.folder = None;
+                            }
                             if this.dialog == Some(Dialog::Navigate) {
                                 this.dialog = None;
                             }
@@ -765,7 +819,7 @@ impl OrganizationPanel {
                     .py_2()
                     .text_xs()
                     .text_color(p.outline)
-                    .child("Create your first tag with +"),
+                    .child(tr(Key::OrgFirstTag)),
             );
         }
         body
@@ -779,30 +833,36 @@ impl OrganizationPanel {
     ) -> Div {
         let mut body = div().flex().flex_col().gap_4();
         if dialog == Dialog::Setup {
-            return body.child(div().text_lg().child("A place for everything"))
-                .child("Organize your vault with folders and tags, and add custom fields, extra websites and identity details.")
-                .child(div().text_sm().text_color(p.on_surface_variant).child("An encrypted safety copy is saved on this device before activation. Use current VELA apps on every device; older clients must upgrade before syncing changes."));
+            return body
+                .child(div().text_lg().child(tr(Key::OrgPlaceForEverything)))
+                .child(tr(Key::OrgPlaceForEverythingHint))
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(p.on_surface_variant)
+                        .child(tr(Key::OrgSafetyCopyHint)),
+                );
         }
         if dialog == Dialog::Navigate {
             return self.navigation(org, true, p, cx);
         }
         if dialog == Dialog::Move || dialog == Dialog::Tags {
-            body = body.child(
-                div()
-                    .text_sm()
-                    .text_color(p.on_surface_variant)
-                    .child(format!(
-                        "Choose {} for {} selected items.",
+            body = body.child(div().text_sm().text_color(p.on_surface_variant).child(tf(
+                Key::OrgChooseForSelected,
+                &[
+                    (
+                        "what",
                         if dialog == Dialog::Move {
-                            "a destination"
+                            tr(Key::OrgADestination)
                         } else {
-                            "tags"
+                            tr(Key::OrgTagsLower)
                         },
-                        self.selected.len()
-                    )),
-            );
+                    ),
+                    ("count", &self.selected.len().to_string()),
+                ],
+            )));
             let records: Vec<_> = if dialog == Dialog::Move {
-                std::iter::once((None, "Unfiled".to_string()))
+                std::iter::once((None, tr(Key::Unfiled).to_string()))
                     .chain(
                         org.folders
                             .iter()
@@ -866,30 +926,30 @@ impl OrganizationPanel {
                 );
             }
             if dialog == Dialog::Tags && org.tags.is_empty() {
-                body = body.child("Use + beside Tags to create your first tag.");
+                body = body.child(tr(Key::OrgUsePlusTags));
             }
             return body;
         }
         body = body.child(ui::labeled_field(
             p,
             if self.target.is_some() {
-                "Name"
+                tr(Key::OrgName)
             } else if self.tag_mode {
-                "Tag name"
+                tr(Key::OrgTagName)
             } else {
-                "Folder name"
+                tr(Key::OrgFolderName)
             },
-            ui::text_field("organization-name", &self.name, p).placeholder("Name"),
+            ui::text_field("organization-name", &self.name, p).placeholder(tr(Key::OrgName)),
         ));
         if !self.tag_mode {
             body = body.child(ui::labeled_field(
                 p,
-                "Parent folder",
+                tr(Key::OrgParentFolder),
                 ui::select_trigger(
                     "choose-parent-folder".into(),
                     self.parent
                         .map(|id| folder_path(org, id))
-                        .unwrap_or_else(|| "Top level".into()),
+                        .unwrap_or_else(|| tr(Key::OrgTopLevel).into()),
                     p,
                 )
                 .on_mouse_down(
@@ -901,7 +961,7 @@ impl OrganizationPanel {
                 ),
             ));
             if self.choose_parent {
-                for (id, label) in std::iter::once((None, "Top level".to_string())).chain(
+                for (id, label) in std::iter::once((None, tr(Key::OrgTopLevel).to_string())).chain(
                     org.folders
                         .iter()
                         .filter(|f| {
@@ -942,9 +1002,9 @@ impl OrganizationPanel {
                 button(
                     "delete-org".into(),
                     if self.confirm_delete {
-                        "Delete permanently"
+                        tr(Key::OrgDeletePermanently)
                     } else {
-                        "Delete collection…"
+                        tr(Key::OrgDeleteCollection)
                     },
                     p,
                 )
@@ -970,7 +1030,12 @@ impl OrganizationPanel {
             );
         }
         if self.confirm_delete {
-            body=body.child(div().text_sm().text_color(p.error).child("No items will be deleted. Folder items become unfiled and subfolders move up. A deleted tag is removed from all items."));
+            body = body.child(
+                div()
+                    .text_sm()
+                    .text_color(p.error)
+                    .child(tr(Key::OrgDeleteNote)),
+            );
         }
         body
     }
@@ -982,13 +1047,14 @@ impl Render for OrganizationPanel {
         let active = vault.schema_version == Some(2);
         let org = vault.organization.clone();
         drop(vault);
-        let compact = self.header_only || window.viewport_size().width < px(crate::layout::SIDEBAR_BREAKPOINT);
+        let compact = self.header_only
+            || window.viewport_size().width < px(crate::layout::SIDEBAR_BREAKPOINT);
         let mut root = div().min_w_0().text_color(p.on_surface);
         if compact {
             // Instrument renders its own header pill and calls `open_picker`.
             if !self.header_only {
                 root = root.flex().items_center().max_w_full().child(
-                    button("collections".into(), "Folders & tags", &p)
+                    button("collections".into(), tr(Key::FoldersAndTags), &p)
                         .child(icon("expand_more", px(18.), p.on_surface_variant))
                         .on_mouse_down(
                             MouseButton::Left,
@@ -1017,16 +1083,16 @@ impl Render for OrganizationPanel {
         }
         if let Some(dialog) = self.dialog {
             let title = match dialog {
-                Dialog::Setup => "Set up collections",
-                Dialog::Navigate => "Collections",
+                Dialog::Setup => tr(Key::SetUpCollections),
+                Dialog::Navigate => tr(Key::OrgCollections),
                 Dialog::Manage => match (self.tag_mode, self.target.is_some()) {
-                    (false, false) => "New folder",
-                    (false, true) => "Edit folder",
-                    (true, false) => "New tag",
-                    (true, true) => "Edit tag",
+                    (false, false) => tr(Key::OrgNewFolder),
+                    (false, true) => tr(Key::OrgEditFolder),
+                    (true, false) => tr(Key::OrgNewTag),
+                    (true, true) => tr(Key::OrgEditTag),
                 },
-                Dialog::Move => "Move items",
-                Dialog::Tags => "Edit tags",
+                Dialog::Move => tr(Key::OrgMoveItems),
+                Dialog::Tags => tr(Key::OrgEditTags),
             };
             let header = modal::header(
                 title,
@@ -1042,10 +1108,10 @@ impl Render for OrganizationPanel {
             }
             let mut footer = div().flex().flex_wrap().justify_end().gap_2();
             if self.busy {
-                footer = footer.child("Saving…");
+                footer = footer.child(tr(Key::OrgSaving));
             } else {
                 footer = footer.child(
-                    button("cancel-collections".into(), "Cancel", &p).on_mouse_down(
+                    button("cancel-collections".into(), tr(Key::Cancel), &p).on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, _, _, cx| this.close(cx)),
                     ),
@@ -1053,11 +1119,15 @@ impl Render for OrganizationPanel {
                 match dialog {
                     Dialog::Setup => {
                         footer = footer.child(
-                            primary_button("enable-rich-items".into(), "Enable collections", &p)
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|this, _, _, cx| this.activate(cx)),
-                                ),
+                            primary_button(
+                                "enable-rich-items".into(),
+                                tr(Key::OrgEnableCollections),
+                                &p,
+                            )
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.activate(cx)),
+                            ),
                         )
                     }
                     Dialog::Manage => {
@@ -1065,9 +1135,9 @@ impl Render for OrganizationPanel {
                             primary_button(
                                 "save-org".into(),
                                 if self.target.is_some() {
-                                    "Save changes"
+                                    tr(Key::SaveChanges)
                                 } else {
-                                    "Create"
+                                    tr(Key::OrgCreate)
                                 },
                                 &p,
                             )
@@ -1081,18 +1151,20 @@ impl Render for OrganizationPanel {
                     }
                     Dialog::Move => {
                         footer = footer.child(
-                            primary_button("apply-move".into(), "Move here", &p).on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, cx| this.assign(0, cx)),
-                            ),
+                            primary_button("apply-move".into(), tr(Key::OrgMoveHere), &p)
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| this.assign(0, cx)),
+                                ),
                         )
                     }
                     Dialog::Tags => {
                         footer = footer.child(
-                            primary_button("apply-tags".into(), "Apply tags", &p).on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, cx| this.assign(4, cx)),
-                            ),
+                            primary_button("apply-tags".into(), tr(Key::OrgApplyTags), &p)
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| this.assign(4, cx)),
+                                ),
                         );
                     }
                     Dialog::Navigate => {}
@@ -1212,12 +1284,19 @@ mod tests {
             // that never reached the mock server (for example, a backup error).
             panel.read_with(cx, |panel, _| {
                 if success {
-                    assert!(panel.error.is_none(), "activation failed: {:?}", panel.error);
+                    assert!(
+                        panel.error.is_none(),
+                        "activation failed: {:?}",
+                        panel.error
+                    );
                     assert!(panel.dialog.is_none());
                 } else {
                     assert!(panel.dialog == Some(Dialog::Setup));
                     assert!(
-                        panel.error.as_ref().is_some_and(|error| error.contains("Update the VELA server")),
+                        panel
+                            .error
+                            .as_ref()
+                            .is_some_and(|error| error.contains("Update the VELA server")),
                         "expected recoverable server error, got {:?}",
                         panel.error
                     );
@@ -1369,12 +1448,20 @@ fn nav_row(
             .hover(move |el| el.bg(hover).text_color(hover_text))
             .cursor_pointer()
             .text_size(px(13.))
-            .text_color(if selected { p.on_surface } else { p.on_surface_variant })
+            .text_color(if selected {
+                p.on_surface
+            } else {
+                p.on_surface_variant
+            })
             .when(selected, |el| el.font_weight(gpui::FontWeight::MEDIUM))
             .child(icon(
                 icon_name,
                 px(16.),
-                if selected { p.primary } else { p.on_surface_variant },
+                if selected {
+                    p.primary
+                } else {
+                    p.on_surface_variant
+                },
             ))
             .child(div().flex_1().min_w_0().text_ellipsis().child(label));
     }

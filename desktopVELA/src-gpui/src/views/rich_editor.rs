@@ -1,3 +1,4 @@
+use crate::i18n::{t as tr, tf, Key};
 use crate::ui::{choice_row as choice, secondary_button as button};
 use crate::{theme::Palette, ui};
 use gpui::{
@@ -37,23 +38,42 @@ pub struct RichEditor {
     field_menu: Option<usize>,
 }
 
-const CONTACTS: [&str; 6] = [
-    "Middle name",
-    "Preferred name",
-    "Email",
-    "Phone",
-    "Company",
-    "Job title",
+const CONTACTS: [Key; 6] = [
+    Key::FieldMiddleName,
+    Key::FieldPreferredName,
+    Key::FieldEmail,
+    Key::FieldPhone,
+    Key::FieldCompany,
+    Key::FieldJobTitle,
 ];
-const ADDRESS: [&str; 7] = [
-    "Label",
-    "Address line 1",
-    "Address line 2",
-    "City",
-    "Region",
-    "Postal code",
-    "Country code",
+const ADDRESS: [Key; 7] = [
+    Key::Label,
+    Key::FieldAddressLine1,
+    Key::FieldAddressLine2,
+    Key::FieldCity,
+    Key::FieldRegion,
+    Key::FieldPostalCode,
+    Key::FieldCountryCode,
 ];
+
+/// Display label for a custom-field kind.
+fn field_kind_label(kind: &CustomFieldType) -> &'static str {
+    match kind {
+        CustomFieldType::Text => tr(Key::FieldTypeText),
+        CustomFieldType::Concealed => tr(Key::FieldTypeConcealed),
+        CustomFieldType::Boolean => tr(Key::FieldTypeBoolean),
+        CustomFieldType::Unknown(_) => "",
+    }
+}
+
+/// Display label for an additional-URL match rule.
+fn url_match_label(mode: &UrlMatch) -> &'static str {
+    match mode {
+        UrlMatch::Origin => tr(Key::UrlMatchOrigin),
+        UrlMatch::Exact => tr(Key::UrlMatchExact),
+        UrlMatch::Unknown(_) => "",
+    }
+}
 
 pub fn input(cx: &mut Context<RichEditor>, value: &str) -> Entity<EditableTextState> {
     cx.new(|cx| {
@@ -283,7 +303,11 @@ impl Render for RichEditor {
         let p = crate::modal::palette(cx);
         let vault = self.state.vault.read();
         if vault.schema_version != Some(2) {
-            return div().text_sm().text_color(p.on_surface_variant).child("Enable folders and richer items in the vault to add organization and custom fields.").into_any_element();
+            return div()
+                .text_sm()
+                .text_color(p.on_surface_variant)
+                .child(tr(Key::EnableRichHint))
+                .into_any_element();
         }
         let org = vault.organization.clone();
         drop(vault);
@@ -299,15 +323,15 @@ impl Render for RichEditor {
                 a: 0.1,
                 ..p.outline_variant
             });
-        body = body.child(ui::section_heading("Organization", &p));
+        body = body.child(ui::section_heading(tr(Key::Organization), &p));
         let folder_label = Uuid::parse_str(&self.folder)
             .ok()
             .filter(|id| org.folder(*id).is_some())
             .map(|id| folder_path(&org, id))
-            .unwrap_or_else(|| "Unfiled".into());
+            .unwrap_or_else(|| tr(Key::Unfiled).into());
         body = body.child(ui::labeled_field(
             &p,
-            "Folder",
+            tr(Key::Folder),
             ui::select_trigger("rich-folder-picker".into(), folder_label, &p).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
@@ -321,7 +345,7 @@ impl Render for RichEditor {
             let mut folders = div().flex().flex_col().gap_2().child(
                 choice(
                     "rich-unfiled".into(),
-                    "Unfiled",
+                    tr(Key::Unfiled),
                     self.folder.is_empty(),
                     false,
                     &p,
@@ -372,11 +396,11 @@ impl Render for RichEditor {
             .join(", ");
         body = body.child(ui::labeled_field(
             &p,
-            "Tags",
+            tr(Key::Tags),
             ui::select_trigger(
                 "rich-tag-picker".into(),
                 if tag_label.is_empty() {
-                    "Add tags…".to_string()
+                    tr(Key::AddTags).to_string()
                 } else {
                     tag_label
                 },
@@ -424,33 +448,36 @@ impl Render for RichEditor {
                     .child(tags.flex_col()),
             );
             if org.tags.is_empty() {
-                body = body.child(
-                    div()
-                        .text_sm()
-                        .child("Use + beside Tags in the vault sidebar."),
-                );
+                body = body.child(div().text_sm().child(tr(Key::TagsSidebarHint)));
             }
         }
-        body = body.child(ui::section_heading("Custom fields", &p).mt_3());
+        body = body.child(ui::section_heading(tr(Key::CustomFields), &p).mt_3());
         for (i, row) in self.fields.iter().enumerate() {
             if matches!(row.original.kind, CustomFieldType::Unknown(_)) {
-                body = body.child(div().child(format!(
-                    "{} — unsupported field preserved",
-                    row.original.label
-                )));
+                body = body.child(
+                    div().child(tf(Key::UnsupportedField, &[("label", &row.original.label)])),
+                );
                 continue;
             }
             let mut controls = div().flex().flex_wrap().gap_2();
             if self.field_menu == Some(i) {
-                for (key, kind) in [
-                    ("Text", CustomFieldType::Text),
-                    ("Concealed", CustomFieldType::Concealed),
-                    ("Boolean", CustomFieldType::Boolean),
+                for (key, label, kind) in [
+                    ("Text", tr(Key::FieldTypeText), CustomFieldType::Text),
+                    (
+                        "Concealed",
+                        tr(Key::FieldTypeConcealed),
+                        CustomFieldType::Concealed,
+                    ),
+                    (
+                        "Boolean",
+                        tr(Key::FieldTypeBoolean),
+                        CustomFieldType::Boolean,
+                    ),
                 ] {
                     controls = controls.child(
                         choice(
                             format!("field-type-{i}-{key}"),
-                            key,
+                            label,
                             row.original.kind == kind,
                             false,
                             &p,
@@ -468,11 +495,11 @@ impl Render for RichEditor {
                 }
             }
             let mut content = ui::field_card(&p)
-                .child(field("Label", &row.label, &p, false))
+                .child(field(tr(Key::Label), &row.label, &p, false))
                 .child(
                     ui::select_trigger(
                         format!("field-options-{i}"),
-                        format!("{:?}", row.original.kind),
+                        field_kind_label(&row.original.kind),
                         &p,
                     )
                     .on_mouse_down(
@@ -494,7 +521,7 @@ impl Render for RichEditor {
                     &p,
                     format!("bool-{i}"),
                     checked,
-                    "Enabled",
+                    tr(Key::Enabled),
                     "",
                     cx.listener(move |this, _, _, cx| {
                         this.fields[i].value.update(cx, |s, cx| {
@@ -505,7 +532,7 @@ impl Render for RichEditor {
                 ));
             } else {
                 let mut value_row = div().flex().items_end().gap_2().child(field_with_font(
-                    "Value",
+                    tr(Key::Value),
                     &row.value,
                     &p,
                     row.original.kind == CustomFieldType::Concealed && !row.revealed,
@@ -540,7 +567,7 @@ impl Render for RichEditor {
                 let mut actions = div().flex().flex_wrap().gap_2();
                 if i > 0 {
                     actions = actions.child(
-                        button(format!("up-field-{i}"), "Move up", &p).on_mouse_down(
+                        button(format!("up-field-{i}"), tr(Key::MoveUp), &p).on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
                                 this.fields.swap(i, i - 1);
@@ -552,7 +579,7 @@ impl Render for RichEditor {
                 }
                 if i + 1 < self.fields.len() {
                     actions = actions.child(
-                        button(format!("down-field-{i}"), "Move down", &p).on_mouse_down(
+                        button(format!("down-field-{i}"), tr(Key::MoveDown), &p).on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
                                 this.fields.swap(i, i + 1);
@@ -563,7 +590,7 @@ impl Render for RichEditor {
                     );
                 }
                 actions = actions.child(
-                    button(format!("remove-field-{i}"), "Remove field", &p).on_mouse_down(
+                    button(format!("remove-field-{i}"), tr(Key::RemoveField), &p).on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
                             this.fields.remove(i);
@@ -577,7 +604,7 @@ impl Render for RichEditor {
             body = body.child(content);
         }
         body = body.child(
-            button("add-rich-field".into(), "Add custom field", &p).on_mouse_down(
+            button("add-rich-field".into(), tr(Key::AddCustomField), &p).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     if this.fields.len() < MAX_CUSTOM_FIELDS {
@@ -600,93 +627,103 @@ impl Render for RichEditor {
         );
         if self.kind == "login" {
             body = body
-                .child(ui::section_heading("Additional sites", &p))
-                .child(
-                    div()
-                        .text_sm()
-                        .child("Stored with this login. Autofill currently uses the primary URL."),
-                );
+                .child(ui::section_heading(tr(Key::AdditionalSites), &p))
+                .child(div().text_sm().child(tr(Key::AdditionalSitesHint)));
             for (i, row) in self.urls.iter().enumerate() {
                 if matches!(row.original.match_mode, UrlMatch::Unknown(_)) {
-                    body = body.child(div().child("Unsupported URL rule preserved"));
+                    body = body.child(div().child(tr(Key::UnsupportedUrlPreserved)));
                     continue;
                 }
-                body = body.child(field("HTTPS URL", &row.value, &p, false)).child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap_2()
-                        .child(
-                            button(
-                                format!("url-mode-{i}"),
-                                format!("Match: {:?}", row.original.match_mode),
-                                &p,
+                body = body
+                    .child(field(tr(Key::HttpsUrl), &row.value, &p, false))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_2()
+                            .child(
+                                button(
+                                    format!("url-mode-{i}"),
+                                    tf(
+                                        Key::MatchPrefix,
+                                        &[("mode", url_match_label(&row.original.match_mode))],
+                                    ),
+                                    &p,
+                                )
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, cx| {
+                                        this.urls[i].original.match_mode =
+                                            if this.urls[i].original.match_mode == UrlMatch::Origin
+                                            {
+                                                UrlMatch::Exact
+                                            } else {
+                                                UrlMatch::Origin
+                                            };
+                                        cx.notify();
+                                    }),
+                                ),
                             )
+                            .child(
+                                button(format!("remove-url-{i}"), tr(Key::RemoveUrl), &p)
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(move |this, _, _, cx| {
+                                            this.urls.remove(i);
+                                            cx.notify();
+                                        }),
+                                    ),
+                            ),
+                    );
+            }
+            body = body.child(
+                button("add-url".into(), tr(Key::AddSite), &p).on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| {
+                        if this.urls.len() < MAX_ADDITIONAL_URLS {
+                            this.urls.push(UrlRow {
+                                original: AdditionalUrl {
+                                    id: Uuid::new_v4(),
+                                    url: String::new(),
+                                    match_mode: UrlMatch::Origin,
+                                    extra: BTreeMap::new(),
+                                },
+                                value: input(cx, ""),
+                            });
+                            cx.notify();
+                        }
+                    }),
+                ),
+            );
+        }
+        if self.kind == "identity" {
+            body = body.child(ui::section_heading(tr(Key::ContactAddresses), &p));
+            for (i, label) in CONTACTS.iter().enumerate() {
+                body = body.child(field(tr(*label), &self.contacts[i], &p, false));
+            }
+            for (i, address) in self.addresses.iter().enumerate() {
+                let mut card = ui::field_card(&p).child(ui::form_label(
+                    &tf(Key::AddressNumber, &[("number", &(i + 1).to_string())]),
+                    &p,
+                ));
+                for (j, label) in ADDRESS.iter().enumerate() {
+                    card = card.child(field(tr(*label), &address.values[j], &p, false));
+                }
+                body = body.child(
+                    card.child(
+                        button(format!("remove-address-{i}"), tr(Key::RemoveAddress), &p)
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(move |this, _, _, cx| {
-                                    this.urls[i].original.match_mode =
-                                        if this.urls[i].original.match_mode == UrlMatch::Origin {
-                                            UrlMatch::Exact
-                                        } else {
-                                            UrlMatch::Origin
-                                        };
+                                    this.addresses.remove(i);
                                     cx.notify();
                                 }),
                             ),
-                        )
-                        .child(
-                            button(format!("remove-url-{i}"), "Remove URL", &p).on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |this, _, _, cx| {
-                                    this.urls.remove(i);
-                                    cx.notify();
-                                }),
-                            ),
-                        ),
+                    ),
                 );
             }
-            body = body.child(button("add-url".into(), "Add site", &p).on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, _, cx| {
-                    if this.urls.len() < MAX_ADDITIONAL_URLS {
-                        this.urls.push(UrlRow {
-                            original: AdditionalUrl {
-                                id: Uuid::new_v4(),
-                                url: String::new(),
-                                match_mode: UrlMatch::Origin,
-                                extra: BTreeMap::new(),
-                            },
-                            value: input(cx, ""),
-                        });
-                        cx.notify();
-                    }
-                }),
-            ));
-        }
-        if self.kind == "identity" {
-            body = body.child(ui::section_heading("Contact and addresses", &p));
-            for (i, label) in CONTACTS.iter().enumerate() {
-                body = body.child(field(label, &self.contacts[i], &p, false));
-            }
-            for (i, address) in self.addresses.iter().enumerate() {
-                let mut card =
-                    ui::field_card(&p).child(ui::form_label(&format!("Address {}", i + 1), &p));
-                for (j, label) in ADDRESS.iter().enumerate() {
-                    card = card.child(field(label, &address.values[j], &p, false));
-                }
-                body = body.child(card.child(
-                    button(format!("remove-address-{i}"), "Remove address", &p).on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, _, _, cx| {
-                            this.addresses.remove(i);
-                            cx.notify();
-                        }),
-                    ),
-                ));
-            }
             body = body.child(
-                button("add-address".into(), "Add address", &p).on_mouse_down(
+                button("add-address".into(), tr(Key::AddAddress), &p).on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, _, cx| {
                         if this.addresses.len() < MAX_ADDRESSES {

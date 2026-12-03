@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { t } from '../i18n';
 
 interface RecoveryStatus {
   cloud_backup_delivered: boolean;
@@ -70,19 +71,19 @@ export default function RecoveryReminder({ onOpenSettings }: Props) {
         shield_question
       </span>
       <div className="text-sm text-on-surface min-w-0 flex-1">
-        This vault has no way back if you forget your master password
+        {t('recoveryReminder.title')}
         <span className="block text-xs text-on-surface-variant">
           {methods === 0
-            ? 'No recovery methods are set up.'
-            : '1 of the 2 recovery methods is set up.'}{' '}
-          Nobody can restore it for you — not support, not us.
+            ? t('recoveryReminder.none')
+            : t('recoveryReminder.one')}{' '}
+          {t('recoveryReminder.cannotRestore')}
         </span>
       </div>
       <button
         onClick={onOpenSettings}
         className="shrink-0 py-2 px-4 rounded-lg bg-error/90 text-on-error text-sm font-medium hover:opacity-90 transition-opacity"
       >
-        Set up recovery
+        {t('recoveryReminder.setUp')}
       </button>
     </div>
   );

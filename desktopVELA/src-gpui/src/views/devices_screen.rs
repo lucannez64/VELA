@@ -27,6 +27,7 @@ use vela_desktop_core::AppState;
 
 use crate::animation;
 use crate::fonts;
+use crate::i18n::{lang, t as tr, tf, Key, Lang};
 use crate::icon::icon;
 use crate::theme::Palette;
 use crate::views::enroll_device_modal::{EnrollDeviceModal, EnrollDeviceModalEvent};
@@ -90,11 +91,11 @@ impl WebAccessMode {
     }
 }
 
-const WEB_ACCESS_TTL_PRESETS: &[(&str, i64)] = &[
-    ("30 minutes", 30 * 60),
-    ("1 hour", 60 * 60),
-    ("8 hours", 8 * 60 * 60),
-    ("24 hours", 24 * 60 * 60),
+const WEB_ACCESS_TTL_PRESETS: &[(Key, i64)] = &[
+    (Key::Ttl30Minutes, 30 * 60),
+    (Key::OneHour, 60 * 60),
+    (Key::Ttl8Hours, 8 * 60 * 60),
+    (Key::Ttl24Hours, 24 * 60 * 60),
 ];
 
 impl DevicesScreen {
@@ -131,7 +132,11 @@ impl DevicesScreen {
             granting_web_access: false,
             web_access_error: None,
             web_access_success: None,
-            _pulse_task: if crate::instrument::is_instrument(cx) { Task::ready(()) } else { animation::spawn_pulse_ticker(cx) },
+            _pulse_task: if crate::instrument::is_instrument(cx) {
+                Task::ready(())
+            } else {
+                animation::spawn_pulse_ticker(cx)
+            },
         }
     }
 
@@ -159,7 +164,7 @@ impl DevicesScreen {
             .trim()
             .to_string();
         if code.is_empty() {
-            self.web_access_error = Some("Paste the web access code first".into());
+            self.web_access_error = Some(tr(Key::PasteWebAccessCodeFirst).into());
             cx.notify();
             return;
         }
@@ -191,13 +196,19 @@ impl DevicesScreen {
                             .map(|dt| format_date(dt.with_timezone(&Utc)))
                             .unwrap_or(res.expires_at);
                         this.web_access_success = Some(
-                            format!(
-                                "Web access granted ({}) until {until}",
-                                if res.mode == "rw" {
-                                    "read & write"
-                                } else {
-                                    "read-only"
-                                }
+                            tf(
+                                Key::WebAccessGranted,
+                                &[
+                                    (
+                                        "mode",
+                                        if res.mode == "rw" {
+                                            tr(Key::ReadWriteLower)
+                                        } else {
+                                            tr(Key::ReadOnlyLower)
+                                        },
+                                    ),
+                                    ("until", &until),
+                                ],
                             )
                             .into(),
                         );
@@ -205,10 +216,14 @@ impl DevicesScreen {
                         Self::load_web_sessions(&app_state, cx);
                     }
                     Ok(Err(e)) => {
-                        this.web_access_error =
-                            Some(format!("Could not grant web access: {e}").into())
+                        this.web_access_error = Some(
+                            tf(Key::CouldNotGrantWebAccess, &[("error", &e.to_string())]).into(),
+                        )
                     }
-                    Err(e) => this.web_access_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.web_access_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -276,7 +291,7 @@ impl DevicesScreen {
                     })
                 }
                 Ok(Err(e)) => Err(e),
-                Err(e) => Err(format!("Task failed: {e}")),
+                Err(e) => Err(tf(Key::TaskFailed, &[("error", &e.to_string())])),
             };
 
             this.update(cx, |this, cx| {
@@ -320,7 +335,10 @@ impl DevicesScreen {
                         Self::load_devices(&app_state, cx);
                     }
                     Ok(Err(e)) => this.revoke_error = Some(e.into()),
-                    Err(e) => this.revoke_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.revoke_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -342,7 +360,9 @@ impl DevicesScreen {
                 match result {
                     Ok(Ok(devices)) => this.devices = Some(devices),
                     Ok(Err(e)) => this.error = Some(e.into()),
-                    Err(e) => this.error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.error = Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -377,22 +397,28 @@ fn device_icon(device_type: &DeviceType) -> &'static str {
 }
 
 fn format_date(dt: DateTime<Utc>) -> String {
-    dt.with_timezone(&Local).format("%b %-d, %Y").to_string()
+    dt.with_timezone(&Local)
+        .format(if matches!(lang(), Lang::Fr) {
+            "%d/%m/%Y"
+        } else {
+            "%b %-d, %Y"
+        })
+        .to_string()
 }
 
 fn format_last_active(dt: Option<DateTime<Utc>>) -> String {
     let Some(dt) = dt else {
-        return "Never".to_string();
+        return tr(Key::Never).to_string();
     };
     let hours = (Utc::now() - dt).num_hours();
     if hours < 1 {
-        "Just now".to_string()
+        tr(Key::JustNow).to_string()
     } else if hours < 24 {
-        format!("{hours} hour{} ago", if hours > 1 { "s" } else { "" })
+        tf(Key::HoursAgo, &[("hours", &hours.to_string())])
     } else {
         let days = hours / 24;
         if days < 7 {
-            format!("{days} day{} ago", if days > 1 { "s" } else { "" })
+            tf(Key::DaysAgo, &[("days", &days.to_string())])
         } else {
             format_date(dt)
         }
@@ -403,18 +429,18 @@ fn format_time_until(dt: DateTime<Utc>) -> String {
     let diff = dt - Utc::now();
     let secs = diff.num_seconds();
     if secs <= 0 {
-        return "Expired".to_string();
+        return tr(Key::Expired).to_string();
     }
     let hours = secs / 3600;
     if hours < 1 {
         let minutes = (secs / 60).max(1);
-        return format!("in {minutes} minute{}", if minutes > 1 { "s" } else { "" });
+        return tf(Key::InMinutes, &[("minutes", &minutes.to_string())]);
     }
     if hours < 24 {
-        return format!("in {hours} hour{}", if hours > 1 { "s" } else { "" });
+        return tf(Key::InHours, &[("hours", &hours.to_string())]);
     }
     let days = hours / 24;
-    format!("in {days} day{}", if days > 1 { "s" } else { "" })
+    tf(Key::InDays, &[("days", &days.to_string())])
 }
 
 impl Render for DevicesScreen {
@@ -490,12 +516,12 @@ impl Render for DevicesScreen {
                                             .font_weight(gpui::FontWeight::BOLD)
                                             .text_3xl()
                                             .text_color(palette.on_surface)
-                                            .child("My Devices"),
+                                            .child(tr(Key::MyDevices)),
                                     )
                                     .child(
                                         div()
                                             .text_color(palette.on_surface_variant)
-                                            .child("Manage devices that have access to your vault"),
+                                            .child(tr(Key::ManageDevicesSubtitle)),
                                     )
                                     // Reachable, not offered: an old-style code carries
                                     // the new device's private key and the vault key,
@@ -509,9 +535,7 @@ impl Render for DevicesScreen {
                                             .text_xs()
                                             .text_color(palette.on_surface_variant)
                                             .cursor_pointer()
-                                            .child(
-                                                "Enrolling a device on an older version of VELA?",
-                                            )
+                                            .child(tr(Key::OlderVersionEnrollLink))
                                             .on_mouse_down(
                                                 MouseButton::Left,
                                                 cx.listener(|this, _, _, cx| {
@@ -530,7 +554,7 @@ impl Render for DevicesScreen {
                                         &palette,
                                         "web-access",
                                         "public",
-                                        "Web access",
+                                        tr(Key::WebAccess),
                                         false,
                                         window,
                                         cx,
@@ -542,7 +566,7 @@ impl Render for DevicesScreen {
                                         &palette,
                                         "enroll-device",
                                         "add",
-                                        "Enroll new device",
+                                        tr(Key::EnrollNewDevice),
                                         true,
                                         window,
                                         cx,
@@ -565,9 +589,9 @@ impl Render for DevicesScreen {
                                 div()
                                     .text_sm()
                                     .text_color(palette.on_surface_variant)
-                                    .child(format!(
-                                        "{device_count} device{}",
-                                        if device_count != 1 { "s" } else { "" }
+                                    .child(tf(
+                                        Key::DeviceCount,
+                                        &[("count", &device_count.to_string())],
                                     )),
                             )
                             .child(
@@ -598,7 +622,7 @@ impl Render for DevicesScreen {
                                         div()
                                             .text_sm()
                                             .text_color(palette.on_surface_variant)
-                                            .child("Hide revoked"),
+                                            .child(tr(Key::HideRevoked)),
                                     )
                                     .on_mouse_down(
                                         MouseButton::Left,
@@ -654,7 +678,8 @@ impl Render for DevicesScreen {
                         narrow,
                         window,
                         cx,
-                    )).into_any_element()
+                    ))
+                    .into_any_element()
             })
             .when_some(self.revoke_confirm.clone(), |el, device| {
                 el.child(revoke_modal(
@@ -765,23 +790,25 @@ fn device_card(
 ) -> impl IntoElement {
     let icon_name = device_icon(&device.device_type);
     let subtitle = if device.pending {
-        format!(
-            "Enrollment code generated · Last active: {}",
-            format_last_active(device.last_active)
+        tf(
+            Key::EnrollmentCodeGeneratedLastActive,
+            &[("date", &format_last_active(device.last_active))],
         )
     } else {
-        format!(
-            "Enrolled: {} · Last active: {}",
-            format_date(device.enrolled_at),
-            format_last_active(device.last_active)
+        tf(
+            Key::EnrolledLastActive,
+            &[
+                ("date", &format_date(device.enrolled_at)),
+                ("last", &format_last_active(device.last_active)),
+            ],
         )
     };
     let revoke_label = if device.pending {
-        "Cancel enrollment"
+        tr(Key::CancelEnrollment)
     } else if device.this_device {
-        "Revoke (signs out everywhere)"
+        tr(Key::RevokeSignsOutEverywhere)
     } else {
-        "Revoke"
+        tr(Key::Revoke)
     };
     let revoked = device.revoked;
     let pending = device.pending;
@@ -861,7 +888,7 @@ fn device_card(
                                                 .text_xs()
                                                 .text_color(palette.primary)
                                                 .ml_2()
-                                                .child("(this device)"),
+                                                .child(tr(Key::ThisDeviceParens)),
                                         )
                                     }),
                             )
@@ -877,7 +904,7 @@ fn device_card(
                                         })
                                         .text_color(palette.error)
                                         .text_xs()
-                                        .child("Revoked"),
+                                        .child(tr(Key::Revoked)),
                                 )
                             })
                             .when(pending && !revoked, |el| {
@@ -889,7 +916,7 @@ fn device_card(
                                         .bg(gpui::rgb(0x78350f))
                                         .text_color(gpui::rgb(0xfcd34d))
                                         .text_xs()
-                                        .child("Pending"),
+                                        .child(tr(Key::Pending)),
                                 )
                             }),
                     )
@@ -974,13 +1001,13 @@ fn web_sessions_section(
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .text_xl()
                                 .text_color(palette.on_surface)
-                                .child("Temporary Web Sessions"),
+                                .child(tr(Key::TemporaryWebSessions)),
                         )
                         .child(
                             div()
                                 .text_sm()
                                 .text_color(palette.on_surface_variant)
-                                .child("Active browser sessions approved from this account"),
+                                .child(tr(Key::TemporaryWebSessionsHint)),
                         ),
                 )
                 .child(
@@ -1002,7 +1029,7 @@ fn web_sessions_section(
                         .text_sm()
                         .cursor_pointer()
                         .child(icon("refresh", px(14.), palette.on_surface))
-                        .child("Refresh")
+                        .child(tr(Key::Refresh))
                         .on_hover(move |is_hovered, _, cx| {
                             refresh_hover_t.update(cx, |v, cx| {
                                 *v = *is_hovered as u8 as f32;
@@ -1031,7 +1058,7 @@ fn web_sessions_section(
                     })
                     .text_sm()
                     .text_color(palette.on_surface_variant)
-                    .child("No active web sessions."),
+                    .child(tr(Key::NoActiveWebSessions)),
             ),
             Some(sessions) => el.child(
                 div().flex().flex_col().gap_3().children(
@@ -1117,7 +1144,7 @@ fn web_session_row(
                                     .font_family(fonts::BODY)
                                     .font_weight(gpui::FontWeight::MEDIUM)
                                     .text_color(palette.on_surface)
-                                    .child("Web Browser"),
+                                    .child(tr(Key::WebBrowser)),
                             )
                             .child(
                                 div()
@@ -1142,7 +1169,11 @@ fn web_session_row(
                                     } else {
                                         palette.primary
                                     })
-                                    .child(if is_rw { "Read-Write" } else { "Read-Only" }),
+                                    .child(if is_rw {
+                                        tr(Key::ReadWriteBadge)
+                                    } else {
+                                        tr(Key::ReadOnlyBadge)
+                                    }),
                             ),
                     )
                     .child(
@@ -1150,8 +1181,11 @@ fn web_session_row(
                             .text_sm()
                             .text_color(palette.on_surface_variant)
                             .child(match expiry {
-                                Some(exp) => format!("Started {created} · Expires {exp}"),
-                                None => format!("Started {created}"),
+                                Some(exp) => tf(
+                                    Key::StartedExpires,
+                                    &[("created", &created), ("expiry", &exp)],
+                                ),
+                                None => tf(Key::StartedOnly, &[("created", &created)]),
                             }),
                     ),
             ),
@@ -1171,7 +1205,7 @@ fn web_session_row(
             .text_color(palette.error)
             .text_sm()
             .cursor_pointer()
-            .child("Revoke")
+            .child(tr(Key::Revoke))
             .on_hover(move |is_hovered, _, cx| {
                 hover_t.update(cx, |v, cx| {
                     *v = *is_hovered as u8 as f32;
@@ -1202,7 +1236,11 @@ fn web_session_row(
                                     this.error =
                                         Some(format!("Failed to revoke session: {e}").into())
                                 }
-                                Err(e) => this.error = Some(format!("Task failed: {e}").into()),
+                                Err(e) => {
+                                    this.error = Some(
+                                        tf(Key::TaskFailed, &[("error", &e.to_string())]).into(),
+                                    )
+                                }
                             }
                             cx.notify();
                         })
@@ -1223,20 +1261,19 @@ fn revoke_modal(
     cx: &mut Context<DevicesScreen>,
 ) -> impl IntoElement {
     let title = if device.pending {
-        "Cancel pending enrollment?".to_string()
+        tr(Key::CancelPendingEnrollmentTitle).to_string()
     } else {
-        format!("Revoke {}?", device.name)
+        tf(Key::RevokeDeviceTitle, &[("name", &device.name)])
     };
     let body = if device.pending {
-        "This deletes the unused enrollment slot. The code will no longer work."
+        tr(Key::CancelPendingEnrollmentBody)
     } else {
-        "This will immediately sign out that device and prevent it from accessing your vault. \
-         It cannot be undone — the device must be re-enrolled to regain access."
+        tr(Key::RevokeDeviceBody)
     };
     let confirm_label = if device.pending {
-        "Cancel enrollment"
+        tr(Key::CancelEnrollment)
     } else {
-        "Revoke device"
+        tr(Key::RevokeDevice)
     };
     let device_id = device.id.clone();
 
@@ -1324,7 +1361,7 @@ fn revoke_modal(
                                 .text_color(palette.on_surface)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child("Cancel")
+                                .child(tr(Key::Cancel))
                                 .on_hover(move |is_hovered, _, cx| {
                                     hover_t.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
@@ -1363,7 +1400,7 @@ fn revoke_modal(
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
                                 .child(if revoking {
-                                    "Revoking…"
+                                    tr(Key::Revoking)
                                 } else {
                                     confirm_label
                                 })
@@ -1402,14 +1439,22 @@ fn legacy_enroll_modal(
         .absolute()
         .inset_0()
         .occlude()
-        .bg(gpui::Hsla { a: 0.6, h: 0., s: 0., l: 0. })
+        .bg(gpui::Hsla {
+            a: 0.6,
+            h: 0.,
+            s: 0.,
+            l: 0.,
+        })
         .flex()
         .items_center()
         .justify_center()
-        .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-            this.confirm_legacy_enroll = false;
-            cx.notify();
-        }))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                this.confirm_legacy_enroll = false;
+                cx.notify();
+            }),
+        )
         .child(
             div()
                 .id("legacy-enroll-body")
@@ -1418,7 +1463,10 @@ fn legacy_enroll_modal(
                 .rounded_2xl()
                 .bg(palette.surface_container)
                 .border_1()
-                .border_color(gpui::Hsla { a: 0.2, ..palette.outline_variant })
+                .border_color(gpui::Hsla {
+                    a: 0.2,
+                    ..palette.outline_variant
+                })
                 .flex()
                 .flex_col()
                 .gap_4()
@@ -1435,29 +1483,37 @@ fn legacy_enroll_modal(
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .text_xl()
                                 .text_color(palette.on_surface)
-                                .child("Use an old-style code?"),
+                                .child(tr(Key::UseOldStyleCodeTitle)),
                         ),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("An old-style code carries the new device's private key and the key to your whole vault. Anyone who reads it — over someone's shoulder, in a screenshot, on a shared screen — has your vault permanently, and revoking the device does not take it back."),
+                        .child(tr(Key::OldStyleCodeWarning)),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("Only use this if the other device is running a version of VELA too old to scan the normal code."),
+                        .child(tr(Key::OldStyleCodeOnlyIfOld)),
                 )
                 .child(
                     div()
                         .flex()
                         .gap_3()
                         .child({
-                            let hover_t = animation::hover_transition("legacy-enroll-back", window, cx);
+                            let hover_t =
+                                animation::hover_transition("legacy-enroll-back", window, cx);
                             let t = *hover_t.evaluate(window, cx);
-                            let bg = animation::lerp_hsla(palette.primary, gpui::Hsla { a: 0.9, ..palette.primary }, t);
+                            let bg = animation::lerp_hsla(
+                                palette.primary,
+                                gpui::Hsla {
+                                    a: 0.9,
+                                    ..palette.primary
+                                },
+                                t,
+                            );
                             div()
                                 .id("legacy-enroll-back")
                                 .flex_1()
@@ -1470,22 +1526,30 @@ fn legacy_enroll_modal(
                                 .text_color(palette.on_primary)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child("Go back")
+                                .child(tr(Key::GoBack))
                                 .on_hover(move |is_hovered, _, cx| {
                                     hover_t.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
                                         cx.notify();
                                     });
                                 })
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                    this.confirm_legacy_enroll = false;
-                                    cx.notify();
-                                }))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.confirm_legacy_enroll = false;
+                                        cx.notify();
+                                    }),
+                                )
                         })
                         .child({
-                            let hover_t = animation::hover_transition("legacy-enroll-go", window, cx);
+                            let hover_t =
+                                animation::hover_transition("legacy-enroll-go", window, cx);
                             let t = *hover_t.evaluate(window, cx);
-                            let bg = animation::lerp_hsla(palette.surface_container_highest, palette.surface_bright, t);
+                            let bg = animation::lerp_hsla(
+                                palette.surface_container_highest,
+                                palette.surface_bright,
+                                t,
+                            );
                             div()
                                 .id("legacy-enroll-go")
                                 .flex_1()
@@ -1498,17 +1562,24 @@ fn legacy_enroll_modal(
                                 .text_color(palette.on_surface)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child(if enrolling { "Generating…" } else { "Generate anyway" })
+                                .child(if enrolling {
+                                    tr(Key::Generating)
+                                } else {
+                                    tr(Key::GenerateAnyway)
+                                })
                                 .on_hover(move |is_hovered, _, cx| {
                                     hover_t.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
                                         cx.notify();
                                     });
                                 })
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                    this.confirm_legacy_enroll = false;
-                                    this.start_enrollment(cx);
-                                }))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.confirm_legacy_enroll = false;
+                                        this.start_enrollment(cx);
+                                    }),
+                                )
                         }),
                 ),
         )
@@ -1555,7 +1626,7 @@ fn enrollment_loading_modal(palette: &Palette) -> impl IntoElement {
                     div()
                         .text_color(palette.on_surface)
                         .font_weight(gpui::FontWeight::MEDIUM)
-                        .child("Generating enrollment code…"),
+                        .child(tr(Key::GeneratingEnrollmentCode)),
                 ),
         )
 }
@@ -1613,7 +1684,7 @@ fn enrollment_error_modal(
                         .font_weight(gpui::FontWeight::BOLD)
                         .text_xl()
                         .text_color(palette.on_surface)
-                        .child("Couldn't enroll device"),
+                        .child(tr(Key::CouldntEnrollDevice)),
                 )
                 .child(div().text_sm().text_color(palette.error).child(error))
                 .child(
@@ -1628,7 +1699,7 @@ fn enrollment_error_modal(
                         .text_color(palette.on_surface)
                         .font_weight(gpui::FontWeight::MEDIUM)
                         .cursor_pointer()
-                        .child("Close")
+                        .child(tr(Key::Close))
                         .on_hover(move |is_hovered, _, cx| {
                             hover_t.update(cx, |v, cx| {
                                 *v = *is_hovered as u8 as f32;
@@ -1689,7 +1760,12 @@ fn enrollment_modal(
         .absolute()
         .inset_0()
         .occlude()
-        .bg(gpui::Hsla { a: 0.6, h: 0., s: 0., l: 0. })
+        .bg(gpui::Hsla {
+            a: 0.6,
+            h: 0.,
+            s: 0.,
+            l: 0.,
+        })
         .flex()
         .items_center()
         .justify_center()
@@ -1701,7 +1777,10 @@ fn enrollment_modal(
                 .rounded_2xl()
                 .bg(palette.surface_container)
                 .border_1()
-                .border_color(gpui::Hsla { a: 0.2, ..palette.outline_variant })
+                .border_color(gpui::Hsla {
+                    a: 0.2,
+                    ..palette.outline_variant
+                })
                 .flex()
                 .flex_col()
                 .items_center()
@@ -1714,14 +1793,14 @@ fn enrollment_modal(
                         .font_weight(gpui::FontWeight::BOLD)
                         .text_xl()
                         .text_color(palette.on_surface)
-                        .child("Enroll New Device"),
+                        .child(tr(Key::EnrollNewDeviceTitle)),
                 )
                 .child(
                     div()
                         .w_full()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("Scan this code on the new device, or enter it manually. Confirm the verification code matches on both devices before continuing."),
+                        .child(tr(Key::EnrollmentModalIntro)),
                 )
                 .child(match qr_image {
                     Some(image) => div()
@@ -1740,7 +1819,7 @@ fn enrollment_modal(
                         .justify_center()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("QR unavailable — use manual code below")
+                        .child(tr(Key::QrUnavailable))
                         .into_any_element(),
                 })
                 .when(multi, |el| {
@@ -1764,18 +1843,27 @@ fn enrollment_modal(
                                     .when(can_prev, |el| el.cursor_pointer())
                                     .opacity(if can_prev { 1.0 } else { 0.4 })
                                     .child(icon("chevron_left", px(16.), palette.on_surface))
-                                    .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                                        if let Some(s) = this.enrollment.as_mut() {
-                                            s.current_chunk = s.current_chunk.saturating_sub(1);
-                                        }
-                                        cx.notify();
-                                    })),
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(move |this, _, _, cx| {
+                                            if let Some(s) = this.enrollment.as_mut() {
+                                                s.current_chunk = s.current_chunk.saturating_sub(1);
+                                            }
+                                            cx.notify();
+                                        }),
+                                    ),
                             )
                             .child(
                                 div()
                                     .text_sm()
                                     .text_color(palette.on_surface_variant)
-                                    .child(format!("Part {} of {total}", current + 1)),
+                                    .child(tf(
+                                        Key::PartOfTotal,
+                                        &[
+                                            ("current", &(current + 1).to_string()),
+                                            ("total", &total.to_string()),
+                                        ],
+                                    )),
                             )
                             .child(
                                 div()
@@ -1790,14 +1878,17 @@ fn enrollment_modal(
                                     .when(can_next, |el| el.cursor_pointer())
                                     .opacity(if can_next { 1.0 } else { 0.4 })
                                     .child(icon("chevron_right", px(16.), palette.on_surface))
-                                    .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                                        if let Some(s) = this.enrollment.as_mut() {
-                                            if s.current_chunk + 1 < total {
-                                                s.current_chunk += 1;
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(move |this, _, _, cx| {
+                                            if let Some(s) = this.enrollment.as_mut() {
+                                                if s.current_chunk + 1 < total {
+                                                    s.current_chunk += 1;
+                                                }
                                             }
-                                        }
-                                        cx.notify();
-                                    })),
+                                            cx.notify();
+                                        }),
+                                    ),
                             ),
                     )
                 })
@@ -1808,7 +1899,10 @@ fn enrollment_modal(
                         .flex_col()
                         .items_center()
                         .gap_1()
-                        .child(fonts::tracked_text("VERIFICATION CODE", px(10.), 0.2).text_color(palette.on_surface_variant))
+                        .child(
+                            fonts::tracked_text(tr(Key::VerificationCodeUpper), px(10.), 0.2)
+                                .text_color(palette.on_surface_variant),
+                        )
                         .child(
                             fonts::tracked_text(&session.verification_code, px(22.), 0.1)
                                 .font_family(fonts::MONO)
@@ -1836,7 +1930,7 @@ fn enrollment_modal(
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
                                 .child(icon("content_copy", px(16.), palette.on_surface))
-                                .child("Copy code")
+                                .child(tr(Key::CopyCode))
                                 .on_hover(move |is_hovered, _, cx| {
                                     copy_hover_t.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
@@ -1844,7 +1938,11 @@ fn enrollment_modal(
                                     });
                                 })
                                 .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                                    crate::clipboard::copy(cx, "Enrollment code", &code_for_copy);
+                                    crate::clipboard::copy(
+                                        cx,
+                                        tr(Key::ClipboardEnrollmentCode),
+                                        &code_for_copy,
+                                    );
                                 }),
                         )
                         .child(
@@ -1860,16 +1958,19 @@ fn enrollment_modal(
                                 .text_color(palette.on_primary)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child("Done")
+                                .child(tr(Key::Done))
                                 .on_hover(move |is_hovered, _, cx| {
                                     done_hover_t.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
                                         cx.notify();
                                     });
                                 })
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                    this.close_enrollment(cx);
-                                })),
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.close_enrollment(cx);
+                                    }),
+                                ),
                         ),
                 ),
         )
@@ -1957,28 +2058,23 @@ fn web_access_modal(
                         .font_weight(gpui::FontWeight::BOLD)
                         .text_xl()
                         .text_color(palette.on_surface)
-                        .child("Approve web access"),
+                        .child(tr(Key::ApproveWebAccess)),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child(
-                            "Temporarily open this vault in a browser, with no install and no \
-                             permanent device. Access expires automatically and can be revoked \
-                             any time. The web page asks for your account ID first (Settings → \
-                             Account) — only this account can approve the code it then shows.",
-                        ),
+                        .child(tr(Key::WebAccessModalIntro)),
                 )
                 .child(
-                    fonts::tracked_text("WEB ACCESS CODE", px(10.), 0.15)
+                    fonts::tracked_text(tr(Key::WebAccessCodeUpper), px(10.), 0.15)
                         .text_xs()
                         .text_color(palette.outline),
                 )
                 .child(
                     text_area("web-access-code-input")
                         .state(screen.web_access_code_state.downgrade())
-                        .placeholder("Paste the code shown by the web page…")
+                        .placeholder(tr(Key::PasteCodeShown))
                         .font_family(fonts::MONO)
                         .bg(palette.surface_container_highest)
                         .text_color(palette.on_surface)
@@ -1991,7 +2087,7 @@ fn web_access_modal(
                         .overflow_y_scroll(),
                 )
                 .child(
-                    fonts::tracked_text("DURATION", px(10.), 0.15)
+                    fonts::tracked_text(tr(Key::DurationUpper), px(10.), 0.15)
                         .text_xs()
                         .text_color(palette.outline),
                 )
@@ -2024,7 +2120,7 @@ fn web_access_modal(
                             } else {
                                 palette.on_surface
                             })
-                            .child(*label)
+                            .child(tr(*label))
                             .on_hover(move |is_hovered, _, cx| {
                                 hover_t.update(cx, |v, cx| {
                                     *v = *is_hovered as u8 as f32;
@@ -2047,7 +2143,7 @@ fn web_access_modal(
                             .text_sm()
                             .text_color(palette.on_surface_variant)
                             .cursor_pointer()
-                            .child("Advanced — I trust this device")
+                            .child(tr(Key::AdvancedTrustDevice))
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, _, cx| {
@@ -2061,7 +2157,7 @@ fn web_access_modal(
                     let ro_selected = mode == WebAccessMode::ReadOnly;
                     let rw_selected = mode == WebAccessMode::ReadWrite;
                     el.child(
-                        fonts::tracked_text("MODE", px(10.), 0.15)
+                        fonts::tracked_text(tr(Key::ModeUpper), px(10.), 0.15)
                             .text_xs()
                             .text_color(palette.outline),
                     )
@@ -2077,7 +2173,7 @@ fn web_access_modal(
                                     .child(mode_button(
                                         palette,
                                         "web-access-mode-ro",
-                                        "Read-only (safer)",
+                                        tr(Key::ReadOnlySafer),
                                         ro_selected,
                                         window,
                                         cx,
@@ -2086,7 +2182,7 @@ fn web_access_modal(
                                     .child(mode_button(
                                         palette,
                                         "web-access-mode-rw",
-                                        "Read & write",
+                                        tr(Key::ReadWrite),
                                         rw_selected,
                                         window,
                                         cx,
@@ -2094,10 +2190,12 @@ fn web_access_modal(
                                     )),
                             )
                             .when(rw_selected, |el| {
-                                el.child(div().text_xs().text_color(gpui::rgb(0xf59e0b)).child(
-                                    "Read & write sends this device's master key to the browser \
-                                         for the session. Only use it on a device you trust.",
-                                ))
+                                el.child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(gpui::rgb(0xf59e0b))
+                                        .child(tr(Key::ReadWriteWarning)),
+                                )
                             }),
                     )
                 })
@@ -2125,7 +2223,7 @@ fn web_access_modal(
                                 .text_color(palette.on_surface)
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .cursor_pointer()
-                                .child("Cancel")
+                                .child(tr(Key::Cancel))
                                 .on_hover(move |is_hovered, _, cx| {
                                     cancel_hover.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
@@ -2150,7 +2248,11 @@ fn web_access_modal(
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .when(!granting, |el| el.cursor_pointer())
                                 .opacity(if granting { 0.6 } else { 1.0 })
-                                .child(if granting { "Approving…" } else { "Approve" })
+                                .child(if granting {
+                                    tr(Key::Approving)
+                                } else {
+                                    tr(Key::PresenceApprove)
+                                })
                                 .on_hover(move |is_hovered, _, cx| {
                                     approve_hover.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
@@ -2167,7 +2269,8 @@ fn web_access_modal(
                                 }),
                         ),
                 ),
-        ).into_any_element()
+        )
+        .into_any_element()
 }
 
 fn mode_button(

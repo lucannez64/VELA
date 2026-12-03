@@ -28,7 +28,7 @@ struct ItemDetailScreen: View {
             if let item {
                 content(item)
             } else {
-                FineText("This item was removed.", size: 13)
+                FineText(String(localized: "This item was removed."), size: 13)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -44,7 +44,7 @@ struct ItemDetailScreen: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                         dismiss()
                         vm.delete(item)
-                        toast.show("\(item.name) deleted.")
+                        toast.show(String(localized: "\(item.name) deleted."))
                     }
                 }, onKeep: { confirmDelete = false })
                 .presentationDetents([.height(300)])
@@ -56,15 +56,15 @@ struct ItemDetailScreen: View {
     private func content(_ item: VaultItem) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                BackHead(title: "Vault / \(item.kindLabel)") { dismiss() }.arrive(0)
+                BackHead(title: String(localized: "Vault / \(item.kindLabel)")) { dismiss() }.arrive(0)
                 header(item).padding(.top, 12).padding(.bottom, 22).arrive(1)
                 fields(item).arrive(2)
                 richDetails(item).arrive(3)
                 HStack(spacing: 9) {
-                    InstrumentPill(text: "Edit item", icon: .pen, fullWidth: true) { editing = true }
+                    InstrumentPill(text: String(localized: "Edit item"), icon: .pen, fullWidth: true) { editing = true }
                         .accessibilityIdentifier("editButton")
                     if let onShare, !item.shared {
-                        InstrumentPill(text: "Share item", icon: .share, style: .primary, fullWidth: true, action: onShare)
+                        InstrumentPill(text: String(localized: "Share item"), icon: .share, style: .primary, fullWidth: true, action: onShare)
                             .accessibilityIdentifier("shareItemButton")
                     }
                 }
@@ -82,7 +82,7 @@ struct ItemDetailScreen: View {
                 .buttonStyle(PressScaleStyle())
                 .accessibilityIdentifier("deleteButton")
                 .arrive(4)
-                MonoLabel("Encrypted · Only you hold the keys", size: 8)
+                MonoLabel(String(localized: "Encrypted · Only you hold the keys"), size: 8)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 14)
             }
@@ -98,7 +98,7 @@ struct ItemDetailScreen: View {
             HStack {
                 InstrumentAvatar(icon: item.glyph, large: true)
                 Spacer()
-                InstrumentIconButton(icon: .star, label: item.favorite ? "Remove from favourites" : "Add to favourites",
+                InstrumentIconButton(icon: .star, label: item.favorite ? String(localized: "Remove from favourites") : String(localized: "Add to favourites"),
                                      tint: item.favorite ? ink.lime : ink.text) {
                     toggleFavorite(item)
                 }
@@ -111,7 +111,7 @@ struct ItemDetailScreen: View {
                 .foregroundColor(ink.text)
                 .lineLimit(2)
                 .padding(.top, 16)
-            FineText("\(siteOrKind(item)) · Updated \(relativeAge(item.updatedDate))").padding(.top, 7)
+            FineText(String(localized: "\(siteOrKind(item)) · Updated \(relativeAge(item.updatedDate))")).padding(.top, 7)
         }
     }
 
@@ -120,18 +120,18 @@ struct ItemDetailScreen: View {
             switch item.kind {
             case .login:
                 if let username = item.username, !username.isEmpty {
-                    InstrumentField(label: "Username", value: username, onCopy: { copy("Username", username) })
+                    InstrumentField(label: String(localized: "Username"), value: username, onCopy: { copy(String(localized: "Username"), username) })
                 }
                 if let password = item.password, !password.isEmpty {
-                    InstrumentField(label: "Password", value: password, secret: true, revealed: revealed,
+                    InstrumentField(label: String(localized: "Password"), value: password, secret: true, revealed: revealed,
                                     onReveal: { withAnimation(.instrument(0.25)) { revealed.toggle() } },
-                                    revealID: "revealButton", onCopy: { copy("Password", password) })
+                                    revealID: "revealButton", onCopy: { copy(String(localized: "Password"), password) })
                 }
                 if let secret = item.totp, !secret.isEmpty {
-                    TotpField(secret: secret) { code in copy("Authenticator code", code) }
+                    TotpField(secret: secret) { code in copy(String(localized: "Authenticator code"), code) }
                 }
                 if let url = item.url, !url.isEmpty {
-                    InstrumentField(label: "Website", value: url.displayHost, onCopy: { copy("Website", url) })
+                    InstrumentField(label: String(localized: "Website"), value: url.displayHost, onCopy: { copy(String(localized: "Website"), url) })
                 }
             case .creditCard:
                 let digits = (item.number ?? "").filter(\.isNumber)
@@ -142,34 +142,34 @@ struct ItemDetailScreen: View {
                 }.joined(separator: " ")
                 CardArt(label: "\(item.name) / \(cardBrand(digits))",
                         number: revealed ? grouped : "•••• •••• •••• \(digits.suffix(4))",
-                        holder: item.cardholderName ?? "Cardholder",
+                        holder: item.cardholderName ?? String(localized: "Cardholder"),
                         expiry: (item.exp ?? "").replacingOccurrences(of: "/", with: " / "))
                     .animation(.instrument(0.3), value: revealed)
                 if !digits.isEmpty {
-                    InstrumentField(label: "Card number", value: grouped, secret: true, revealed: revealed,
+                    InstrumentField(label: String(localized: "Card number"), value: grouped, secret: true, revealed: revealed,
                                     onReveal: { withAnimation(.instrument(0.25)) { revealed.toggle() } },
-                                    revealID: "revealButton", onCopy: { copy("Card number", digits) })
+                                    revealID: "revealButton", onCopy: { copy(String(localized: "Card number"), digits) })
                 }
                 if let holder = item.cardholderName, !holder.isEmpty {
-                    InstrumentField(label: "Cardholder", value: holder, onCopy: { copy("Cardholder", holder) })
+                    InstrumentField(label: String(localized: "Cardholder"), value: holder, onCopy: { copy(String(localized: "Cardholder"), holder) })
                 }
                 if let exp = item.exp, !exp.isEmpty {
-                    InstrumentField(label: "Expires", value: exp, mono: true, onCopy: { copy("Expiry", exp) })
+                    InstrumentField(label: String(localized: "Expires"), value: exp, mono: true, onCopy: { copy(String(localized: "Expiry"), exp) })
                 }
                 if let cvv = item.cvv, !cvv.isEmpty {
-                    InstrumentField(label: "Security code", value: cvv, secret: true, revealed: revealed,
-                                    onReveal: { revealed.toggle() }, onCopy: { copy("Security code", cvv) })
+                    InstrumentField(label: String(localized: "Security code"), value: cvv, secret: true, revealed: revealed,
+                                    onReveal: { revealed.toggle() }, onCopy: { copy(String(localized: "Security code"), cvv) })
                 }
                 if let pin = item.pin, !pin.isEmpty {
-                    InstrumentField(label: "PIN", value: pin, secret: true, revealed: revealed,
-                                    onReveal: { revealed.toggle() }, onCopy: { copy("PIN", pin) })
+                    InstrumentField(label: String(localized: "PIN"), value: pin, secret: true, revealed: revealed,
+                                    onReveal: { revealed.toggle() }, onCopy: { copy(String(localized: "PIN"), pin) })
                 }
             case .identity:
-                InstrumentField(label: "First name", value: item.firstName ?? "")
-                InstrumentField(label: "Last name", value: item.lastName ?? "")
+                InstrumentField(label: String(localized: "First name"), value: item.firstName ?? "")
+                InstrumentField(label: String(localized: "Last name"), value: item.lastName ?? "")
                 if let ssn = item.ssn, !ssn.isEmpty {
-                    InstrumentField(label: "SSN", value: ssn, secret: true, revealed: revealed,
-                                    onReveal: { revealed.toggle() }, onCopy: { copy("SSN", ssn) })
+                    InstrumentField(label: String(localized: "SSN"), value: ssn, secret: true, revealed: revealed,
+                                    onReveal: { revealed.toggle() }, onCopy: { copy(String(localized: "SSN"), ssn) })
                 }
                 if let details = item.identityDetails?.objectValue {
                     ForEach(IdentityDetailsEditor.contacts, id: \.0) { key, label in
@@ -182,22 +182,22 @@ struct ItemDetailScreen: View {
                             let record = addresses[index].objectValue ?? [:]
                             let value = IdentityDetailsEditor.addressFields.filter { $0.0 != "label" }
                                 .compactMap { record[$0.0]?.stringValue }.filter { !$0.isEmpty }.joined(separator: "\n")
-                            InstrumentField(label: record["label"]?.stringValue ?? "Address", value: value,
-                                            onCopy: { copy("Address", value) })
+                            InstrumentField(label: record["label"]?.stringValue ?? String(localized: "Address"), value: value,
+                                            onCopy: { copy(String(localized: "Address"), value) })
                         }
                     }
                 }
             case .passkey:
-                InstrumentField(label: "Website", value: item.rp_id ?? "")
-                InstrumentField(label: "Account", value: item.user_name ?? item.user_display_name ?? "")
+                InstrumentField(label: String(localized: "Website"), value: item.rp_id ?? "")
+                InstrumentField(label: String(localized: "Account"), value: item.user_name ?? item.user_display_name ?? "")
             case .secureNote:
-                InstrumentField(label: "Note", value: item.content ?? "", copyID: "copyNoteButton", onCopy: { copy("Note", item.content ?? "") })
+                InstrumentField(label: String(localized: "Note"), value: item.content ?? "", copyID: "copyNoteButton", onCopy: { copy(String(localized: "Note"), item.content ?? "") })
             default:
-                if let email = item.email { InstrumentField(label: "Email", value: email, onCopy: { copy("Email", email) }) }
-                if let filename = item.filename { InstrumentField(label: "File", value: filename) }
+                if let email = item.email { InstrumentField(label: String(localized: "Email"), value: email, onCopy: { copy(String(localized: "Email"), email) }) }
+                if let filename = item.filename { InstrumentField(label: String(localized: "File"), value: filename) }
             }
             if let notes = item.notes, !notes.isEmpty, item.kind != .secureNote {
-                InstrumentField(label: "Notes", value: notes, onCopy: { copy("Notes", notes) })
+                InstrumentField(label: String(localized: "Notes"), value: notes, onCopy: { copy(String(localized: "Notes"), notes) })
             }
         }
     }
@@ -210,7 +210,7 @@ struct ItemDetailScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             if !folder.isEmpty || !tags.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    MonoLabel("Organised", color: ink.faint, size: 8)
+                    MonoLabel(String(localized: "Organised"), color: ink.faint, size: 8)
                     if !folder.isEmpty {
                         HStack(spacing: 8) {
                             InstrumentIcon(name: .vault, size: 15, color: ink.violet)
@@ -243,8 +243,8 @@ struct ItemDetailScreen: View {
                 }
             }
             ForEach(item.additionalURLDrafts) { entry in
-                InstrumentField(label: "Also on · \(entry.mode?.title ?? "custom rule")", value: entry.url.displayHost,
-                                onCopy: { copy("Website", entry.url) })
+                InstrumentField(label: String(localized: "Also on · \(entry.mode?.title ?? String(localized: "custom rule"))"), value: entry.url.displayHost,
+                                onCopy: { copy(String(localized: "Website"), entry.url) })
             }
         }
     }
@@ -258,7 +258,7 @@ struct ItemDetailScreen: View {
     private func copy(_ label: String, _ value: String) {
         Clipboard.copySecurely(value)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        toast.show("\(label) copied. Clears in 20 seconds.")
+        toast.show(String(localized: "\(label) copied. Clears in 20 seconds."))
     }
 
     private func toggleFavorite(_ item: VaultItem) {
@@ -281,19 +281,25 @@ struct ItemDetailScreen: View {
         if digits.hasPrefix("4") { return "Visa" }
         if let two = Int(digits.prefix(2)), (51...55).contains(two) || (22...27).contains(two) { return "Mastercard" }
         if digits.hasPrefix("34") || digits.hasPrefix("37") { return "Amex" }
-        return "Card"
+        return String(localized: "Card")
     }
 }
 
 func relativeAge(_ date: Date?) -> String {
-    guard let date else { return "recently" }
+    guard let date else { return String(localized: "recently") }
     let days = Int(Date().timeIntervalSince(date) / 86_400)
     switch days {
-    case ..<1: return "today"
-    case 1: return "yesterday"
-    case 2..<30: return "\(days) days ago"
-    case 30..<365: return days / 30 == 1 ? "1 month ago" : "\(days / 30) months ago"
-    default: return days / 365 == 1 ? "1 year ago" : "\(days / 365) years ago"
+    case ..<1: return String(localized: "today")
+    case 1: return String(localized: "yesterday")
+    case 2..<30: return String(localized: "\(days) days ago")
+    case 30..<365:
+        return days / 30 == 1
+            ? String(localized: "1 month ago")
+            : String(localized: "\(days / 30) months ago")
+    default:
+        return days / 365 == 1
+            ? String(localized: "1 year ago")
+            : String(localized: "\(days / 365) years ago")
     }
 }
 
@@ -325,12 +331,12 @@ struct InstrumentField: View {
                     .id(revealed)
                     .transition(.opacity)
                 if secret, let onReveal {
-                    InstrumentIconButton(icon: revealed ? .eyeoff : .eye, label: revealed ? "Hide \(label)" : "Reveal \(label)",
+                    InstrumentIconButton(icon: revealed ? .eyeoff : .eye, label: revealed ? String(localized: "Hide \(label)") : String(localized: "Reveal \(label)"),
                                          size: 38, bordered: false, tint: ink.muted, action: onReveal)
                         .accessibilityIdentifier(revealID ?? "reveal-\(label)")
                 }
                 if let onCopy {
-                    InstrumentIconButton(icon: .copy, label: "Copy \(label.lowercased())", size: 38, iconSize: 17,
+                    InstrumentIconButton(icon: .copy, label: String(localized: "Copy \(label.lowercased())"), size: 38, iconSize: 17,
                                          bordered: false, tint: ink.muted, action: onCopy)
                         .accessibilityIdentifier(copyID ?? "copy-\(label)")
                 }
@@ -353,7 +359,7 @@ struct TotpField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MonoLabel("Authenticator", color: ink.faint, size: 8)
+            MonoLabel(String(localized: "Authenticator"), color: ink.faint, size: 8)
             if let totp = TOTP(string: secret) {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let code = totp.code(at: context.date)
@@ -362,14 +368,14 @@ struct TotpField: View {
                         DotMatrix(value: code, pitch: 3.8)
                         Spacer(minLength: 0)
                         CountdownRing(secondsLeft: left, period: totp.period)
-                        InstrumentIconButton(icon: .copy, label: "Copy authenticator code", iconSize: 17,
+                        InstrumentIconButton(icon: .copy, label: String(localized: "Copy authenticator code"), iconSize: 17,
                                              bordered: false, tint: ink.muted) { onCopy(code) }
                             .accessibilityIdentifier("copyTotpButton")
                     }
                     .padding(.top, 15)
                 }
             } else {
-                FineText("This setup key isn't valid.", size: 12).padding(.top, 15)
+                FineText(String(localized: "This setup key isn't valid."), size: 12).padding(.top, 15)
             }
         }
         .padding(.horizontal, 15)
@@ -400,7 +406,7 @@ struct CountdownRing: View {
         }
         .frame(width: 30, height: 30)
         .padding(2)
-        .accessibilityLabel("\(secondsLeft) seconds left")
+        .accessibilityLabel(String(localized: "\(secondsLeft) seconds left"))
     }
 }
 
@@ -464,7 +470,7 @@ private struct DeleteSheet: View {
                 .tracking(-0.6)
                 .foregroundColor(ink.text)
                 .padding(.bottom, 10)
-            FineText("This permanently removes the item from your vault.")
+            FineText(String(localized: "This permanently removes the item from your vault."))
             Button(action: onDelete) {
                 HStack(spacing: 8) {
                     InstrumentIcon(name: .trash, size: 15, color: .white)
@@ -477,7 +483,7 @@ private struct DeleteSheet: View {
             .buttonStyle(PressScaleStyle())
             .accessibilityIdentifier("confirmDeleteButton")
             .padding(.top, 20)
-            InstrumentPill(text: "Keep item", fullWidth: true, action: onKeep).padding(.top, 10)
+            InstrumentPill(text: String(localized: "Keep item"), fullWidth: true, action: onKeep).padding(.top, 10)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)

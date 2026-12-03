@@ -100,7 +100,10 @@ async fn run_sync(app_state: &Arc<AppState>, cx: &AsyncApp, why: &'static str) {
             if let Some(err) = &status.error {
                 tracing::warn!("{why} sync reported an error: {err}");
             } else if !status.conflicts.is_empty() {
-                tracing::warn!("{why} sync: {} conflict(s) detected", status.conflicts.len());
+                tracing::warn!(
+                    "{why} sync: {} conflict(s) detected",
+                    status.conflicts.len()
+                );
             } else {
                 tracing::info!("{why} sync completed");
             }

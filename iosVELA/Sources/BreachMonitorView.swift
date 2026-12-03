@@ -19,18 +19,18 @@ struct BreachMonitorView: View {
             ink.bg.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    BackHead(title: "Security / Breach watch") { dismiss() }
+                    BackHead(title: String(localized: "Security / Breach watch")) { dismiss() }
                         .arrive(0)
 
-                    InstrumentHeading(eyebrow: "02 / Security",
-                                      title: "Breach watch.",
-                                      subtitle: "Checks your email and passwords against known breaches without revealing them.")
+                    InstrumentHeading(eyebrow: String(localized: "02 / Security"),
+                                      title: String(localized: "Breach watch."),
+                                      subtitle: String(localized: "Checks your email and passwords against known breaches without revealing them."))
                         .arrive(1)
 
-                    GroupLabel(text: "01 / Stored passwords")
+                    GroupLabel(text: String(localized: "01 / Stored passwords"))
                         .arrive(2)
                     InstrumentGroup {
-                        InstrumentPill(text: "Check stored passwords", icon: .shield,
+                        InstrumentPill(text: String(localized: "Check stored passwords"), icon: .shield,
                                        style: .primary, fullWidth: true, enabled: !vm.busy) {
                             vm.checkAllPasswords()
                         }
@@ -38,7 +38,7 @@ struct BreachMonitorView: View {
                         .accessibilityIdentifier("checkPasswordsButton")
                         GroupDivider()
                         if vm.passwordResults.isEmpty {
-                            FineText("No passwords checked yet.", size: 10)
+                            FineText(String(localized: "No passwords checked yet."), size: 10)
                                 .padding(15)
                         } else {
                             ForEach(vm.passwordResults.indices, id: \.self) { index in
@@ -49,11 +49,11 @@ struct BreachMonitorView: View {
                     }
                     .arrive(3)
 
-                    GroupLabel(text: "02 / Email monitoring")
+                    GroupLabel(text: String(localized: "02 / Email monitoring"))
                         .arrive(4)
-                    BreachField(label: "Email address", text: $email,
+                    BreachField(label: String(localized: "Email address"), text: $email,
                                 keyboard: .emailAddress, id: "breachEmailField")
-                    InstrumentPill(text: "Check email", icon: .mail,
+                    InstrumentPill(text: String(localized: "Check email"), icon: .mail,
                                    style: .primary, fullWidth: true,
                                    enabled: !vm.busy && !email.isEmpty) {
                         vm.checkEmail(email)
@@ -63,7 +63,7 @@ struct BreachMonitorView: View {
 
                     InstrumentGroup {
                         if vm.emailBreaches.isEmpty {
-                            FineText("No email checked yet.", size: 10)
+                            FineText(String(localized: "No email checked yet."), size: 10)
                                 .padding(15)
                         } else {
                             ForEach(vm.emailBreaches.indices, id: \.self) { index in
@@ -75,7 +75,7 @@ struct BreachMonitorView: View {
                     .padding(.top, 12)
                     .arrive(6)
 
-                    FineText("Passwords are checked privately: only the first 5 characters of each SHA-1 hash are sent (k-anonymity).",
+                    FineText(String(localized: "Passwords are checked privately: only the first 5 characters of each SHA-1 hash are sent (k-anonymity)."),
                              size: 10)
                         .padding(.top, 2)
                         .arrive(7)
@@ -106,7 +106,7 @@ struct BreachMonitorView: View {
                     .font(InstrumentFont.body(12))
                     .foregroundColor(ink.text)
                     .lineLimit(1)
-                FineText(result.breached ? "Exposed \(result.count)×" : "Safe",
+                FineText(result.breached ? String(localized: "Exposed \(result.count)×") : String(localized: "Safe"),
                          size: 10,
                          color: result.breached ? ink.red : ink.muted)
             }

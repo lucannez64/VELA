@@ -10752,6 +10752,7 @@ dependencies = [
  "qrcode",
  "rfd 0.15.4",
  "serde_json",
+ "sys-locale",
  "tempfile",
  "tikv-jemallocator",
  "tokio",

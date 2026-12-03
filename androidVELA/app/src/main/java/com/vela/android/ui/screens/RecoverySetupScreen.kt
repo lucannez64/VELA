@@ -28,10 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vela.android.MainActivity
+import com.vela.android.R
 import com.vela.android.core.VelaRepositories
 import com.vela.android.security.GoogleDriveRecoveryBackup
 import com.vela.android.security.WebAuthnCeremony
@@ -74,18 +76,16 @@ fun RecoverySetupScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
             }
             Spacer(Modifier.width(4.dp))
-            Text("Recovery setup", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.recovery_setup_title), fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(16.dp))
 
         VelaCard {
             Text(
-                "Configure recovery so you can restore this vault if every device is lost: Share 1 backs up " +
-                    "to your Google Drive automatically, Share 2 goes to a security key you register now, " +
-                    "and Share 3 is yours to hand to a trusted contact.",
+                stringResource(R.string.recovery_setup_intro),
                 fontSize = 13.sp,
                 color = VelaColors.TextSecondary
             )
@@ -102,11 +102,11 @@ fun RecoverySetupScreen(onBack: () -> Unit) {
 
             if (trustedContactShare == null) {
                 VelaButton(
-                    text = if (isSettingUp) "Setting up..." else "Set up recovery (2-of-3)",
+                    text = if (isSettingUp) stringResource(R.string.recovery_setup_setting_up) else stringResource(R.string.recovery_setup_button),
                     onClick = {
                         val currentActivity = activity
                         if (currentActivity == null) {
-                            errorMessage = "Unable to access this activity"
+                            errorMessage = context.getString(R.string.recovery_setup_error_activity)
                             return@VelaButton
                         }
                         isSettingUp = true
@@ -120,7 +120,7 @@ fun RecoverySetupScreen(onBack: () -> Unit) {
 
                                 if (!recovery.publicationComplete) {
                                     val userId = VelaRepositories.serverIdentity.load()?.userId
-                                        ?: error("Register with the server before setting up recovery")
+                                        ?: error(context.getString(R.string.recovery_setup_error_register_first))
                                     val driveBackup = GoogleDriveRecoveryBackup(currentActivity)
                                     val token = driveBackup.getAccessToken { intentSender ->
                                         currentActivity.awaitDriveConsent(intentSender)
@@ -171,7 +171,7 @@ fun RecoverySetupScreen(onBack: () -> Unit) {
                                 }
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) {
-                                    errorMessage = e.message ?: "Recovery setup failed"
+                                    errorMessage = e.message ?: context.getString(R.string.recovery_setup_error_failed)
                                 }
                             } finally {
                                 withContext(Dispatchers.Main) { isSettingUp = false }
@@ -185,18 +185,16 @@ fun RecoverySetupScreen(onBack: () -> Unit) {
             } else {
                 Text(
                     if (cloudBackupDone) {
-                        "Share 1 backed up to Google Drive, recovery passkey registered, and Share 2 delivered " +
-                            "to the server. Store this last share somewhere safe:"
+                        stringResource(R.string.recovery_setup_success_cloud)
                     } else {
-                        "Recovery passkey registered and Share 2 delivered to the server. " +
-                            "Store this last share somewhere safe:"
+                        stringResource(R.string.recovery_setup_success_no_cloud)
                     },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = VelaColors.TextPrimary
                 )
                 Spacer(Modifier.height(12.dp))
-                Text("Share 3 (trusted contact)", fontSize = 12.sp, color = VelaColors.TextMuted)
+                Text(stringResource(R.string.recovery_setup_share3_label), fontSize = 12.sp, color = VelaColors.TextMuted)
                 Text(
                     trustedContactShare!!,
                     fontSize = 12.sp,

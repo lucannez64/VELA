@@ -1,4 +1,5 @@
 use super::*;
+use crate::i18n::{t as tr, Key};
 use crate::instrument::shell::pill;
 use crate::instrument::{alpha, mono, page, tile, tokens};
 #[cfg(test)]
@@ -68,15 +69,27 @@ impl AuditLogScreen {
         let maximum = counts.iter().copied().max().unwrap_or(1).max(1);
         let mut filters = div().flex().flex_wrap().gap(px(6.));
         for (id, label, value) in [
-            ("activity-all", "All", None),
+            ("activity-all", tr(Key::FilterAll), None),
             (
                 "activity-security",
-                "Security",
+                tr(Key::ActivitySecurity),
                 Some(ActivityKind::Security),
             ),
-            ("activity-items", "Items", Some(ActivityKind::Items)),
-            ("activity-sharing", "Sharing", Some(ActivityKind::Sharing)),
-            ("activity-sync", "Sync", Some(ActivityKind::Sync)),
+            (
+                "activity-items",
+                tr(Key::MetricItems),
+                Some(ActivityKind::Items),
+            ),
+            (
+                "activity-sharing",
+                tr(Key::NavSharing),
+                Some(ActivityKind::Sharing),
+            ),
+            (
+                "activity-sync",
+                tr(Key::ActivitySync),
+                Some(ActivityKind::Sync),
+            ),
         ] {
             filters = filters.child(
                 pill(id, label, self.instrument_filter == value, &t)
@@ -103,13 +116,11 @@ impl AuditLogScreen {
                 .child(
                     self.error
                         .clone()
-                        .unwrap_or_else(|| "Loading encrypted activity…".into()),
+                        .unwrap_or_else(|| tr(Key::ActivityLoading).into()),
                 )
                 .into_any_element()
         } else if shown == 0 {
-            tile(&t)
-                .child("No activity in this category.")
-                .into_any_element()
+            tile(&t).child(tr(Key::ActivityNone)).into_any_element()
         } else {
             list(self.list_state.clone(), move |ix, _, _| match &rows[ix] {
                 AuditRow::Date(date) => div()
@@ -193,9 +204,9 @@ impl AuditLogScreen {
             .bg(t.bg)
             .text_color(t.text)
             .child(page::heading(
-                "This device / Activity",
-                "Activity",
-                "Every unlock, change and share on this account, newest first.",
+                tr(Key::ActivityCrumb),
+                tr(Key::NavActivity),
+                tr(Key::ActivitySubtitle),
                 &t,
             ))
             .child(
@@ -203,15 +214,15 @@ impl AuditLogScreen {
                     .flex()
                     .gap(px(10.))
                     .flex_shrink_0()
-                    .child(page::metric("Events", all.len(), &t))
-                    .child(page::metric("Today", today_count, &t))
+                    .child(page::metric(tr(Key::ActivityEvents), all.len(), &t))
+                    .child(page::metric(tr(Key::Today), today_count, &t))
                     .child(
                         tile(&t)
                             .flex_1()
                             .flex()
                             .flex_col()
                             .gap(px(8.))
-                            .child(mono("14 days", t.muted))
+                            .child(mono(tr(Key::Activity14Days), t.muted))
                             .child(div().h(px(30.)).flex().items_end().gap(px(4.)).children(
                                 counts.into_iter().map(move |n| {
                                     div()

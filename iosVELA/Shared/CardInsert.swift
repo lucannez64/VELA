@@ -21,28 +21,28 @@ enum CardInsert {
             if let number = card.number, !number.isEmpty {
                 out.append(CardInsertable(
                     id: "\(card.id)-number",
-                    label: "\(card.name) · Card number",
+                    label: String(localized: "\(card.name) · Card number"),
                     value: number
                 ))
             }
             if let exp = card.exp, !exp.isEmpty {
                 out.append(CardInsertable(
                     id: "\(card.id)-exp",
-                    label: "\(card.name) · Expiry",
+                    label: String(localized: "\(card.name) · Expiry"),
                     value: exp
                 ))
             }
             if let cvv = card.cvv, !cvv.isEmpty {
                 out.append(CardInsertable(
                     id: "\(card.id)-cvv",
-                    label: "\(card.name) · CVV",
+                    label: String(localized: "\(card.name) · CVV"),
                     value: cvv
                 ))
             }
             if let holder = card.cardholderName, !holder.isEmpty {
                 out.append(CardInsertable(
                     id: "\(card.id)-name",
-                    label: "\(card.name) · Cardholder",
+                    label: String(localized: "\(card.name) · Cardholder"),
                     value: holder
                 ))
             }

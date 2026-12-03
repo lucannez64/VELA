@@ -22,6 +22,7 @@ pub static malloc_conf: &[u8] =
 mod animation;
 mod background;
 mod demo;
+mod i18n;
 mod clipboard;
 mod favicon_ui;
 mod fonts;
@@ -29,6 +30,8 @@ mod host;
 mod layout;
 mod modal;
 mod ui;
+
+use i18n::{t, tf, Key};
 #[cfg(test)]
 mod modal_test_support;
 // Windows global shortcut (RegisterHotKey via `global-hotkey`, see the
@@ -308,7 +311,7 @@ impl Render for RootView {
                 }
             }))
             .child(self.title_bar.clone())
-            .when(self.demo_mode, |el| el.child(div().flex_shrink_0().px_4().py_2().bg(palette.surface_container_highest).text_color(palette.on_surface).text_sm().child("DEMO VAULT · Fake data · Local only · Restart with --demo to reset")))
+            .when(self.demo_mode, |el| el.child(div().flex_shrink_0().px_4().py_2().bg(palette.surface_container_highest).text_color(palette.on_surface).text_sm().child(t(Key::DemoBanner))))
             .child(
                 // `.overflow_hidden()` is load-bearing, not decorative: without
                 // it, a tall child (e.g. AppShell with a long VaultBrowser
@@ -348,9 +351,9 @@ fn presence_modal(palette: &Palette, prompt: host::PresencePrompt) -> gpui::AnyE
     let is_sign_in = prompt.prompt.starts_with("Sign in to ");
     let heading = if prompt.title.is_empty() {
         if is_sign_in {
-            "Approve sign in".to_string()
+            t(Key::PresenceApproveSignIn).to_string()
         } else {
-            "Confirm action".to_string()
+            t(Key::PresenceConfirmAction).to_string()
         }
     } else {
         prompt.title.clone()
@@ -358,7 +361,7 @@ fn presence_modal(palette: &Palette, prompt: host::PresencePrompt) -> gpui::AnyE
     let (site, requester) = parse_presence_prompt(&prompt.prompt);
     let details = if is_sign_in {
         match &requester {
-            Some(requester) => format!("Requested by {requester}"),
+            Some(requester) => tf(Key::PresenceRequestedBy, &[("requester", requester)]),
             None => String::new(),
         }
     } else {
@@ -436,7 +439,7 @@ fn presence_modal(palette: &Palette, prompt: host::PresencePrompt) -> gpui::AnyE
                                     .font_family(fonts::BODY)
                                     .text_color(palette.on_surface_variant)
                                     .text_size(px(12.))
-                                    .child("VELA would sign you in to"),
+                                    .child(t(Key::PresenceWouldSignIn)),
                             )
                             .child(
                                 div()
@@ -464,7 +467,7 @@ fn presence_modal(palette: &Palette, prompt: host::PresencePrompt) -> gpui::AnyE
                                     let _ = deny.send(Some(false));
                                     cx.set_global(host::PresencePromptGlobal(None));
                                 })
-                                .child("Deny"),
+                                .child(t(Key::PresenceDeny)),
                         )
                         .child(
                             div()
@@ -479,7 +482,7 @@ fn presence_modal(palette: &Palette, prompt: host::PresencePrompt) -> gpui::AnyE
                                     let _ = approve.send(Some(true));
                                     cx.set_global(host::PresencePromptGlobal(None));
                                 })
-                                .child("Approve"),
+                                .child(t(Key::PresenceApprove)),
                         ),
                 ),
         )
@@ -632,7 +635,7 @@ fn main() {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     window_min_size: Some(size(px(360.), px(480.))),
                     titlebar: Some(TitlebarOptions {
-                        title: Some(if demo_mode {"VELA · Demo vault"} else {"VELA"}.into()),
+                        title: Some(if demo_mode {t(Key::DemoWindowTitle)} else {"VELA"}.into()),
                         appears_transparent: true,
                         traffic_light_position: None,
                     }),
@@ -780,7 +783,7 @@ fn main() {
                     tray::TrayCommand::Locked => {
                         cx.update(|cx| {
                             clipboard::clear(cx);
-                            toast::show(cx, "Session locked", toast::ToastKind::Info);
+                            toast::show(cx, t(Key::SessionLocked), toast::ToastKind::Info);
                         });
                     }
                     tray::TrayCommand::Quit => {

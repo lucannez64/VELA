@@ -44,30 +44,17 @@ struct SyncEngine {
         var errorDescription: String? {
             switch self {
             case .crypto:
-                return "vault encryption failed"
+                return String(localized: "vault encryption failed")
             case let .rollback(serverClock, lastSeen):
-                return "The server returned an older revision of this vault "
-                    + "(clock \(serverClock), last seen \(lastSeen)). Refusing to "
-                    + "overwrite newer local data. If you reset this vault on "
-                    + "another device, sign out and back in here."
+                return String(localized: "The server returned an older revision of this vault (clock \(serverClock), last seen \(lastSeen)). Refusing to overwrite newer local data. If you reset this vault on another device, sign out and back in here.")
             case let .epochMismatch(serverEpoch, localEpoch):
-                return "This device has vault key epoch \(localEpoch), but the sync "
-                    + "manifest is for epoch \(serverEpoch); adopt the current vault "
-                    + "key before syncing."
+                return String(localized: "This device has vault key epoch \(localEpoch), but the sync manifest is for epoch \(serverEpoch); adopt the current vault key before syncing.")
             case let .unreadableChunk(chunkID):
-                return "The server returned a chunk that could not be decrypted "
-                    + "(\(chunkID)). The sync was aborted rather than continue "
-                    + "with incomplete vault data."
+                return String(localized: "The server returned a chunk that could not be decrypted (\(chunkID)). The sync was aborted rather than continue with incomplete vault data.")
             case .baselineCorrupt:
-                return "The saved sync rollback baseline is unreadable, so VELA "
-                    + "cannot tell a replay from a new revision. Sign out and back "
-                    + "in (or reset local security) to start a fresh baseline."
+                return String(localized: "The saved sync rollback baseline is unreadable, so VELA cannot tell a replay from a new revision. Sign out and back in (or reset local security) to start a fresh baseline.")
             case let .legacyChunkNeedsMigration(chunkID):
-                return "The server returned a legacy unsealed vault chunk "
-                    + "(\(chunkID)) that carries no chunk or revision binding, so "
-                    + "VELA cannot detect a rollback. Sync was refused. Re-seal the "
-                    + "vault through the explicit migration path on a trusted "
-                    + "device before syncing again."
+                return String(localized: "The server returned a legacy unsealed vault chunk (\(chunkID)) that carries no chunk or revision binding, so VELA cannot detect a rollback. Sync was refused. Re-seal the vault through the explicit migration path on a trusted device before syncing again.")
             }
         }
     }

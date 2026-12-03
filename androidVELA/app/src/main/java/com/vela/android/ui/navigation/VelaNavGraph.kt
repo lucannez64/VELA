@@ -1,7 +1,9 @@
 package com.vela.android.ui.navigation
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import com.vela.android.R
 import com.vela.android.core.accountsNeedingAttention
 
 import com.vela.android.core.withMeta
@@ -26,6 +28,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -103,16 +107,16 @@ object VelaRoutes {
 
 data class BottomNavItem(
     val route: String,
-    val label: String,
+    @StringRes val label: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 )
 
 val bottomNavItems = listOf(
-    BottomNavItem(VelaRoutes.OVERVIEW, "Overview", com.vela.android.ui.components.InstrumentIcons.Grid, com.vela.android.ui.components.InstrumentIcons.Grid),
-    BottomNavItem(VelaRoutes.VAULT, "Vault", com.vela.android.ui.components.InstrumentIcons.Vault, com.vela.android.ui.components.InstrumentIcons.Vault),
-    BottomNavItem(VelaRoutes.GENERATOR, "Generate", com.vela.android.ui.components.InstrumentIcons.Dice, com.vela.android.ui.components.InstrumentIcons.Dice),
-    BottomNavItem(VelaRoutes.MORE, "More", com.vela.android.ui.components.InstrumentIcons.Dots, com.vela.android.ui.components.InstrumentIcons.Dots)
+    BottomNavItem(VelaRoutes.OVERVIEW, R.string.nav_overview, com.vela.android.ui.components.InstrumentIcons.Grid, com.vela.android.ui.components.InstrumentIcons.Grid),
+    BottomNavItem(VelaRoutes.VAULT, R.string.nav_vault, com.vela.android.ui.components.InstrumentIcons.Vault, com.vela.android.ui.components.InstrumentIcons.Vault),
+    BottomNavItem(VelaRoutes.GENERATOR, R.string.nav_generate, com.vela.android.ui.components.InstrumentIcons.Dice, com.vela.android.ui.components.InstrumentIcons.Dice),
+    BottomNavItem(VelaRoutes.MORE, R.string.nav_more, com.vela.android.ui.components.InstrumentIcons.Dots, com.vela.android.ui.components.InstrumentIcons.Dots)
 )
 
 @Composable
@@ -163,6 +167,7 @@ fun VelaNavHost(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val context = LocalContext.current
 
     val hasVault = hasBiometricVault || hasPasswordVault
     var generatedPassword by remember { mutableStateOf("") }
@@ -218,7 +223,7 @@ fun VelaNavHost(
                     navBackStackEntry?.destination?.hierarchy?.any { it.route == item.route } == true
                 }?.route ?: VelaRoutes.OVERVIEW
                 InstrumentDock(
-                    items = bottomNavItems.map { InstrumentDockItem(it.route, it.label, it.selectedIcon) },
+                    items = bottomNavItems.map { InstrumentDockItem(it.route, stringResource(it.label), it.selectedIcon) },
                     selectedRoute = selectedRoute,
                     onSelect = { route ->
                         navController.navigate(route) {
@@ -307,7 +312,7 @@ fun VelaNavHost(
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) {
                                     joinFingerprint = null
-                                    error = e.message ?: "Enrollment failed"
+                                    error = e.message ?: context.getString(R.string.nav_enrollment_failed)
                                 }
                             } finally {
                                 withContext(NonCancellable + Dispatchers.Main) {
@@ -356,7 +361,7 @@ fun VelaNavHost(
                                 }
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) {
-                                    error = e.message ?: "Account recovery failed"
+                                    error = e.message ?: context.getString(R.string.nav_account_recovery_failed)
                                 }
                             } finally {
                                 withContext(Dispatchers.Main) {

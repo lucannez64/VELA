@@ -105,7 +105,10 @@ pub fn render(palette: &Palette, cx: &App) -> Option<impl IntoElement> {
                     .rounded_xl()
                     .border_1()
                     .border_color(accent)
-                    .bg(gpui::Hsla { a: 0.85, ..palette.surface_container_high })
+                    .bg(gpui::Hsla {
+                        a: 0.85,
+                        ..palette.surface_container_high
+                    })
                     .flex()
                     .items_center()
                     .gap_3()

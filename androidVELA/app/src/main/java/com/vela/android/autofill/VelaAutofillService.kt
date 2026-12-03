@@ -123,13 +123,13 @@ class VelaAutofillService : AutofillService() {
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         try {
             if (!VelaRepositories.security.session.value.unlocked) {
-                callback.onFailure("Unlock VELA before saving credentials")
+                callback.onFailure(getString(R.string.autofill_error_locked_save))
                 return
             }
 
             val structure = request.fillContexts.lastOrNull()?.structure
             if (structure == null) {
-                callback.onFailure("No form data to save")
+                callback.onFailure(getString(R.string.autofill_error_no_form_data))
                 return
             }
 
@@ -138,7 +138,7 @@ class VelaAutofillService : AutofillService() {
             val username = fillable.usernameFields.firstNotNullOfOrNull { id -> fields.valueFor(id) }
             val password = fillable.passwordFields.firstNotNullOfOrNull { id -> fields.valueFor(id) }
             if (password.isNullOrBlank()) {
-                callback.onFailure("No password found")
+                callback.onFailure(getString(R.string.autofill_error_no_password))
                 return
             }
 
@@ -155,7 +155,7 @@ class VelaAutofillService : AutofillService() {
                 else -> claimedDomain.orEmpty()
             }
             if (target.isBlank()) {
-                callback.onFailure("No app or website target found")
+                callback.onFailure(getString(R.string.autofill_error_no_target))
                 return
             }
 
@@ -218,7 +218,7 @@ class VelaAutofillService : AutofillService() {
             callback.onSuccess()
         } catch (e: Exception) {
             Log.e(TAG, "onSaveRequest crashed", e)
-            callback.onFailure(e.message ?: "Save failed")
+            callback.onFailure(e.message ?: getString(R.string.autofill_error_save_failed))
         }
     }
 
@@ -250,7 +250,7 @@ class VelaAutofillService : AutofillService() {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val presentation = AutofillDatasetBuilder.presentation(this, "Unlock VELA", "Open vault to fill passwords")
+        val presentation = AutofillDatasetBuilder.presentation(this, getString(R.string.autofill_unlock_title), getString(R.string.autofill_unlock_subtitle))
         val builder = FillResponse.Builder()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             builder.setAuthentication(fields.allIds(), pendingIntent.intentSender, AutofillDatasetBuilder.presentations(presentation))
@@ -266,7 +266,7 @@ class VelaAutofillService : AutofillService() {
             SaveInfo.SAVE_DATA_TYPE_PASSWORD,
             fields.loginIds()
         )
-            .setDescription("Save login in VELA")
+            .setDescription(getString(R.string.autofill_save_login_description))
             .build()
     }
 
@@ -279,7 +279,7 @@ class VelaAutofillService : AutofillService() {
         return host.split(".", "-")
             .filter { it.isNotBlank() && it !in setOf("com", "org", "net", "app") }
             .joinToString(" ") { word -> word.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString() } }
-            .ifBlank { host.ifBlank { "Saved Login" } }
+            .ifBlank { host.ifBlank { getString(R.string.autofill_saved_login_name) } }
     }
 }
 

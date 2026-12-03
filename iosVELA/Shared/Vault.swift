@@ -114,7 +114,7 @@ struct VaultStore: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
-        guard schemaVersion <= 2 else { throw DecodingError.dataCorruptedError(forKey: .schemaVersion, in: container, debugDescription: "Upgrade VELA to read this vault") }
+        guard schemaVersion <= 2 else { throw DecodingError.dataCorruptedError(forKey: .schemaVersion, in: container, debugDescription: String(localized: "Upgrade VELA to read this vault")) }
         folders = try container.decodeIfPresent([PreservedJSON].self, forKey: .folders) ?? []
         tags = try container.decodeIfPresent([PreservedJSON].self, forKey: .tags) ?? []
         organizationTombstones = try container.decodeIfPresent([PreservedJSON].self, forKey: .organizationTombstones) ?? []
@@ -208,14 +208,14 @@ enum ItemKind: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .login: return "Login"
-        case .creditCard: return "Card"
-        case .secureNote: return "Note"
-        case .fileBlob: return "File"
-        case .breachMonitor: return "Breach Monitor"
-        case .identity: return "Identity"
-        case .passkey: return "Passkey"
-        case .unsupported: return "Item"
+        case .login: return String(localized: "Login")
+        case .creditCard: return String(localized: "Card")
+        case .secureNote: return String(localized: "Note")
+        case .fileBlob: return String(localized: "File")
+        case .breachMonitor: return String(localized: "Breach Monitor")
+        case .identity: return String(localized: "Identity")
+        case .passkey: return String(localized: "Passkey")
+        case .unsupported: return String(localized: "Item")
         }
     }
 
@@ -342,17 +342,17 @@ struct VaultItem: Codable, Identifiable, Equatable {
         switch kind {
         case .login: return username ?? url ?? ""
         case .creditCard: return cardholderName ?? maskedCardNumber
-        case .secureNote: return "Secure note"
-        case .fileBlob: return filename ?? "File"
-        case .breachMonitor: return email ?? "Breach monitor"
+        case .secureNote: return String(localized: "Secure note")
+        case .fileBlob: return filename ?? String(localized: "File")
+        case .breachMonitor: return email ?? String(localized: "Breach monitor")
         case .identity: return [firstName, lastName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
-        case .passkey: return user_name ?? rp_id ?? "Passkey"
-        case .unsupported: return "Update VELA to view this item"
+        case .passkey: return user_name ?? rp_id ?? String(localized: "Passkey")
+        case .unsupported: return String(localized: "Update VELA to view this item")
         }
     }
 
     var maskedCardNumber: String {
-        guard let number = number, number.count >= 4 else { return "Card" }
+        guard let number = number, number.count >= 4 else { return String(localized: "Card") }
         return "•••• " + String(number.suffix(4))
     }
 

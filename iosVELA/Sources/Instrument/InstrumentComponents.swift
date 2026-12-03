@@ -305,7 +305,7 @@ struct InstrumentToggle: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
-        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityValue(isOn ? String(localized: "On") : String(localized: "Off"))
     }
 }
 
@@ -379,7 +379,7 @@ struct InstrumentItemRow: View {
                 }
                 Spacer(minLength: 0)
                 if needsReview {
-                    InstrumentTag(text: "Review", kind: .risk).padding(.trailing, 9)
+                    InstrumentTag(text: String(localized: "Review"), kind: .risk).padding(.trailing, 9)
                 } else if favorite {
                     InstrumentIcon(name: .star, size: 13, color: ink.lime)
                         .padding(.trailing, 9)
@@ -587,7 +587,7 @@ struct InstrumentBrand: View {
                 SyncStatusView(state: sync).padding(.trailing, onLock == nil ? 0 : 12)
             }
             if let onLock {
-                InstrumentIconButton(icon: .lock, label: "Lock vault", iconSize: 15, action: onLock)
+                InstrumentIconButton(icon: .lock, label: String(localized: "Lock vault"), iconSize: 15, action: onLock)
                     .accessibilityIdentifier("brandLockButton")
             }
         }
@@ -606,10 +606,10 @@ private struct SyncStatusView: View {
 
     private var appearance: (label: String, dot: Color) {
         switch state {
-        case .syncing: return ("Syncing changes", ink.muted)
-        case .failed: return ("Sync unavailable", ink.red)
-        case .synced: return ("All changes synced", ink.lime)
-        case .local: return ("On this device only", ink.muted)
+        case .syncing: return (String(localized: "Syncing changes"), ink.muted)
+        case .failed: return (String(localized: "Sync unavailable"), ink.red)
+        case .synced: return (String(localized: "All changes synced"), ink.lime)
+        case .local: return (String(localized: "On this device only"), ink.muted)
         }
     }
 
@@ -638,7 +638,7 @@ struct BackHead: View {
         ZStack {
             MonoLabel(title)
             HStack {
-                InstrumentIconButton(icon: .back, label: "Back", action: onBack)
+                InstrumentIconButton(icon: .back, label: String(localized: "Back"), action: onBack)
                     .accessibilityIdentifier("backButton")
                 Spacer()
             }
@@ -918,7 +918,7 @@ struct ToastOverlay: View {
 /// Pill search field; the hairline turns violet while focused.
 struct InstrumentSearchField: View {
     @Binding var text: String
-    var placeholder: String = "Search your vault"
+    var placeholder: String = String(localized: "Search your vault")
 
     @Environment(\.ink) private var ink
     @FocusState private var focused: Bool
@@ -941,7 +941,7 @@ struct InstrumentSearchField: View {
                     .accessibilityIdentifier("searchField")
             }
             if !text.isEmpty {
-                InstrumentIconButton(icon: .x, label: "Clear search", size: 30, iconSize: 14, bordered: false, tint: ink.muted) {
+                InstrumentIconButton(icon: .x, label: String(localized: "Clear search"), size: 30, iconSize: 14, bordered: false, tint: ink.muted) {
                     text = ""
                 }
             }

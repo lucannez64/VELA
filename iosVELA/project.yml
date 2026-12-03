@@ -4,6 +4,7 @@ options:
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
+  developmentLanguage: en
 
 settings:
   base:
@@ -67,6 +68,9 @@ targets:
     sources:
       - path: AutoFill
       - path: Shared
+      # Localized UI strings for the AutoFill interface.
+      - path: Resources/en.lproj
+      - path: Resources/fr.lproj
     info:
       path: Generated/AutoFillInfo.plist
       properties:

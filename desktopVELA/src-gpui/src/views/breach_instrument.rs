@@ -1,4 +1,5 @@
 use super::*;
+use crate::i18n::{t as tr, tf, Key};
 use crate::instrument::dot_matrix::{dot_text, DotStyle};
 use crate::instrument::icons::icon;
 use crate::instrument::shell::pill;
@@ -34,10 +35,13 @@ impl BreachMonitorScreen {
                 .items_center()
                 .gap(px(12.))
                 .mb(px(16.))
-                .child(mono("01 / Monitored emails", t.muted))
+                .child(mono(tr(Key::BreachMonitoredGroup), t.muted))
                 .child(div().flex_1())
                 .child(tag(
-                    format!("{} emails", monitored.len()),
+                    tf(
+                        Key::BreachEmailCount,
+                        &[("count", &monitored.len().to_string())],
+                    ),
                     TagKind::Plain,
                     &t,
                 )),
@@ -55,16 +59,16 @@ impl BreachMonitorScreen {
                         div()
                             .font_family(fonts::HEADLINE)
                             .text_size(px(20.))
-                            .child("No emails monitored"),
+                            .child(tr(Key::BreachNoEmails)),
                     )
                     .child(
                         div()
                             .text_size(px(12.5))
                             .text_color(t.muted)
-                            .child("Add an email to check it for known data breaches."),
+                            .child(tr(Key::BreachAddEmailHint)),
                     )
                     .child(
-                        pill("breach-add-empty", "Add email", false, &t)
+                        pill("breach-add-empty", tr(Key::BreachAddEmail), false, &t)
                             .mt(px(8.))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.show_add_email = true;
@@ -108,17 +112,20 @@ impl BreachMonitorScreen {
                                                 .mt(px(5.))
                                                 .text_size(px(12.))
                                                 .text_color(t.muted)
-                                                .child(format!(
-                                                    "Last checked: {}",
-                                                    format_checked_at(*checked_at)
+                                                .child(tf(
+                                                    Key::BreachLastChecked,
+                                                    &[("date", &format_checked_at(*checked_at))],
                                                 )),
                                         ),
                                 )
                                 .child(tag(
                                     if *breach_count > 0 {
-                                        format!("{breach_count} exposures")
+                                        tf(
+                                            Key::BreachExposures,
+                                            &[("count", &breach_count.to_string())],
+                                        )
                                     } else {
-                                        "No exposures".into()
+                                        tr(Key::BreachNoExposures).into()
                                     },
                                     if *breach_count > 0 {
                                         TagKind::Risk
@@ -139,17 +146,79 @@ impl BreachMonitorScreen {
             }
         }
         let wide = f32::from(window.viewport_size().width) > 1060.;
-        let aside=div().flex().flex_col().gap(px(12.))
-            .child(tile(&t).child(mono("Known exposures",t.muted)).child(div().mt(px(20.)).child(dot_text(format!("{exposures:02}"),DotStyle::new(8.,if exposures>0{t.risk}else{t.signal}))))
-                .child(div().mt(px(16.)).text_size(px(12.5)).line_height(px(20.)).text_color(t.muted).child("Results from the last checks saved on this device. A clear result does not guarantee an account is safe.")))
-            .child(tile(&t).child(mono("02 / Password check",t.muted)).child(div().font_family(fonts::HEADLINE).text_size(px(22.)).mt(px(16.)).child("Check your passwords."))
-                .child(div().mt(px(12.)).text_size(px(12.5)).line_height(px(20.)).text_color(t.muted).child("Compare your vault passwords with Pwned Passwords. Only a hash prefix is sent; your passwords stay on this device."))
-                .child(pill("instrument-check-passwords",if self.checking_passwords{"Checking…"}else{"Check vault passwords"},false,&t).mt(px(18.)).on_click(cx.listener(|this,_,_,cx|{if !this.checking_passwords{this.check_all_passwords(cx);}}))))
-            .child(tile(&t).child(mono("How it works",t.muted)).child(div().mt(px(14.)).text_size(px(12.5)).line_height(px(21.)).text_color(t.muted).child("Email checks use Have I Been Pwned. An exposed account should have its password changed at the original website, then updated in VELA.")));
+        let aside = div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .child(
+                tile(&t)
+                    .child(mono(tr(Key::BreachKnownExposures), t.muted))
+                    .child(div().mt(px(20.)).child(dot_text(
+                        format!("{exposures:02}"),
+                        DotStyle::new(8., if exposures > 0 { t.risk } else { t.signal }),
+                    )))
+                    .child(
+                        div()
+                            .mt(px(16.))
+                            .text_size(px(12.5))
+                            .line_height(px(20.))
+                            .text_color(t.muted)
+                            .child(tr(Key::BreachKnownExposuresNote)),
+                    ),
+            )
+            .child(
+                tile(&t)
+                    .child(mono(tr(Key::BreachPasswordGroup), t.muted))
+                    .child(
+                        div()
+                            .font_family(fonts::HEADLINE)
+                            .text_size(px(22.))
+                            .mt(px(16.))
+                            .child(tr(Key::BreachCheckPasswordsTitle)),
+                    )
+                    .child(
+                        div()
+                            .mt(px(12.))
+                            .text_size(px(12.5))
+                            .line_height(px(20.))
+                            .text_color(t.muted)
+                            .child(tr(Key::BreachPasswordNote)),
+                    )
+                    .child(
+                        pill(
+                            "instrument-check-passwords",
+                            if self.checking_passwords {
+                                tr(Key::Checking)
+                            } else {
+                                tr(Key::BreachCheckVaultPasswords)
+                            },
+                            false,
+                            &t,
+                        )
+                        .mt(px(18.))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if !this.checking_passwords {
+                                this.check_all_passwords(cx);
+                            }
+                        })),
+                    ),
+            )
+            .child(
+                tile(&t)
+                    .child(mono(tr(Key::BreachHowItWorks), t.muted))
+                    .child(
+                        div()
+                            .mt(px(14.))
+                            .text_size(px(12.5))
+                            .line_height(px(21.))
+                            .text_color(t.muted)
+                            .child(tr(Key::BreachHowItWorksNote)),
+                    ),
+            );
         let form = self.show_add_email.then(|| {
             tile(&t)
                 .mb(px(12.))
-                .child(mono("Add an email", t.muted))
+                .child(mono(tr(Key::BreachAddEmail), t.muted))
                 .child(
                     div()
                         .flex()
@@ -178,9 +247,9 @@ impl BreachMonitorScreen {
                             pill(
                                 "instrument-add-monitor",
                                 if self.adding_email {
-                                    "Checking…"
+                                    tr(Key::Checking)
                                 } else {
-                                    "Check & add"
+                                    tr(Key::BreachCheckAndAdd)
                                 },
                                 true,
                                 &t,
@@ -191,14 +260,12 @@ impl BreachMonitorScreen {
                                 }
                             })),
                         )
-                        .child(
-                            pill("cancel-monitor", "Cancel", false, &t).on_click(cx.listener(
-                                |this, _, _, cx| {
-                                    this.show_add_email = false;
-                                    cx.notify();
-                                },
-                            )),
-                        ),
+                        .child(pill("cancel-monitor", tr(Key::Cancel), false, &t).on_click(
+                            cx.listener(|this, _, _, cx| {
+                                this.show_add_email = false;
+                                cx.notify();
+                            }),
+                        )),
                 )
         });
         div()
@@ -216,9 +283,9 @@ impl BreachMonitorScreen {
                     .gap(px(16.))
                     .pb(px(24.))
                     .child(page::heading(
-                        "Security / Breach watch",
-                        "Breach watch",
-                        "Check your accounts for known exposures.",
+                        tr(Key::BreachCrumb),
+                        tr(Key::NavBreachWatch),
+                        tr(Key::BreachSubtitle),
                         &t,
                     ))
                     .child(div().flex_1())
@@ -226,9 +293,9 @@ impl BreachMonitorScreen {
                         pill(
                             "instrument-check-emails",
                             if self.checking_emails {
-                                "Checking…"
+                                tr(Key::Checking)
                             } else {
-                                "Check vault emails"
+                                tr(Key::BreachCheckVaultEmails)
                             },
                             false,
                             &t,
@@ -240,7 +307,7 @@ impl BreachMonitorScreen {
                         })),
                     )
                     .child(
-                        pill("instrument-add-email", "Add email", true, &t)
+                        pill("instrument-add-email", tr(Key::BreachAddEmail), true, &t)
                             .child(icon("add", px(16.), t.primary_fg))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.show_add_email = true;
@@ -253,7 +320,8 @@ impl BreachMonitorScreen {
                 div()
                     .flex()
                     .gap(px(12.))
-                    .when(!wide, |el| el.flex_col()).when(wide,|el|el.items_start())
+                    .when(!wide, |el| el.flex_col())
+                    .when(wide, |el| el.items_start())
                     .child(emails)
                     .child(
                         div()

@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.credentials.CreatePublicKeyCredentialRequest
@@ -42,6 +43,7 @@ import androidx.credentials.provider.ProviderGetCredentialRequest
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.vela.android.MainActivity
+import com.vela.android.R
 import com.vela.android.core.VelaRepositories
 import com.vela.android.core.VaultItem
 import com.vela.android.ui.theme.VelaTheme
@@ -100,20 +102,22 @@ class PasskeyPromptActivity : FragmentActivity() {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     when (val shown = ceremony) {
                         is Ceremony.Get -> CeremonyScreen(
-                            title = "Sign in with a VELA passkey",
-                            detail = shown.originSummary,
+                            title = stringResource(R.string.passkey_sign_in_title),
+                            detail = shown.originSummary ?: stringResource(R.string.passkey_origin_app_on_device),
                             rpId = shown.options.rpId,
                             account = shown.accountName,
+                            approveLabel = stringResource(R.string.passkey_sign_in_action),
                             stage = stage,
                             errorText = errorText,
                             onApprove = ::beginApprove,
                             onCancel = ::cancel,
                         )
                         is Ceremony.Create -> CeremonyScreen(
-                            title = "Create a passkey in VELA",
-                            detail = shown.originSummary,
+                            title = stringResource(R.string.passkey_create_title),
+                            detail = shown.originSummary ?: stringResource(R.string.passkey_origin_app_on_device),
                             rpId = shown.options.rpId,
                             account = shown.options.userName.ifEmpty { shown.options.rpId },
+                            approveLabel = stringResource(R.string.passkey_create_action),
                             stage = stage,
                             errorText = errorText,
                             onApprove = ::beginApprove,
@@ -131,9 +135,11 @@ class PasskeyPromptActivity : FragmentActivity() {
             val themeSetting by VelaRepositories.theme.theme.collectAsState()
             VelaTheme(themeSetting) {
                 CredentialConfirmation(
-                    title = "Your vault is locked.", relyingParty = "Unlock VELA to continue", account = "",
-                    detail = "Open your vault, then return to the app or website and try your passkey again.",
-                    approveLabel = "Open VELA",
+                    title = stringResource(R.string.passkey_locked_title),
+                    relyingParty = stringResource(R.string.passkey_locked_relying_party),
+                    account = "",
+                    detail = stringResource(R.string.passkey_locked_detail),
+                    approveLabel = stringResource(R.string.passkey_open_vela),
                     onApprove = { startActivity(Intent(this, MainActivity::class.java)); finish() },
                     onCancel = { finish() }
                 )
@@ -169,8 +175,7 @@ class PasskeyPromptActivity : FragmentActivity() {
             BiometricManager.BIOMETRIC_SUCCESS
         ) {
             if (required) {
-                errorText = "This site requires biometric or PIN verification, which " +
-                    "this device cannot provide."
+                errorText = getString(R.string.passkey_error_uv_unsupported)
             } else {
                 // "preferred": presence-only is permitted, so proceed without UV.
                 onVerified(false)
@@ -191,13 +196,13 @@ class PasskeyPromptActivity : FragmentActivity() {
                     if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
                         errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON
                     ) {
-                        errorText = "Verification failed: $errString"
+                        errorText = getString(R.string.passkey_error_verification_failed, errString)
                     }
                 }
             },
         )
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Verify to use your passkey")
+            .setTitle(getString(R.string.passkey_verify_title))
             .setAllowedAuthenticators(authenticators)
             .build()
         prompt.authenticate(info)
@@ -210,7 +215,7 @@ class PasskeyPromptActivity : FragmentActivity() {
                 .onFailure { failure ->
                     runOnUiThread {
                         stage = Stage.Confirm
-                        errorText = failure.message ?: "The ceremony could not be completed."
+                        errorText = failure.message ?: getString(R.string.passkey_error_ceremony_incomplete)
                     }
                     null
                 }
@@ -243,7 +248,7 @@ class PasskeyPromptActivity : FragmentActivity() {
     // ── Request parsing ──────────────────────────────────────────────────────
 
     private sealed class Ceremony {
-        abstract val originSummary: String
+        abstract val originSummary: String?
         abstract val requireUserVerification: Boolean
         abstract val preferUserVerification: Boolean
 
@@ -257,8 +262,8 @@ class PasskeyPromptActivity : FragmentActivity() {
             val origin: String?,
             val clientDataHash: ByteArray?,
         ) : Ceremony() {
-            override val originSummary: String
-                get() = origin ?: "an app on this device"
+            override val originSummary: String?
+                get() = origin
             override val requireUserVerification: Boolean
                 get() = options.requireUserVerification
             override val preferUserVerification: Boolean
@@ -286,8 +291,8 @@ class PasskeyPromptActivity : FragmentActivity() {
             val origin: String?,
             val clientDataHash: ByteArray?,
         ) : Ceremony() {
-            override val originSummary: String
-                get() = origin ?: "an app on this device"
+            override val originSummary: String?
+                get() = origin
             override val requireUserVerification: Boolean
                 get() = options.requireUserVerification
             override val preferUserVerification: Boolean
@@ -359,7 +364,7 @@ class PasskeyPromptActivity : FragmentActivity() {
             .map { it.credentialId }
             .toSet()
         if (options.excludedCredentialIds.any { it in existing }) {
-            errorText = "A passkey for this account already exists."
+            errorText = getString(R.string.passkey_error_already_exists)
             return null
         }
 
@@ -430,18 +435,20 @@ private fun CeremonyScreen(
     detail: String,
     rpId: String,
     account: String,
+    approveLabel: String,
     stage: PasskeyPromptActivity.Stage,
     errorText: String?,
     onApprove: () -> Unit,
     onCancel: () -> Unit,
 ) {
     CredentialConfirmation(
-        title = title, relyingParty = rpId, account = account, detail = "Requested by $detail.",
+        title = title, relyingParty = rpId, account = account,
+        detail = stringResource(R.string.passkey_requested_by, detail),
         error = errorText,
         busy = stage == PasskeyPromptActivity.Stage.Verifying || stage == PasskeyPromptActivity.Stage.Working,
         approveEnabled = stage == PasskeyPromptActivity.Stage.Confirm,
         showActions = stage != PasskeyPromptActivity.Stage.Working && stage != PasskeyPromptActivity.Stage.Done,
-        approveLabel = if (title.startsWith("Create")) "Create passkey" else "Sign in with passkey",
+        approveLabel = approveLabel,
         onApprove = onApprove, onCancel = onCancel
     )
 }

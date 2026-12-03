@@ -1,4 +1,5 @@
 use super::*;
+use crate::i18n::{t as tr, tf, Key};
 use crate::instrument::shell::pill;
 use crate::instrument::{
     alpha, anim_id,
@@ -18,25 +19,68 @@ impl BiometricGate {
         let password = self.mode == Mode::Password || !self.biometric_available;
         let disabled = self.is_authenticating || self.is_locked() || self.checking_biometric;
         let status = if self.is_locked() {
-            format!("Try again in {} seconds", self.lockout_seconds_left)
+            tf(
+                Key::BioRetryIn,
+                &[("seconds", &self.lockout_seconds_left.to_string())],
+            )
         } else if self.checking_biometric {
-            "Checking unlock methods…".into()
+            tr(Key::BioCheckingMethods).into()
         } else if self.is_authenticating {
-            "Unlocking your vault…".into()
+            tr(Key::BioUnlockingVault).into()
         } else if password {
-            "Enter your master password to continue.".into()
+            tr(Key::BioEnterMaster).into()
         } else {
-            "Confirm with your device to continue.".into()
+            tr(Key::BioConfirmDevice).into()
         };
-        let hero = div().relative().min_w_0().flex_1().h_full().rounded(px(26.)).overflow_hidden()
-            .child(div().absolute().inset_0().child(paint::sunrise(t,t.bg,26.,1.)))
-            .child(div().relative().h_full().p(px(32.)).flex().flex_col().justify_between().gap(px(28.))
-                .child(dot_text("VELA",DotStyle::new(6.,t.hero_fg).gradient(t.grad)))
-                .child(div().flex().flex_col().gap(px(16.))
-                    .child(mono("01 / Your vault",alpha(t.hero_fg,0.6)))
-                    .child(div().font_family(fonts::HEADLINE).text_size(px(48.)).text_color(t.hero_fg).child("Your keys.\nOnly yours."))
-                    .child(div().text_size(px(14.)).line_height(px(23.)).text_color(alpha(t.hero_fg,0.65)).child("Your vault is sealed. Unlock it on this device to pick up where you left off.")))
-                .child(mono("Encrypted on this device",alpha(t.hero_fg,0.7))));
+        let hero = div()
+            .relative()
+            .min_w_0()
+            .flex_1()
+            .h_full()
+            .rounded(px(26.))
+            .overflow_hidden()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .child(paint::sunrise(t, t.bg, 26., 1.)),
+            )
+            .child(
+                div()
+                    .relative()
+                    .h_full()
+                    .p(px(32.))
+                    .flex()
+                    .flex_col()
+                    .justify_between()
+                    .gap(px(28.))
+                    .child(dot_text(
+                        "VELA",
+                        DotStyle::new(6., t.hero_fg).gradient(t.grad),
+                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(16.))
+                            .child(mono(tr(Key::BioYourVaultGroup), alpha(t.hero_fg, 0.6)))
+                            .child(
+                                div()
+                                    .font_family(fonts::HEADLINE)
+                                    .text_size(px(48.))
+                                    .text_color(t.hero_fg)
+                                    .child(tr(Key::BioYourKeys)),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(14.))
+                                    .line_height(px(23.))
+                                    .text_color(alpha(t.hero_fg, 0.65))
+                                    .child(tr(Key::BioSealedNote)),
+                            ),
+                    )
+                    .child(mono(tr(Key::OvEncryptedDevice), alpha(t.hero_fg, 0.7))),
+            );
         let mut form = tile(&t)
             .w_full()
             .max_w(px(440.))
@@ -55,7 +99,12 @@ impl BiometricGate {
                     .justify_center()
                     .child(icon("lock", px(24.), t.violet)),
             )
-            .child(page::heading("02 / Locked", "Welcome back.", &status, &t));
+            .child(page::heading(
+                tr(Key::BioLockedGroup),
+                tr(Key::BioWelcomeBack),
+                &status,
+                &t,
+            ));
         if password {
             let reveal = self.password_revealed;
             form = form.child(
@@ -69,7 +118,7 @@ impl BiometricGate {
                             this.trigger_password_auth(cx);
                         }
                     }))
-                    .child(mono("Master password", t.muted))
+                    .child(mono(tr(Key::MasterPassword), t.muted))
                     .child(
                         div()
                             .flex()
@@ -83,7 +132,7 @@ impl BiometricGate {
                                 text_input("instrument-unlock-password")
                                     .state(self.password_state.downgrade())
                                     .mask_char((!reveal).then_some('•'))
-                                    .placeholder("Master password")
+                                    .placeholder(tr(Key::MasterPassword))
                                     .placeholder_color(t.muted)
                                     .text_color(t.text)
                                     .caret_color(t.text)
@@ -117,9 +166,9 @@ impl BiometricGate {
                         pill(
                             "instrument-unlock",
                             if self.is_authenticating {
-                                "Unlocking…"
+                                tr(Key::Unlocking)
                             } else {
-                                "Unlock vault"
+                                tr(Key::UnlockVault)
                             },
                             true,
                             &t,
@@ -141,7 +190,7 @@ impl BiometricGate {
                 form = form.child(
                     pill(
                         "instrument-use-biometric",
-                        "Use biometric instead",
+                        tr(Key::UseBiometricInstead),
                         false,
                         &t,
                     )
@@ -156,27 +205,37 @@ impl BiometricGate {
         } else {
             form = form
                 .child(
-                    pill("instrument-biometric", "Unlock with biometrics", true, &t)
-                        .w_full()
-                        .justify_center()
-                        .h(px(52.))
-                        .child(icon("fingerprint", px(24.), t.primary_fg))
-                        .opacity(if disabled { 0.5 } else { 1. })
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if !this.is_authenticating && !this.is_locked() {
-                                this.trigger_biometric_auth(cx);
-                            }
-                        })),
+                    pill(
+                        "instrument-biometric",
+                        tr(Key::UnlockWithBiometrics),
+                        true,
+                        &t,
+                    )
+                    .w_full()
+                    .justify_center()
+                    .h(px(52.))
+                    .child(icon("fingerprint", px(24.), t.primary_fg))
+                    .opacity(if disabled { 0.5 } else { 1. })
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if !this.is_authenticating && !this.is_locked() {
+                            this.trigger_biometric_auth(cx);
+                        }
+                    })),
                 )
                 .child(
-                    pill("instrument-use-password", "Use master password", false, &t)
-                        .w_full()
-                        .justify_center()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.mode = Mode::Password;
-                            this.error = None;
-                            cx.notify();
-                        })),
+                    pill(
+                        "instrument-use-password",
+                        tr(Key::UseMasterPassword),
+                        false,
+                        &t,
+                    )
+                    .w_full()
+                    .justify_center()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.mode = Mode::Password;
+                        this.error = None;
+                        cx.notify();
+                    })),
                 );
         }
         form = form
@@ -185,7 +244,10 @@ impl BiometricGate {
             })
             .when(self.is_locked(), |el| {
                 el.child(mono(
-                    format!("Retry in {}s", self.lockout_seconds_left),
+                    tf(
+                        Key::BioRetryInShort,
+                        &[("seconds", &self.lockout_seconds_left.to_string())],
+                    ),
                     t.warn,
                 ))
             })
@@ -194,7 +256,7 @@ impl BiometricGate {
                     .pt(px(12.))
                     .border_t_1()
                     .border_color(t.line)
-                    .child(mono("Local unlock / End-to-end encrypted", t.faint)),
+                    .child(mono(tr(Key::BioLocalUnlock), t.faint)),
             )
             .child(reset_link(&crate::theme::current_palette(cx), cx));
         div()

@@ -1,5 +1,6 @@
 package com.vela.android.ui.screens
 
+import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -18,12 +19,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vela.android.R
 import com.vela.android.core.VaultItem
 import com.vela.android.core.accountsNeedingAttention
 import com.vela.android.security.SecureClipboard
@@ -33,18 +37,19 @@ import com.vela.android.ui.theme.*
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
 
-private fun greeting(): String = when (java.time.LocalTime.now().hour) {
-    in 5..11 -> "Good morning."
-    in 12..17 -> "Good afternoon."
-    else -> "Good evening."
+private fun greeting(context: Context): String = when (java.time.LocalTime.now().hour) {
+    in 5..11 -> context.getString(R.string.overview_greeting_morning)
+    in 12..17 -> context.getString(R.string.overview_greeting_afternoon)
+    else -> context.getString(R.string.overview_greeting_evening)
 }
 
+@Composable
 internal fun VaultItem.rowSubtitle(): String = when (this) {
     is VaultItem.Login -> username.ifBlank { url.displayHost() }
     is VaultItem.Identity -> listOf(firstName,lastName).filter(String::isNotBlank).joinToString(" ")
     is VaultItem.CreditCard -> listOf("•••• ${cardNumber.filter(Char::isDigit).takeLast(4)}", expiration).filter(String::isNotBlank).joinToString(" · ")
     is VaultItem.Passkey -> userName.ifBlank { rpId }
-    is VaultItem.SecureNote -> "Private note"
+    is VaultItem.SecureNote -> stringResource(R.string.overview_private_note)
     else -> kindLabel
 }
 
@@ -60,7 +65,8 @@ fun VaultItemRow(item: VaultItem, needsReview: Boolean = false, modifier: Modifi
 fun OverviewScreen(items: List<VaultItem>, syncState: SyncState, onItem: (VaultItem) -> Unit,
     onVault: () -> Unit, onFavorites: () -> Unit, onGenerate: () -> Unit, onLock: () -> Unit,
     onAttention: () -> Unit = onVault, recentIds: List<String> = emptyList()) {
-    val greet = remember { greeting() }
+    val context = LocalContext.current
+    val greet = remember { greeting(context) }
     val attentionIds = remember(items) { items.accountsNeedingAttention() }
     val recent = remember(items, recentIds) {
         val byId = items.associateBy { it.id }
@@ -69,18 +75,18 @@ fun OverviewScreen(items: List<VaultItem>, syncState: SyncState, onItem: (VaultI
     LazyColumn(Modifier.fillMaxSize().background(VelaColors.SurfaceBase),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp)) {
         item { Box(Modifier.arrive(0)) { InstrumentBrand(onLock, syncState) } }
-        item { InstrumentHeading("Your private space", greet, modifier = Modifier.arrive(1)) }
+        item { InstrumentHeading(stringResource(R.string.overview_title), greet, modifier = Modifier.arrive(1)) }
         item {
             SunrisePanel(Modifier.heightIn(min = 207.dp).arrive(2, 14.dp)) {
                 Column(Modifier.padding(22.dp)) {
-                    InstrumentLabel("One vault. Only yours.", color = Color(0xFFB2ACC3))
+                    InstrumentLabel(stringResource(R.string.overview_panel_label), color = Color(0xFFB2ACC3))
                     Spacer(Modifier.height(10.dp))
-                    Text("A little peace\nof mind.", fontFamily = InstrumentDisplay, fontSize = 29.sp, lineHeight = 33.sp,
+                    Text(stringResource(R.string.overview_panel_headline), fontFamily = InstrumentDisplay, fontSize = 29.sp, lineHeight = 33.sp,
                         letterSpacing = (-.9).sp, fontWeight = FontWeight.Medium, color = Color(0xFFF3F2EF))
                     Spacer(Modifier.height(26.dp))
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         DotMatrix(items.size.toString().padStart(2, '0'), color = Color(0xFFE9DCFF), pitch = 5.5.dp)
-                        InstrumentFine("Items in your vault\nEncrypted on this device.", size = 10.sp, color = Color(0xC7E6DDF5),
+                        InstrumentFine(stringResource(R.string.overview_panel_caption), size = 10.sp, color = Color(0xC7E6DDF5),
                             align = androidx.compose.ui.text.style.TextAlign.End)
                     }
                 }
@@ -88,8 +94,8 @@ fun OverviewScreen(items: List<VaultItem>, syncState: SyncState, onItem: (VaultI
         }
         item {
             Row(Modifier.padding(top = 12.dp).height(IntrinsicSize.Min).arrive(3), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                InstrumentTile(InstrumentIcons.Star, items.count { it.favorite }.toString(), "Favourites", onFavorites, Modifier.weight(1f).fillMaxHeight())
-                InstrumentTile(InstrumentIcons.Dice, "Generate", "Something hard to guess.", onGenerate, Modifier.weight(1f).fillMaxHeight())
+                InstrumentTile(InstrumentIcons.Star, items.count { it.favorite }.toString(), stringResource(R.string.overview_favourites), onFavorites, Modifier.weight(1f).fillMaxHeight())
+                InstrumentTile(InstrumentIcons.Dice, stringResource(R.string.overview_generate), stringResource(R.string.overview_generate_subtitle), onGenerate, Modifier.weight(1f).fillMaxHeight())
             }
         }
         if (attentionIds.isNotEmpty()) item {
@@ -103,22 +109,22 @@ fun OverviewScreen(items: List<VaultItem>, syncState: SyncState, onItem: (VaultI
                 InstrumentIcon(InstrumentIcons.Shield, 20.dp, Ink.red)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (n == 1) "1 account needs attention" else "$n accounts need attention",
+                    Text(pluralStringResource(R.plurals.overview_accounts_attention, n, n),
                         fontSize = 14.sp, fontWeight = FontWeight.Medium, color = VelaColors.TextPrimary)
                     Spacer(Modifier.height(3.dp))
-                    InstrumentFine("A small check makes a difference.", size = 10.sp)
+                    InstrumentFine(stringResource(R.string.overview_attention_hint), size = 10.sp)
                 }
                 InstrumentIcon(InstrumentIcons.Chev, 16.dp, VelaColors.TextMuted)
             }
         }
-        item { SectionHead("01 / Recently opened", Modifier.arrive(5)) { TextAction("View all ↗", onVault) } }
+        item { SectionHead(stringResource(R.string.overview_section_recent), Modifier.arrive(5)) { TextAction(stringResource(R.string.overview_view_all), onVault) } }
         if (items.isEmpty()) item {
             Column(Modifier.fillMaxWidth().padding(vertical = 32.dp).arrive(6), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("A place for your essentials.", fontFamily = InstrumentDisplay, fontSize = 18.sp, color = VelaColors.TextPrimary)
+                Text(stringResource(R.string.overview_empty_title), fontFamily = InstrumentDisplay, fontSize = 18.sp, color = VelaColors.TextPrimary)
                 Spacer(Modifier.height(12.dp))
-                InstrumentFine("Add a login, card or private note from your vault.")
+                InstrumentFine(stringResource(R.string.overview_empty_body))
                 Spacer(Modifier.height(16.dp))
-                InstrumentPill("Open vault", onVault, icon = InstrumentIcons.Vault)
+                InstrumentPill(stringResource(R.string.overview_open_vault), onVault, icon = InstrumentIcons.Vault)
             }
         }
         itemsIndexed(recent, key = { _, it -> it.id }) { i, item ->
@@ -146,37 +152,37 @@ fun MoreScreen(userId: String?, onNavigate: (String) -> Unit, onLock: () -> Unit
                 InstrumentAvatar(InstrumentIcons.User, large = true)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Your private vault", fontFamily = InstrumentDisplay, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = VelaColors.TextPrimary)
+                    Text(stringResource(R.string.more_title), fontFamily = InstrumentDisplay, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = VelaColors.TextPrimary)
                     Spacer(Modifier.height(4.dp))
-                    Text(userId ?: "Local account · This device", fontSize = 10.sp, color = VelaColors.TextMuted, maxLines = 1,
+                    Text(userId ?: stringResource(R.string.more_local_account), fontSize = 10.sp, color = VelaColors.TextMuted, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Spacer(Modifier.height(4.dp))
-                    InstrumentLabel("This phone · Personal vault", size = 8.sp, color = Ink.faint)
+                    InstrumentLabel(stringResource(R.string.more_device_label), size = 8.sp, color = Ink.faint)
                 }
                 InstrumentIcon(InstrumentIcons.Chev, 15.dp, VelaColors.TextMuted)
             }
         }
-        item { Box(Modifier.arrive(2)) { GroupLabel("01 / Vault") } }
+        item { Box(Modifier.arrive(2)) { GroupLabel(stringResource(R.string.more_section_vault)) } }
         item { InstrumentGroup(Modifier.arrive(2)) {
-            InstrumentMenuRow(InstrumentIcons.Star, "Favourites", favorites?.toString()) { onNavigate("favorites") }
+            InstrumentMenuRow(InstrumentIcons.Star, stringResource(R.string.more_favourites), favorites?.toString()) { onNavigate("favorites") }
             GroupDivider()
-            InstrumentMenuRow(InstrumentIcons.Shield, "Needs attention", attention?.takeIf { it > 0 }?.toString()) { onNavigate("attention") }
+            InstrumentMenuRow(InstrumentIcons.Shield, stringResource(R.string.more_needs_attention), attention?.takeIf { it > 0 }?.toString()) { onNavigate("attention") }
         } }
-        item { Box(Modifier.arrive(3)) { GroupLabel("02 / Security") } }
+        item { Box(Modifier.arrive(3)) { GroupLabel(stringResource(R.string.more_section_security)) } }
         item { InstrumentGroup(Modifier.arrive(3)) {
-            InstrumentMenuRow(InstrumentIcons.Share, "Sharing") { onNavigate("sharing") }
+            InstrumentMenuRow(InstrumentIcons.Share, stringResource(R.string.more_sharing)) { onNavigate("sharing") }
             GroupDivider()
-            InstrumentMenuRow(InstrumentIcons.Shield, "Breach watch") { onNavigate("breach_monitor") }
+            InstrumentMenuRow(InstrumentIcons.Shield, stringResource(R.string.more_breach_watch)) { onNavigate("breach_monitor") }
         } }
-        item { Box(Modifier.arrive(4)) { GroupLabel("03 / This device") } }
+        item { Box(Modifier.arrive(4)) { GroupLabel(stringResource(R.string.more_section_device)) } }
         item { InstrumentGroup(Modifier.arrive(4)) {
-            InstrumentMenuRow(InstrumentIcons.Device, "Devices") { onNavigate("devices") }
+            InstrumentMenuRow(InstrumentIcons.Device, stringResource(R.string.more_devices)) { onNavigate("devices") }
             GroupDivider()
-            InstrumentMenuRow(InstrumentIcons.Pulse, "Activity") { onNavigate("audit_log") }
+            InstrumentMenuRow(InstrumentIcons.Pulse, stringResource(R.string.more_activity)) { onNavigate("audit_log") }
             GroupDivider()
-            InstrumentMenuRow(InstrumentIcons.Gear, "Settings") { onNavigate("settings") }
+            InstrumentMenuRow(InstrumentIcons.Gear, stringResource(R.string.more_settings)) { onNavigate("settings") }
         } }
-        item { InstrumentPill("Lock vault", onLock, Modifier.fillMaxWidth().padding(top = 12.dp).arrive(5), icon = InstrumentIcons.Lock, style = PillStyle.Primary) }
+        item { InstrumentPill(stringResource(R.string.common_lock_vault), onLock, Modifier.fillMaxWidth().padding(top = 12.dp).arrive(5), icon = InstrumentIcons.Lock, style = PillStyle.Primary) }
     }
 }
 
@@ -186,8 +192,9 @@ fun GroupLabel(text: String) {
 }
 
 @Composable
-fun GeneratorScreen(onSaveLogin: (String) -> Unit, syncState: SyncState? = null, embedded: Boolean = false, useLabel: String = "Save as a new login") {
+fun GeneratorScreen(onSaveLogin: (String) -> Unit, syncState: SyncState? = null, embedded: Boolean = false, useLabel: String? = null) {
     val context = LocalContext.current
+    val saveLabel = useLabel ?: stringResource(R.string.generator_save_as_new_login)
     val scope = rememberCoroutineScope()
     val toast = LocalInstrumentToast.current
     val random = remember { SecureRandom() }
@@ -223,19 +230,19 @@ fun GeneratorScreen(onSaveLogin: (String) -> Unit, syncState: SyncState? = null,
     Column(container) {
         if (!embedded) {
             Box(Modifier.arrive(0)) { InstrumentBrand(syncState = syncState) }
-            InstrumentHeading("02 / Generator", "A good kind\nof unpredictable.", modifier = Modifier.arrive(1))
+            InstrumentHeading(stringResource(R.string.generator_section), stringResource(R.string.generator_title), modifier = Modifier.arrive(1))
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 3.dp).arrive(2), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            InstrumentChip("Password", !phrase, { if (phrase) { phrase = false; regenerate() } })
-            InstrumentChip("Passphrase", phrase, { if (!phrase) { phrase = true; regenerate() } })
+            InstrumentChip(stringResource(R.string.generator_password), !phrase, { if (phrase) { phrase = false; regenerate() } })
+            InstrumentChip(stringResource(R.string.generator_passphrase), phrase, { if (!phrase) { phrase = true; regenerate() } })
         }
         Column(Modifier.padding(vertical = 16.dp).arrive(3).fillMaxWidth().instrumentPanel(22.dp, Ink.line2, Ink.panel)
             .padding(horizontal = 18.dp, vertical = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                InstrumentLabel(if (phrase) "Passphrase" else "Password", Modifier.weight(1f))
+                InstrumentLabel(if (phrase) stringResource(R.string.generator_passphrase) else stringResource(R.string.generator_password), Modifier.weight(1f))
                 val turn by animateFloatAsState(spins * 180f, tween(450, easing = InstrumentEase), label = "spin")
                 Box(Modifier.graphicsLayer { rotationZ = turn }) {
-                    InstrumentIconButton(InstrumentIcons.Refresh, "Generate again", ::regenerate, iconSize = 16.dp)
+                    InstrumentIconButton(InstrumentIcons.Refresh, stringResource(R.string.generator_generate_again), ::regenerate, iconSize = 16.dp)
                 }
             }
             // Readout settles in from 3dp below on every new value.
@@ -258,34 +265,40 @@ fun GeneratorScreen(onSaveLogin: (String) -> Unit, syncState: SyncState? = null,
                 letterSpacing = (-1.1).sp, color = VelaColors.TextPrimary,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                InstrumentFine("Generated on your device", Modifier.weight(1f), size = 9.sp)
-                InstrumentIconButton(InstrumentIcons.Copy, "Copy generated password", {
-                    SecureClipboard.copy(context, scope, "Generated password", value)
-                    toast.show("Copied. Clears in ${SecureClipboard.clearDelaySeconds} seconds.")
+                InstrumentFine(stringResource(R.string.generator_generated_on_device), Modifier.weight(1f), size = 9.sp)
+                InstrumentIconButton(InstrumentIcons.Copy, stringResource(R.string.generator_copy_generated_password), {
+                    SecureClipboard.copy(context, scope, context.getString(R.string.generator_generated_password_label), value)
+                    toast.show(context.getString(R.string.generator_copied_clears_in_seconds, SecureClipboard.clearDelaySeconds))
                 }, iconSize = 16.dp)
             }
         }
         Row(Modifier.padding(top = 7.dp).arrive(4), verticalAlignment = Alignment.CenterVertically) {
-            InstrumentLabel(if (phrase) "Words" else "Length", Modifier.weight(1f))
+            InstrumentLabel(if (phrase) stringResource(R.string.generator_words) else stringResource(R.string.generator_length), Modifier.weight(1f))
             Text((if (phrase) wordCount else length).toString(), fontFamily = InstrumentMono, fontSize = 11.sp, color = violet)
         }
         InstrumentSlider(if (phrase) wordCount else length, if (phrase) 3..8 else 8..40, { v ->
             if (phrase && v != wordCount) { wordCount = v; value = generate() }
             if (!phrase && v != length) { length = v; value = generate() }
-        }, if (phrase) "Word count" else "Password length", Modifier.padding(top = 8.dp, bottom = 16.dp).arrive(4))
+        }, if (phrase) stringResource(R.string.generator_word_count) else stringResource(R.string.generator_password_length), Modifier.padding(top = 8.dp, bottom = 16.dp).arrive(4))
         if (!phrase) InstrumentGroup(Modifier.arrive(5)) {
             optionNames.forEachIndexed { i, name ->
                 if (i > 0) GroupDivider()
-                InstrumentControlRow(name) {
+                val label = when (name) {
+                    "Uppercase" -> stringResource(R.string.generator_option_uppercase)
+                    "Lowercase" -> stringResource(R.string.generator_option_lowercase)
+                    "Numbers" -> stringResource(R.string.generator_option_numbers)
+                    else -> stringResource(R.string.generator_option_symbols)
+                }
+                InstrumentControlRow(label) {
                     InstrumentToggle(options[name] == true, { on ->
                         // Keep at least one character group switched on.
                         if (on || options.values.count { it } > 1) { options[name] = on; value = generate() }
-                        else toast.show("Keep at least one character type.")
-                    }, name)
+                        else toast.show(context.getString(R.string.generator_keep_one_character_type))
+                    }, label)
                 }
             }
-        } else InstrumentFine("A few unexpected words. Easier to remember, harder to guess.", Modifier.arrive(5))
-        InstrumentPill(useLabel, { onSaveLogin(value) }, Modifier.fillMaxWidth().padding(top = 16.dp).arrive(6),
+        } else InstrumentFine(stringResource(R.string.generator_passphrase_hint), Modifier.arrive(5))
+        InstrumentPill(saveLabel, { onSaveLogin(value) }, Modifier.fillMaxWidth().padding(top = 16.dp).arrive(6),
             icon = InstrumentIcons.Plus, style = PillStyle.Primary)
     }
 }

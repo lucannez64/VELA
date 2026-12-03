@@ -42,12 +42,14 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.IntSize
 import android.graphics.drawable.Drawable
+import com.vela.android.R
 import com.vela.android.autofill.AppAssociations
 import com.vela.android.autofill.InstalledApps
 import com.vela.android.ui.theme.MonoFont
@@ -74,10 +76,10 @@ fun LinkedAppsSection(
 
     InstrumentGroup {
         Column(Modifier.padding(16.dp)) {
-            InstrumentFine("Choose which installed apps may autofill this login. Remove a link to revoke access.")
-            InstrumentPill("Choose apps", { showPicker = true }, Modifier.padding(vertical = 12.dp), icon = InstrumentIcons.Device)
+            InstrumentFine(stringResource(R.string.linked_apps_intro))
+            InstrumentPill(stringResource(R.string.linked_apps_choose_apps), { showPicker = true }, Modifier.padding(vertical = 12.dp), icon = InstrumentIcons.Device)
             error?.let { Text(it, color = VelaColors.WarningAmber, fontSize = 12.sp) }
-            if (appIds.isEmpty()) InstrumentFine("No apps linked yet.")
+            if (appIds.isEmpty()) InstrumentFine(stringResource(R.string.linked_apps_none))
             for (link in appIds) {
                 val pkg = AppAssociations.packageFromUri(link) ?: continue
                 key(link) {
@@ -102,8 +104,7 @@ fun LinkedAppsSection(
                 error = if (onLink(pkg, pin)) {
                     null
                 } else {
-                    "Couldn't read that app's signing key. Install it first, or " +
-                        "turn off \"Verify signing key\" to link by package name."
+                    context.getString(R.string.linked_apps_signing_key_error)
                 }
             },
         )
@@ -132,7 +133,7 @@ private fun LinkedAppRow(
                 fontFamily = MonoFont.medium.fontFamily,
             )
             if (!installed) {
-                Text("Not installed", color = VelaColors.TextMuted, fontSize = 11.sp)
+                Text(stringResource(R.string.linked_apps_not_installed), color = VelaColors.TextMuted, fontSize = 11.sp)
             }
         }
         if (pinned) {
@@ -140,19 +141,19 @@ private fun LinkedAppRow(
             // the package name wherever it goes; a pinned one does not.
             Icon(
                 Icons.Filled.Lock,
-                "Signing key verified",
+                stringResource(R.string.linked_apps_signing_key_verified),
                 tint = VelaColors.Green,
                 modifier = Modifier.size(16.dp),
             )
         } else {
             StatusBadge(
-                text = "name only",
+                text = stringResource(R.string.linked_apps_name_only),
                 backgroundColor = VelaColors.WarningAmberBg,
                 textColor = VelaColors.WarningAmber,
             )
         }
         IconButton(onClick = onUnlink) {
-            Icon(Icons.Filled.Close, "Remove link", tint = VelaColors.TextMuted)
+            Icon(Icons.Filled.Close, stringResource(R.string.linked_apps_remove_link), tint = VelaColors.TextMuted)
         }
     }
 }
@@ -174,26 +175,25 @@ private fun AppPickerDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false,
         decorFitsSystemWindows = false, securePolicy = SecureFlagPolicy.Inherit)) {
-        InstrumentSheet(true, "Choose apps", onDismiss) {
+        InstrumentSheet(true, stringResource(R.string.linked_apps_choose_apps), onDismiss) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Verify signing key", color = VelaColors.TextPrimary, fontSize = 14.sp)
+                        Text(stringResource(R.string.linked_apps_verify_signing_key), color = VelaColors.TextPrimary, fontSize = 14.sp)
                         Text(
                             if (pinSigningKey) {
-                                "The link stops working if the app is ever signed by someone else."
+                                stringResource(R.string.linked_apps_verify_pin_desc)
                             } else {
-                                "The link follows the package name, including to a rebuild by " +
-                                    "someone else. Use for the same app from a different store."
+                                stringResource(R.string.linked_apps_verify_name_desc)
                             },
                             color = VelaColors.TextMuted,
                             fontSize = 11.sp,
                         )
                     }
-                    InstrumentToggle(pinSigningKey, { pinSigningKey = it }, "Verify signing key")
+                    InstrumentToggle(pinSigningKey, { pinSigningKey = it }, stringResource(R.string.linked_apps_verify_signing_key))
                 }
 
                 Spacer(Modifier.size(12.dp))
-                VelaTextField(value = query, onValueChange = { query = it }, label = "Search")
+                VelaTextField(value = query, onValueChange = { query = it }, label = stringResource(R.string.linked_apps_search))
                 Spacer(Modifier.size(8.dp))
 
                 val shown = apps.orEmpty().filter {
@@ -202,8 +202,8 @@ private fun AppPickerDialog(
                         it.packageName.contains(query, ignoreCase = true)
                 }
                 when {
-                    apps == null -> Text("Loading…", color = VelaColors.TextMuted, fontSize = 13.sp)
-                    shown.isEmpty() -> Text("No apps found", color = VelaColors.TextMuted, fontSize = 13.sp)
+                    apps == null -> Text(stringResource(R.string.linked_apps_loading), color = VelaColors.TextMuted, fontSize = 13.sp)
+                    shown.isEmpty() -> Text(stringResource(R.string.linked_apps_no_apps_found), color = VelaColors.TextMuted, fontSize = 13.sp)
                     else -> LazyColumn(
                         modifier = Modifier.heightIn(max = 320.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -247,7 +247,7 @@ private fun AppPickerRow(
             )
         }
         if (linked) {
-            StatusBadge(text = "linked")
+            StatusBadge(text = stringResource(R.string.linked_apps_linked))
         }
     }
 }

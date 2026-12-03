@@ -140,8 +140,8 @@ enum CloudRecoveryBackup {
         case invalidEpoch, invalidSplitID
         var errorDescription: String? {
             switch self {
-            case .invalidEpoch: return "recovery backup epoch must be positive"
-            case .invalidSplitID: return "recovery backup split ID is invalid"
+            case .invalidEpoch: return String(localized: "recovery backup epoch must be positive")
+            case .invalidSplitID: return String(localized: "recovery backup split ID is invalid")
             }
         }
     }

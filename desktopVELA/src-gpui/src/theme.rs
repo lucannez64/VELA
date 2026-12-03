@@ -4,6 +4,8 @@
 
 use gpui::{rgb, App, Global, Hsla};
 
+use crate::i18n::{t, Key};
+
 /// App-wide current theme, stored as a gpui `Global` so every screen reads
 /// the same live value instead of each hardcoding its own palette (that was
 /// the actual bug behind "theme doesn't work" — every view independently
@@ -23,21 +25,38 @@ impl Global for ActiveTheme {}
 /// hasn't been set yet (shouldn't happen post-startup, but render() must
 /// never panic).
 pub fn current_palette(cx: &App) -> Palette {
-    let id = cx.try_global::<ActiveTheme>().map(|t| t.0).unwrap_or(ThemeId::Vela);
+    let id = cx
+        .try_global::<ActiveTheme>()
+        .map(|t| t.0)
+        .unwrap_or(ThemeId::Vela);
     let instrument = crate::instrument::is_instrument(cx);
     // The instrument interface recolours VELA Dark as "Night" and maps Paper
     // onto its own light tokens so hosted classic screens match its frame.
     let mut p = if instrument && id == ThemeId::Vela {
         Palette::night()
     } else if instrument && id == ThemeId::Paper {
-        let t=crate::instrument::tokens_for(ThemeId::Paper);
-        let mut p=Palette::latte();
-        p.primary=t.primary_bg;p.primary_dim=t.muted;p.on_primary=t.primary_fg;
-        p.secondary=t.signal;p.on_secondary=t.on_signal;p.error=t.risk;p.accent_violet=t.violet;
-        p.surface=t.bg;p.surface_dim=t.bg;p.surface_container_lowest=t.bg;p.surface_container_low=t.panel;
-        p.surface_container=t.panel;p.surface_container_high=t.panel2;p.surface_container_highest=t.panel3;
-        p.surface_bright=t.panel3;p.surface_variant=t.panel2;p.on_surface=t.text;p.on_surface_variant=t.muted;
-        p.outline=t.faint;p.outline_variant=t.line2;
+        let t = crate::instrument::tokens_for(ThemeId::Paper);
+        let mut p = Palette::latte();
+        p.primary = t.primary_bg;
+        p.primary_dim = t.muted;
+        p.on_primary = t.primary_fg;
+        p.secondary = t.signal;
+        p.on_secondary = t.on_signal;
+        p.error = t.risk;
+        p.accent_violet = t.violet;
+        p.surface = t.bg;
+        p.surface_dim = t.bg;
+        p.surface_container_lowest = t.bg;
+        p.surface_container_low = t.panel;
+        p.surface_container = t.panel;
+        p.surface_container_high = t.panel2;
+        p.surface_container_highest = t.panel3;
+        p.surface_bright = t.panel3;
+        p.surface_variant = t.panel2;
+        p.on_surface = t.text;
+        p.on_surface_variant = t.muted;
+        p.outline = t.faint;
+        p.outline_variant = t.line2;
         p
     } else {
         id.palette()
@@ -77,11 +96,11 @@ impl ThemeId {
 
     pub fn description(self) -> &'static str {
         match self {
-            ThemeId::Vela => "Default obsidian look",
-            ThemeId::Paper => "Warm paper — light",
+            ThemeId::Vela => t(Key::ThemeDefaultLook),
+            ThemeId::Paper => t(Key::ThemeWarmPaper),
             ThemeId::Macchiato => "Catppuccin Macchiato",
-            ThemeId::Latte => "Catppuccin Latte — light",
-            ThemeId::Gruvbox => "Retro groove, warm dark",
+            ThemeId::Latte => t(Key::ThemeCatppuccinLatte),
+            ThemeId::Gruvbox => t(Key::ThemeRetroGroove),
         }
     }
 
@@ -297,7 +316,14 @@ mod tests {
         assert!(
             a.h == b.h && a.s == b.s && a.l == b.l && a.a == b.a,
             "{what}: ({},{},{},{}) != ({},{},{},{})",
-            a.h, a.s, a.l, a.a, b.h, b.s, b.l, b.a
+            a.h,
+            a.s,
+            a.l,
+            a.a,
+            b.h,
+            b.s,
+            b.l,
+            b.a
         );
     }
 

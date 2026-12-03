@@ -706,28 +706,28 @@
 <link rel="stylesheet" href="../shared/instrument-fonts.css"><link rel="stylesheet" href="instrument.css">
 </head>
 <body data-view="site">
-  <header class="instrument-header"><span class="instrument-mark" id="instrumentMark"></span><strong>VELA</strong><span class="header-spacer"></span><div class="status-bar" id="statusBar"><span class="status-indicator disconnected" id="statusIndicator"></span><span id="statusText">Connecting…</span></div></header>
+  <header class="instrument-header"><span class="instrument-mark" id="instrumentMark"></span><strong>VELA</strong><span class="header-spacer"></span><div class="status-bar" id="statusBar"><span class="status-indicator disconnected" id="statusIndicator"></span><span id="statusText" data-i18n="popup_connecting">Connecting…</span></div></header>
   <main class="instrument-scroll">
-    <section id="siteView" class="instrument-view" aria-label="This site">
-      <label class="instrument-search"><span id="searchIcon"></span><input id="loginSearch" type="search" placeholder="Search this site’s accounts" aria-label="Search this site's accounts" autocomplete="off"><kbd>/</kbd></label>
+    <section id="siteView" class="instrument-view" data-i18n-aria-label="popup_thisSite" aria-label="This site">
+      <label class="instrument-search"><span id="searchIcon"></span><input id="loginSearch" type="search" data-i18n-placeholder="popup_searchSitePlaceholder" placeholder="Search this site’s accounts" data-i18n-aria-label="popup_searchSiteAria" aria-label="Search this site's accounts" autocomplete="off"><kbd>/</kbd></label>
       <div class="phish-warning" id="phishWarning" hidden><span class="phish-warning-icon">!</span><span id="phishWarningText"></span></div>
-      <div class="instrument-hero" id="siteHero"><span class="instrument-mono">THIS SITE</span><h1 id="siteDomain">Your active page</h1><span class="hero-match" id="siteMatch">Waiting for your vault</span><div class="hero-bottom"><span id="siteCount">00</span><span id="siteCountLabel">Saved accounts</span></div></div>
-      <div class="instrument-types" role="group" aria-label="Item type"><button type="button" data-item-type="login" aria-pressed="true">Logins</button><button type="button" data-item-type="card" aria-pressed="false">Cards</button><button type="button" data-item-type="identity" aria-pressed="false">Identities</button></div>
+      <div class="instrument-hero" id="siteHero"><span class="instrument-mono" data-i18n="popup_thisSiteMono">THIS SITE</span><h1 id="siteDomain" data-i18n="popup_activePage">Your active page</h1><span class="hero-match" id="siteMatch" data-i18n="popup_waitingVault">Waiting for your vault</span><div class="hero-bottom"><span id="siteCount">00</span><span id="siteCountLabel" data-i18n="popup_savedAccounts">Saved accounts</span></div></div>
+      <div class="instrument-types" role="group" data-i18n-aria-label="popup_itemType" aria-label="Item type"><button type="button" data-item-type="login" aria-pressed="true" data-i18n="popup_logins">Logins</button><button type="button" data-item-type="card" aria-pressed="false" data-i18n="popup_cards">Cards</button><button type="button" data-item-type="identity" aria-pressed="false" data-i18n="popup_identities">Identities</button></div>
       <div class="main-content" id="mainContent"><div class="loading-spinner" id="loadingSpinner"><div class="spinner"></div></div></div>
       <div class="instrument-quick"><button data-view="generate" id="quickGenerator"></button><button data-view="more" id="quickAliases"></button></div>
     </section>
-    <section id="generateView" class="instrument-view" hidden aria-label="Password generator"><div class="instrument-page-head"><span class="instrument-mono">03 / GENERATOR</span><h2>Make it hard to guess.</h2></div>
+    <section id="generateView" class="instrument-view" hidden data-i18n-aria-label="popup_passwordGenerator" aria-label="Password generator"><div class="instrument-page-head"><span class="instrument-mono" data-i18n="popup_generatorMono">03 / GENERATOR</span><h2 data-i18n="popup_makeHard">Make it hard to guess.</h2></div>
   <!-- Password generator -->
   <div class="alias-section" id="genSection">
     <div class="alias-header" id="genToggle" role="button" tabindex="0" aria-expanded="true">
-      <span>Password generator</span>
-      <span class="alias-badge" id="genBadge">Random</span>
+      <span data-i18n="popup_passwordGenerator">Password generator</span>
+      <span class="alias-badge" id="genBadge" data-i18n="popup_random">Random</span>
       <svg class="alias-header-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
     </div>
     <div class="alias-body" id="genBody">
       <div class="gen-mode">
-        <button class="gen-mode-btn active" id="genModeRandom" type="button">Random</button>
-        <button class="gen-mode-btn" id="genModePassphrase" type="button">Passphrase</button>
+        <button class="gen-mode-btn active" id="genModeRandom" type="button" data-i18n="popup_random">Random</button>
+        <button class="gen-mode-btn" id="genModePassphrase" type="button" data-i18n="popup_passphrase">Passphrase</button>
       </div>
 
       <div class="gen-output-row">
@@ -740,13 +740,13 @@
       </div>
 
       <div class="gen-actions">
-        <button class="alias-btn alias-btn-ghost" id="genRegenerate" type="button">Regenerate</button>
-        <button class="alias-btn alias-btn-primary" id="genCopy" type="button">Copy</button>
+        <button class="alias-btn alias-btn-ghost" id="genRegenerate" type="button" data-i18n="popup_regenerate">Regenerate</button>
+        <button class="alias-btn alias-btn-primary" id="genCopy" type="button" data-i18n="popup_copy">Copy</button>
       </div>
 
       <div id="genRandomOptions">
         <div class="gen-row">
-          <label class="gen-label" for="genLength">Length</label>
+          <label class="gen-label" for="genLength" data-i18n="popup_length">Length</label>
           <input type="range" id="genLength" min="8" max="64" value="20"/>
           <span class="gen-value" id="genLengthVal">20</span>
         </div>
@@ -755,51 +755,51 @@
           <label><input type="checkbox" id="genLower" checked/> a-z</label>
           <label><input type="checkbox" id="genNumbers" checked/> 0-9</label>
           <label><input type="checkbox" id="genSymbols" checked/> !@#</label>
-          <label><input type="checkbox" id="genAvoidAmbiguous"/> Avoid look-alikes</label>
+          <label><input type="checkbox" id="genAvoidAmbiguous"/> <span data-i18n="popup_avoidLookalikes">Avoid look-alikes</span></label>
         </div>
       </div>
 
       <div id="genPassphraseOptions" hidden>
         <div class="gen-row">
-          <label class="gen-label" for="genWords">Words</label>
+          <label class="gen-label" for="genWords" data-i18n="popup_words">Words</label>
           <input type="range" id="genWords" min="3" max="8" value="5"/>
           <span class="gen-value" id="genWordsVal">5</span>
         </div>
         <div class="gen-row">
-          <label class="gen-label" for="genSeparator">Separator</label>
+          <label class="gen-label" for="genSeparator" data-i18n="popup_separator">Separator</label>
           <select class="alias-select" id="genSeparator">
             <option value="-">-</option>
             <option value=".">.</option>
             <option value="_">_</option>
-            <option value=" ">space</option>
+            <option value=" " data-i18n="popup_space">space</option>
           </select>
         </div>
         <div class="gen-checks">
-          <label><input type="checkbox" id="genCapitalize"/> Capitalize</label>
-          <label><input type="checkbox" id="genIncludeNumber"/> Add a number</label>
+          <label><input type="checkbox" id="genCapitalize"/> <span data-i18n="popup_capitalize">Capitalize</span></label>
+          <label><input type="checkbox" id="genIncludeNumber"/> <span data-i18n="popup_addNumber">Add a number</span></label>
         </div>
       </div>
 
       <div class="gen-history" id="genHistory" hidden>
-        <div class="gen-history-title">Recent</div>
+        <div class="gen-history-title" data-i18n="popup_recent">Recent</div>
         <div id="genHistoryList"></div>
       </div>
     </div>
   </div>
 
-</section><section id="moreView" class="instrument-view" hidden aria-label="More"><div class="instrument-page-head"><span class="instrument-mono">04 / THIS BROWSER</span><h2>A little more control.</h2></div><button id="manageVaultBtn" class="footer-btn">Folders, tags &amp; rich items ↗</button><label class="instrument-theme-label" for="instrumentTheme">Appearance<select id="instrumentTheme"><option value="night">Night</option><option value="paper">Paper</option><option value="macchiato">Catppuccin Macchiato</option><option value="latte">Catppuccin Latte</option></select></label>  <!-- Per-site autofill settings -->
+</section><section id="moreView" class="instrument-view" hidden aria-label="More" data-i18n-aria-label="popup_navMore"><div class="instrument-page-head"><span class="instrument-mono" data-i18n="popup_thisBrowserMono">04 / THIS BROWSER</span><h2 data-i18n="popup_moreControl">A little more control.</h2></div><button id="manageVaultBtn" class="footer-btn" data-i18n="popup_manageVault">Folders, tags &amp; rich items ↗</button><label class="instrument-theme-label" for="instrumentTheme"><span data-i18n="popup_appearance">Appearance</span><select id="instrumentTheme"><option value="night" data-i18n="popup_themeNight">Night</option><option value="paper" data-i18n="popup_themePaper">Paper</option><option value="macchiato">Catppuccin Macchiato</option><option value="latte">Catppuccin Latte</option></select></label>  <!-- Per-site autofill settings -->
   <div class="alias-section" id="siteSection">
     <div class="alias-header" id="siteToggle">
-      <span>This site</span>
+      <span data-i18n="popup_thisSite">This site</span>
       <span class="alias-badge" id="siteBadge"></span>
       <svg class="alias-header-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
     </div>
     <div class="alias-body" id="siteBody" hidden>
-      <div class="alias-hint">These preferences apply only to this website.</div>
+      <div class="alias-hint" data-i18n="popup_sitePrefsHint">These preferences apply only to this website.</div>
       <div class="gen-checks">
-        <label><input type="checkbox" id="siteAutoFill"/> Auto-fill on page load</label>
-        <label><input type="checkbox" id="siteNeverAutofill"/> Never autofill here</label>
-        <label><input type="checkbox" id="siteNeverSave"/> Never save logins here</label>
+        <label><input type="checkbox" id="siteAutoFill"/> <span data-i18n="popup_autoFillOnLoad">Auto-fill on page load</span></label>
+        <label><input type="checkbox" id="siteNeverAutofill"/> <span data-i18n="popup_neverAutofill">Never autofill here</span></label>
+        <label><input type="checkbox" id="siteNeverSave"/> <span data-i18n="popup_neverSave">Never save logins here</span></label>
       </div>
       <div class="alias-status" id="siteStatus"></div>
     </div>
@@ -808,35 +808,35 @@
   <!-- Email alias providers -->
   <div class="alias-section" id="aliasSection">
     <div class="alias-header" id="aliasToggle">
-      <span>Email aliases</span>
-      <span class="alias-badge" id="aliasBadge">Off</span>
+      <span data-i18n="popup_emailAliases">Email aliases</span>
+      <span class="alias-badge" id="aliasBadge" data-i18n="popup_off">Off</span>
       <svg class="alias-header-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
     </div>
     <div class="alias-body" id="aliasBody" hidden>
-      <div class="alias-hint">
+      <div class="alias-hint" data-i18n="popup_aliasHint">
         Mint a throwaway address with the password generator, so sites never
         see your real email. Your token stays in this browser and is sent only
         to the provider you pick.
       </div>
       <div>
-        <div class="alias-field-label">Provider</div>
+        <div class="alias-field-label" data-i18n="popup_provider">Provider</div>
         <select class="alias-select" id="aliasProvider">
-          <option value="">None</option>
+          <option value="" data-i18n="popup_none">None</option>
           <option value="addyio">addy.io</option>
           <option value="simplelogin">SimpleLogin</option>
           <option value="relay">Firefox Relay</option>
         </select>
       </div>
       <div id="aliasConfigRows" hidden>
-        <div class="alias-field-label" id="aliasKeyLabel">API token</div>
+        <div class="alias-field-label" id="aliasKeyLabel" data-i18n="popup_apiToken">API token</div>
         <input class="alias-input" id="aliasKey" type="password" placeholder="" autocomplete="off"/>
-        <div class="alias-field-label" style="margin-top:8px">Server (optional, for self-hosted)</div>
-        <input class="alias-input" id="aliasBase" type="url" placeholder="Official server" autocomplete="off"/>
+        <div class="alias-field-label" style="margin-top:8px" data-i18n="popup_serverOptional">Server (optional, for self-hosted)</div>
+        <input class="alias-input" id="aliasBase" type="url" data-i18n-placeholder="popup_officialServer" placeholder="Official server" autocomplete="off"/>
         <div class="alias-hint" id="aliasKeyHint" style="margin-top:4px"></div>
       </div>
       <div class="alias-actions" id="aliasActions" hidden>
-        <button class="alias-btn alias-btn-primary" id="aliasSave">Connect</button>
-        <button class="alias-btn alias-btn-ghost" id="aliasDisconnect">Disconnect</button>
+        <button class="alias-btn alias-btn-primary" id="aliasSave" data-i18n="popup_connect">Connect</button>
+        <button class="alias-btn alias-btn-ghost" id="aliasDisconnect" data-i18n="popup_disconnect">Disconnect</button>
       </div>
       <div class="alias-status" id="aliasStatus"></div>
     </div>
@@ -848,15 +848,15 @@
       <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor">
         <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" />
       </svg>
-      Open Vault
+      <span data-i18n="popup_openVault">Open Vault</span>
     </button>
     <button class="footer-btn" id="settingsBtn">
       <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor">
         <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
       </svg>
-      Settings
+      <span data-i18n="popup_settings">Settings</span>
     </button>
   </div>
 
-</section></main><nav class="instrument-dock" aria-label="Extension navigation"><button data-view="site" aria-current="page" id="navSite"></button><button data-view="search" id="navSearch"></button><button data-view="generate" id="navGenerate"></button><button data-view="more" id="navMore"></button></nav>
+</section></main><nav class="instrument-dock" data-i18n-aria-label="popup_extensionNav" aria-label="Extension navigation"><button data-view="site" aria-current="page" id="navSite"></button><button data-view="search" id="navSearch"></button><button data-view="generate" id="navGenerate"></button><button data-view="more" id="navMore"></button></nav>
 <script src="../shared/browser-polyfill.js"></script><script src="../shared/autofill-utils.js"></script><script src="../shared/instrument-ui.js"></script><script src="wordlist.js"></script><script src="popup.js"></script></body></html>

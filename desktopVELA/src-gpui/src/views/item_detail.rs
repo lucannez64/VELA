@@ -21,6 +21,7 @@ use crate::animation;
 use crate::background::GuardedSpawn;
 use crate::favicon_ui::{self, FaviconCache};
 use crate::fonts;
+use crate::i18n::{t, tf, Key};
 use crate::icon::icon;
 use crate::theme::Palette;
 
@@ -39,11 +40,30 @@ fn type_icon_name(item_type: ItemType) -> &'static str {
 /// with no word-splitting) used in "Zero-Knowledge {type}".
 fn type_label(item_type: ItemType) -> &'static str {
     match item_type {
-        ItemType::Login => "LOGIN",
-        ItemType::CreditCard => "CREDITCARD",
-        ItemType::SecureNote => "SECURENOTE",
-        ItemType::Passkey => "PASSKEY",
-        _ => "ITEM",
+        ItemType::Login => t(Key::TypeLogin),
+        ItemType::CreditCard => t(Key::TypeCreditCard),
+        ItemType::SecureNote => t(Key::TypeSecureNote),
+        ItemType::Passkey => t(Key::TypePasskey),
+        _ => t(Key::TypeItem),
+    }
+}
+
+/// Maps the stable English field keys (which drive reveal/copy logic) to the
+/// label shown to the user. Unknown labels (rich custom fields) pass through.
+fn field_label(label: &'static str) -> &'static str {
+    match label {
+        "USERNAME" => t(Key::FieldUsername),
+        "PASSWORD" => t(Key::FieldPassword),
+        "CARDHOLDER NAME" => t(Key::FieldCardholderName),
+        "CARD NUMBER" => t(Key::FieldCardNumber),
+        "EXPIRY" => t(Key::FieldExpiry),
+        "CVV" => t(Key::FieldCvv),
+        "PIN" => t(Key::FieldPin),
+        "WEBSITE" => t(Key::FieldWebsiteUpper),
+        "SECURE NOTE" => t(Key::FieldSecureNote),
+        "FOLDER" => t(Key::FieldFolder),
+        "TAGS" => t(Key::FieldTags),
+        _ => label,
     }
 }
 
@@ -256,12 +276,13 @@ impl ItemDetail {
             .await
             .unwrap_or_else(|e| {
                 tracing::error!("save favorite task failed: {e}");
-                Err("Saving the item failed unexpectedly".to_string())
+                Err(t(Key::ErrorSaveItem).to_string())
             });
             if let Err(e) = result {
                 tracing::warn!("Failed to save favorite: {e}");
                 this.update(cx, |this, cx| {
-                    this.error = Some(format!("Failed to save favorite: {e}").into());
+                    this.error =
+                        Some(tf(Key::ErrorSaveFavorite, &[("error", &e.to_string())]).into());
                     cx.notify();
                 })
                 .ok();
@@ -283,12 +304,15 @@ impl ItemDetail {
                     vela_desktop_core::commands::vault::delete_item(&app_state, &id).await
                 })
                 .await
-                .unwrap_or_else(|| Err("Deleting the item failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(t(Key::ErrorDeleteItem).to_string()));
             this.update(cx, |this, cx| {
                 this.deleting = false;
                 match result {
                     Ok(()) => cx.emit(ItemDetailEvent::Deleted),
-                    Err(e) => this.error = Some(format!("Failed to delete item: {e}").into()),
+                    Err(e) => {
+                        this.error =
+                            Some(tf(Key::ErrorDeleteItemMsg, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -483,7 +507,7 @@ impl Render for ItemDetail {
         {
             fields = fields.child(rich_value(
                 "identity-name".into(),
-                "Name".into(),
+                t(Key::FieldName).into(),
                 format!("{first_name} {last_name}"),
                 false,
                 false,
@@ -493,7 +517,7 @@ impl Render for ItemDetail {
             ));
             fields = fields.child(rich_value(
                 "identity-number".into(),
-                "Identity number / SSN".into(),
+                t(Key::FieldIdentitySsn).into(),
                 ssn.clone(),
                 true,
                 self.revealed_rich.contains("identity-number"),
@@ -508,9 +532,8 @@ impl Render for ItemDetail {
                     field.kind,
                     vela_desktop_core::rich_items::CustomFieldType::Unknown(_)
                 ) {
-                    fields = fields.child(
-                        div().child(format!("{} — unsupported field preserved", field.label)),
-                    );
+                    fields = fields
+                        .child(div().child(tf(Key::UnsupportedField, &[("label", &field.label)])));
                     continue;
                 }
                 let id = field.id.to_string();
@@ -536,7 +559,7 @@ impl Render for ItemDetail {
             for url in urls {
                 fields = fields.child(rich_value(
                     url.id.to_string(),
-                    format!("Additional site ({:?})", url.match_mode),
+                    format!("{} ({:?})", t(Key::AdditionalSite), url.match_mode),
                     url.url.clone(),
                     false,
                     false,
@@ -548,12 +571,12 @@ impl Render for ItemDetail {
         }
         if let Some(details) = &rich.identity_details {
             for (label, value) in [
-                ("Middle name", &details.middle_name),
-                ("Preferred name", &details.preferred_name),
-                ("Email", &details.email),
-                ("Phone", &details.phone),
-                ("Company", &details.company),
-                ("Job title", &details.job_title),
+                (t(Key::FieldMiddleName), &details.middle_name),
+                (t(Key::FieldPreferredName), &details.preferred_name),
+                (t(Key::FieldEmail), &details.email),
+                (t(Key::FieldPhone), &details.phone),
+                (t(Key::FieldCompany), &details.company),
+                (t(Key::FieldJobTitle), &details.job_title),
             ] {
                 if let Some(value) = value {
                     fields = fields.child(rich_value(
@@ -583,7 +606,7 @@ impl Render for ItemDetail {
                 .join("\n");
                 fields = fields.child(rich_value(
                     a.id.to_string(),
-                    a.label.clone().unwrap_or_else(|| "Address".into()),
+                    a.label.clone().unwrap_or_else(|| t(Key::Address).into()),
                     value,
                     false,
                     false,
@@ -596,7 +619,7 @@ impl Render for ItemDetail {
         if let Some(notes) = item.notes() {
             fields = fields.child(note_card(
                 &palette,
-                "ADDITIONAL NOTES",
+                t(Key::AdditionalNotes),
                 notes,
                 None,
                 false,
@@ -631,7 +654,7 @@ impl Render for ItemDetail {
                                     .text_color(palette.outline)
                                     .child(fonts::tracked_text("TOTP (2FA)", px(10.), 0.2))
                                     .child(
-                                        fonts::tracked_text("ACTIVE", px(10.), 0.2)
+                                        fonts::tracked_text(t(Key::ActiveUpper), px(10.), 0.2)
                                             .text_color(palette.primary)
                                             .font_weight(gpui::FontWeight::BOLD),
                                     ),
@@ -641,7 +664,10 @@ impl Render for ItemDetail {
                                     .font_family(fonts::MONO)
                                     .text_xs()
                                     .text_color(palette.outline)
-                                    .child(format!("EXPIRES IN {}S", self.totp_remaining)),
+                                    .child(tf(
+                                        Key::ExpiresInSeconds,
+                                        &[("seconds", &self.totp_remaining.to_string())],
+                                    )),
                             ),
                     )
                     .child(
@@ -773,7 +799,7 @@ impl Render for ItemDetail {
                                             .rounded_sm()
                                             .bg(palette.secondary)
                                             .text_color(palette.on_secondary)
-                                            .child(fonts::tracked_text("SECURE", px(10.), 0.1).text_size(px(10.)).font_weight(gpui::FontWeight::BOLD)),
+                                            .child(fonts::tracked_text(t(Key::SecureBadge), px(10.), 0.1).text_size(px(10.)).font_weight(gpui::FontWeight::BOLD)),
                                     ),
                             )
                             .child(
@@ -799,7 +825,7 @@ impl Render for ItemDetail {
                                             .child(div().w(px(8.)).h(px(8.)).rounded_full().bg(palette.primary))
                                             .child(
                                                 fonts::tracked_text(
-                                                    &format!("ZERO-KNOWLEDGE {}", type_label(item.item_type())),
+                                                    &tf(Key::ZeroKnowledgeType, &[("type", type_label(item.item_type()))]),
                                                     px(12.),
                                                     0.05,
                                                 )
@@ -817,7 +843,7 @@ impl Render for ItemDetail {
                                                         .bg(gpui::Hsla { a: 0.2, ..palette.secondary })
                                                         .text_color(palette.secondary)
                                                         .child(
-                                                            fonts::tracked_text("Shared with you · Read-only", px(10.), 0.1)
+                                                            fonts::tracked_text(t(Key::SharedWithYouReadOnly), px(10.), 0.1)
                                                                 .text_size(px(10.))
                                                                 .font_family(fonts::LABEL)
                                                                 .font_weight(gpui::FontWeight::BOLD),
@@ -889,7 +915,7 @@ impl Render for ItemDetail {
                                         .text_sm()
                                         .cursor_pointer()
                                         .child(icon("share", px(16.), palette.on_primary))
-                                        .child("Share Access")
+                                        .child(t(Key::ShareAccess))
                                         .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
                                             cx.emit(ItemDetailEvent::ShareRequested(this.item.id().to_string()));
                                         })),
@@ -957,13 +983,13 @@ fn delete_confirm_modal(
                         .font_weight(gpui::FontWeight::BOLD)
                         .text_lg()
                         .text_color(palette.on_surface)
-                        .child("Delete this item?"),
+                        .child(t(Key::DeleteThisItem)),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("This can't be undone."),
+                        .child(t(Key::CantBeUndone)),
                 )
                 .when_some(error, |el, error| {
                     el.child(div().text_sm().text_color(palette.error).child(error))
@@ -984,7 +1010,7 @@ fn delete_confirm_modal(
                                 .items_center()
                                 .justify_center()
                                 .cursor_pointer()
-                                .child("Cancel")
+                                .child(t(Key::Cancel))
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(|this, _, _, cx| {
@@ -1006,7 +1032,11 @@ fn delete_confirm_modal(
                                 .items_center()
                                 .justify_center()
                                 .cursor_pointer()
-                                .child(if deleting { "Deleting…" } else { "Delete" })
+                                .child(if deleting {
+                                    t(Key::Deleting)
+                                } else {
+                                    t(Key::Delete)
+                                })
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(|this, _, _, cx| {
@@ -1054,7 +1084,7 @@ fn footer(
                 .text_color(palette.error)
                 .cursor_pointer()
                 .child(icon("delete", px(16.), palette.error))
-                .child(div().ml_2().child("Delete"))
+                .child(div().ml_2().child(t(Key::Delete)))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, _, cx| {
@@ -1070,14 +1100,14 @@ fn footer(
                 .gap_8()
                 .child(footer_stat(
                     palette,
-                    "LAST MODIFIED",
+                    t(Key::LastModified),
                     updated_text,
                     palette.on_surface,
                     false,
                 ))
                 .child(footer_stat(
                     palette,
-                    "ENCRYPTION",
+                    t(Key::Encryption),
                     "AES-256-GCM".to_string(),
                     palette.secondary,
                     true,
@@ -1201,7 +1231,15 @@ fn field_card(
     cx: &mut Context<ItemDetail>,
 ) -> impl IntoElement {
     field_card_inner(
-        palette, label, label, value, copy_value, None, mono, window, cx,
+        palette,
+        label,
+        field_label(label),
+        value,
+        copy_value,
+        None,
+        mono,
+        window,
+        cx,
     )
 }
 
@@ -1217,7 +1255,7 @@ fn field_card_with_reveal(
     field_card_inner(
         palette,
         label,
-        label,
+        field_label(label),
         display_value,
         copy_value,
         Some(revealed),

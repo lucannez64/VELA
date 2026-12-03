@@ -21,9 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vela.android.R
 import com.vela.android.autofill.BrowserAllowlist
 import com.vela.android.autofill.InstalledApps
 import com.vela.android.autofill.TrustedBrowsers
@@ -57,15 +59,14 @@ fun TrustedBrowsersSection() {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            "Browsers",
+            stringResource(R.string.trusted_browsers_title),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = VelaColors.TextPrimary,
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            "A browser is believed when it says which site it is showing. Any app can "
-                + "claim to be on paypal.com, so only browsers VELA can identify are trusted.",
+            stringResource(R.string.trusted_browsers_intro),
             fontSize = 12.sp,
             color = VelaColors.TextMuted,
         )
@@ -77,9 +78,9 @@ fun TrustedBrowsersSection() {
         }
 
         when {
-            browsers == null -> Text("Loading…", fontSize = 13.sp, color = VelaColors.TextMuted)
+            browsers == null -> Text(stringResource(R.string.trusted_browsers_loading), fontSize = 13.sp, color = VelaColors.TextMuted)
             browsers!!.isEmpty() ->
-                Text("No browsers installed", fontSize = 13.sp, color = VelaColors.TextMuted)
+                Text(stringResource(R.string.trusted_browsers_none), fontSize = 13.sp, color = VelaColors.TextMuted)
             else -> for (entry in browsers!!) {
                 key(entry.packageName) {
                     BrowserRow(
@@ -91,8 +92,7 @@ fun TrustedBrowsersSection() {
                                 if (store.trust(entry.packageName)) {
                                     error = null
                                 } else {
-                                    error = "Couldn't read ${entry.label}'s signing key, so it " +
-                                        "can't be identified later. Not trusted."
+                                    error = context.getString(R.string.trusted_browsers_sign_error, entry.label)
                                 }
                             } else {
                                 store.revoke(entry.packageName)
@@ -132,7 +132,7 @@ private fun BrowserRow(
             // to flip switches they do not need to read.
             Icon(
                 Icons.Filled.Lock,
-                "Verified by VELA",
+                stringResource(R.string.trusted_browsers_verified),
                 tint = VelaColors.Green,
                 modifier = Modifier.size(16.dp),
             )

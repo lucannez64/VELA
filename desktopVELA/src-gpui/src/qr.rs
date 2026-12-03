@@ -27,7 +27,12 @@ pub fn render_qr_image(data: &str, scale: u32) -> Option<Image> {
     {
         use image::ImageEncoder;
         image::codecs::png::PngEncoder::new(&mut png_bytes)
-            .write_image(buffer.as_raw(), img_size, img_size, image::ExtendedColorType::Rgba8)
+            .write_image(
+                buffer.as_raw(),
+                img_size,
+                img_size,
+                image::ExtendedColorType::Rgba8,
+            )
             .ok()?;
     }
 
@@ -40,7 +45,8 @@ fn build_pixel_buffer(colors: &[Color], width: usize, scale: u32) -> image::Rgba
     let img_modules = width as u32 + MARGIN_MODULES * 2;
     let img_size = img_modules * scale;
 
-    let mut buffer = image::RgbaImage::from_pixel(img_size, img_size, image::Rgba([255, 255, 255, 255]));
+    let mut buffer =
+        image::RgbaImage::from_pixel(img_size, img_size, image::Rgba([255, 255, 255, 255]));
 
     for y in 0..width {
         for x in 0..width {

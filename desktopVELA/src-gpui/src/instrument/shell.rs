@@ -19,19 +19,20 @@ use vela_desktop_core::AppState;
 
 use super::analysis::{analyze, Analysis, Kind};
 use super::generator::GenState;
+use super::icons::icon;
 use super::{alpha, anim_id, mono, ms, stagger, tokens, Tok};
 use crate::background::GuardedSpawn;
 use crate::fonts;
-use super::icons::icon;
+use crate::i18n::{t as tr, tf, Key};
 use crate::theme::{ActiveTheme, ThemeId};
 use crate::views::add_item_modal::{AddItemModal, AddItemModalEvent};
 use crate::views::app_shell::AppShellEvent;
 use crate::views::audit_log_screen::AuditLogScreen;
 use crate::views::breach_monitor_screen::BreachMonitorScreen;
 use crate::views::devices_screen::DevicesScreen;
+use crate::views::organization_panel::{OrganizationPanel, OrganizationPanelEvent};
 use crate::views::settings_screen::{SettingsScreen, SettingsScreenEvent};
 use crate::views::sharing_screen::SharingScreen;
-use crate::views::organization_panel::{OrganizationPanel, OrganizationPanelEvent};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum View {
@@ -62,9 +63,9 @@ pub enum Sort {
 impl Sort {
     pub fn label(self) -> &'static str {
         match self {
-            Sort::Recent => "Recently changed",
-            Sort::Name => "Name",
-            Sort::Weakest => "Weakest first",
+            Sort::Recent => tr(Key::SortRecent),
+            Sort::Name => tr(Key::SortName),
+            Sort::Weakest => tr(Key::SortWeakest),
         }
     }
     pub(super) fn next(self) -> Self {
@@ -135,7 +136,8 @@ impl EventEmitter<AppShellEvent> for InstrumentShell {}
 
 impl InstrumentShell {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
-        cx.observe_global::<ActiveTheme>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<ActiveTheme>(|_, cx| cx.notify())
+            .detach();
         cx.observe_global::<crate::host::VaultItemsVersion>(|this: &mut Self, cx| this.reload(cx))
             .detach();
         let search = cx.new(|cx| EditableTextState::new(StringStorage::default(), cx));
@@ -147,17 +149,19 @@ impl InstrumentShell {
             cx.notify();
         });
         let organization_panel = cx.new(|cx| OrganizationPanel::new_header(app_state.clone(), cx));
-        let organization_sub = cx.subscribe(&organization_panel, |this: &mut Self, _, event, cx| {
-            match event {
-                OrganizationPanelEvent::Filter => {
-                    this.refresh_rows(cx);
-                    this.select(None, cx);
-                    this.list_scroll.scroll_to_item(0, gpui::ScrollStrategy::Top);
+        let organization_sub =
+            cx.subscribe(&organization_panel, |this: &mut Self, _, event, cx| {
+                match event {
+                    OrganizationPanelEvent::Filter => {
+                        this.refresh_rows(cx);
+                        this.select(None, cx);
+                        this.list_scroll
+                            .scroll_to_item(0, gpui::ScrollStrategy::Top);
+                    }
+                    OrganizationPanelEvent::Changed => this.reload(cx),
                 }
-                OrganizationPanelEvent::Changed => this.reload(cx),
-            }
-            cx.notify();
-        });
+                cx.notify();
+            });
         let demo = cx.has_global::<crate::demo::DemoMode>();
         let sync_scheduler = if demo {
             cx.spawn(async |_, _| {})
@@ -170,7 +174,11 @@ impl InstrumentShell {
             Self::start_recovery_reminder(app_state.clone(), cx)
         };
         let profile_name = if demo { "Alex Demo" } else { "VELA account" }.to_string();
-        let profile_id = if demo { "alex@example.test".to_string() } else { app_state.store.load_user_id().unwrap_or_default() };
+        let profile_id = if demo {
+            "alex@example.test".to_string()
+        } else {
+            app_state.store.load_user_id().unwrap_or_default()
+        };
         let mut this = Self {
             app_state,
             view: View::Overview,
@@ -239,9 +247,10 @@ impl InstrumentShell {
                         this.loaded = true;
                         // Re-read the selected item's secret after edits, and
                         // conceal any value that was previously revealed.
-                        let selected = this.selected.clone().filter(|id| {
-                            this.items.iter().any(|item| item.id() == id)
-                        });
+                        let selected = this
+                            .selected
+                            .clone()
+                            .filter(|id| this.items.iter().any(|item| item.id() == id));
                         this.select(None, cx);
                         if selected.is_some() {
                             this.select(selected, cx);
@@ -444,10 +453,14 @@ impl InstrumentShell {
     }
 
     pub(super) fn edit_selected(&mut self, cx: &mut Context<Self>) {
-        let Some((_, item)) = self.selected_item() else { return };
+        let Some((_, item)) = self.selected_item() else {
+            return;
+        };
         // The generic editor cannot represent a passkey (saving would replace
         // it with a login) and received shares are read-only.
-        if matches!(item, VaultItem::Passkey { .. }) || item.is_received_share() { return; }
+        if matches!(item, VaultItem::Passkey { .. }) || item.is_received_share() {
+            return;
+        }
         let item = item.clone();
         let modal = cx.new({
             let s = self.app_state.clone();
@@ -460,7 +473,10 @@ impl InstrumentShell {
         let sub = cx.subscribe(&modal, |this, _, event, cx| {
             this.modal = None;
             this._modal_subscription = None;
-            if matches!(event, AddItemModalEvent::Created | AddItemModalEvent::Updated) {
+            if matches!(
+                event,
+                AddItemModalEvent::Created | AddItemModalEvent::Updated
+            ) {
                 this.reload(cx);
             }
             cx.notify();
@@ -473,7 +489,9 @@ impl InstrumentShell {
     }
 
     pub(super) fn toggle_favorite(&mut self, cx: &mut Context<Self>) {
-        let Some((_, item)) = self.selected_item() else { return };
+        let Some((_, item)) = self.selected_item() else {
+            return;
+        };
         let updated = item.clone().with_favorite(!item.favorite());
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
@@ -484,7 +502,7 @@ impl InstrumentShell {
             .await
             .unwrap_or_else(|e| {
                 tracing::error!("save favorite task failed: {e}");
-                Err("Saving the item failed unexpectedly".into())
+                Err(tr(Key::ErrorSaveItem).into())
             });
             this.update(cx, |this, cx| match result {
                 Ok(_) => this.reload(cx),
@@ -501,7 +519,9 @@ impl InstrumentShell {
             cx.notify();
             return;
         }
-        let Some((_, item)) = self.selected_item() else { return };
+        let Some((_, item)) = self.selected_item() else {
+            return;
+        };
         let (id, name) = (item.id().to_string(), item.name().to_string());
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
@@ -510,12 +530,16 @@ impl InstrumentShell {
                     vela_desktop_core::commands::vault::delete_item(&app_state, &id).await
                 })
                 .await
-                .unwrap_or_else(|| Err("Deleting the item failed unexpectedly".into()));
+                .unwrap_or_else(|| Err(tr(Key::ErrorDeleteItem).into()));
             this.update(cx, |this, cx| match result {
                 Ok(()) => {
                     this.select(None, cx);
                     this.reload(cx);
-                    crate::toast::show(cx, format!("{name} deleted"), crate::toast::ToastKind::Info);
+                    crate::toast::show(
+                        cx,
+                        tf(Key::ItemDeleted, &[("name", &name)]),
+                        crate::toast::ToastKind::Info,
+                    );
                 }
                 Err(e) => crate::toast::show(cx, e, crate::toast::ToastKind::Error),
             })
@@ -525,8 +549,12 @@ impl InstrumentShell {
     }
 
     pub(super) fn share_selected(&mut self, cx: &mut Context<Self>) {
-        let Some((_, item)) = self.selected_item() else { return };
-        if matches!(item, VaultItem::Passkey { .. }) || item.is_received_share() { return; }
+        let Some((_, item)) = self.selected_item() else {
+            return;
+        };
+        if matches!(item, VaultItem::Passkey { .. }) || item.is_received_share() {
+            return;
+        }
         let id = item.id().to_string();
         self.set_view(View::Sharing, cx);
         if let Some(Embedded::Sharing(sharing)) = &self.embedded {
@@ -537,7 +565,7 @@ impl InstrumentShell {
     pub(super) fn lock(&mut self, cx: &mut Context<Self>) {
         vela_desktop_core::commands::session::lock_session(&self.app_state);
         crate::clipboard::clear(cx);
-        crate::toast::show(cx, "Session locked", crate::toast::ToastKind::Info);
+        crate::toast::show(cx, tr(Key::SessionLocked), crate::toast::ToastKind::Info);
         cx.emit(AppShellEvent::Locked);
     }
 
@@ -545,7 +573,9 @@ impl InstrumentShell {
         let app_state = self.app_state.clone();
         if let Ok(mut settings) = vela_desktop_core::commands::settings::get_settings(&app_state) {
             settings.theme = id.to_setting();
-            if let Err(e) = vela_desktop_core::commands::settings::update_settings(&app_state, settings) {
+            if let Err(e) =
+                vela_desktop_core::commands::settings::update_settings(&app_state, settings)
+            {
                 tracing::warn!("Could not save theme: {e}");
             }
         }
@@ -600,7 +630,12 @@ pub(super) fn wide_rail(window: &Window) -> bool {
     f32::from(window.viewport_size().width) >= 1240.
 }
 
-pub(crate) fn pill(id: impl Into<SharedString>, label: impl Into<SharedString>, primary: bool, t: &Tok) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn pill(
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    primary: bool,
+    t: &Tok,
+) -> gpui::Stateful<gpui::Div> {
     let id: SharedString = id.into();
     let base = div()
         .id(gpui::ElementId::Name(id.clone()))
@@ -617,7 +652,9 @@ pub(crate) fn pill(id: impl Into<SharedString>, label: impl Into<SharedString>, 
         .font_weight(FontWeight::MEDIUM)
         .child(label.into());
     if primary {
-        base.bg(t.primary_bg).text_color(t.primary_fg).hover(|s| s.opacity(0.9))
+        base.bg(t.primary_bg)
+            .text_color(t.primary_fg)
+            .hover(|s| s.opacity(0.9))
     } else {
         let hover = t.panel2;
         base.bg(t.panel)
@@ -628,7 +665,11 @@ pub(crate) fn pill(id: impl Into<SharedString>, label: impl Into<SharedString>, 
     }
 }
 
-pub(crate) fn icon_btn(id: impl Into<SharedString>, name: &'static str, t: &Tok) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn icon_btn(
+    id: impl Into<SharedString>,
+    name: &'static str,
+    t: &Tok,
+) -> gpui::Stateful<gpui::Div> {
     let id: SharedString = id.into();
     let hover = t.panel2;
     div()
@@ -705,7 +746,12 @@ impl InstrumentShell {
         let ro = self.risk_only;
         let group = |label: &'static str, t: &Tok| {
             div()
-                .when(wide, |d| d.px(px(10.)).pt(px(14.)).pb(px(8.)).child(mono(label, t.faint)))
+                .when(wide, |d| {
+                    d.px(px(10.))
+                        .pt(px(14.))
+                        .pb(px(8.))
+                        .child(mono(label, t.faint))
+                })
                 .when(!wide, |d| d.h(px(14.)))
         };
         let brand_style = super::dot_matrix::DotStyle::new(4.2, t.text).gradient(t.grad);
@@ -721,43 +767,150 @@ impl InstrumentShell {
             .border_color(t.line)
             .rounded(px(22.))
             .px(px(12.))
-            .pt(px(if wide {18.} else {4.}))
+            .pt(px(if wide { 18. } else { 4. }))
             .pb(px(12.))
             .when(!wide, |d| d.items_center())
-            .when(wide, |el|el.child(
+            .when(wide, |el| {
+                el.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .px(px(8.))
+                        .pb(px(10.))
+                        .child(super::dot_matrix::dot_text("V", brand_style))
+                        .when(wide, |d| {
+                            d.child(super::dot_matrix::dot_text(
+                                "VELA",
+                                super::dot_matrix::DotStyle::new(3.2, t.text),
+                            ))
+                            .child(div().flex_1())
+                        }),
+                )
+            })
+            .when(wide, |el| el.child(group(tr(Key::NavGroupVault), t)))
+            .child(self.nav_row(
+                "nav-overview",
+                "grid_view",
+                tr(Key::NavOverview),
+                None,
+                v == View::Overview,
+                wide,
+                t,
+                |s, cx| s.set_view(View::Overview, cx),
+                cx,
+            ))
+            .child(self.nav_row(
+                "nav-all",
+                "vault",
+                tr(Key::NavAllItems),
+                Some((total, false)),
+                v == View::Vault && lk == ListKind::All && !ro,
+                wide,
+                t,
+                |s, cx| s.open_list(ListKind::All, false, cx),
+                cx,
+            ))
+            .child(self.nav_row(
+                "nav-favs",
+                "star",
+                tr(Key::Favourites),
+                Some((favs, false)),
+                v == View::Vault && lk == ListKind::Favorites,
+                wide,
+                t,
+                |s, cx| s.open_list(ListKind::Favorites, false, cx),
+                cx,
+            ))
+            .child(group(tr(Key::NavGroupSecurity), t))
+            .child(self.nav_row(
+                "nav-risk",
+                "shield",
+                tr(Key::NeedsAttention),
+                (risk > 0).then_some((risk, true)),
+                v == View::Vault && ro,
+                wide,
+                t,
+                |s, cx| s.open_list(ListKind::All, true, cx),
+                cx,
+            ))
+            .child(self.nav_row(
+                "nav-gen",
+                "casino",
+                tr(Key::GenTitle),
+                None,
+                false,
+                wide,
+                t,
+                |s, cx| s.open_generator(cx),
+                cx,
+            ))
+            .child(self.nav_row(
+                "nav-sharing",
+                "share",
+                tr(Key::NavSharing),
+                None,
+                v == View::Sharing,
+                wide,
+                t,
+                |s, cx| s.set_view(View::Sharing, cx),
+                cx,
+            ))
+            .child(group(tr(Key::NavGroupDevice), t))
+            .child(self.nav_row(
+                "nav-devices",
+                "devices",
+                tr(Key::NavDevices),
+                None,
+                v == View::Devices,
+                wide,
+                t,
+                |s, cx| s.set_view(View::Devices, cx),
+                cx,
+            ))
+            .child(self.nav_row(
+                "nav-activity",
+                "history",
+                tr(Key::NavActivity),
+                None,
+                v == View::Activity,
+                wide,
+                t,
+                |s, cx| s.set_view(View::Activity, cx),
+                cx,
+            ))
+            .child(self.nav_row(
+                "nav-settings",
+                "settings",
+                tr(Key::NavSettings),
+                None,
+                v == View::Settings,
+                wide,
+                t,
+                |s, cx| s.set_view(View::Settings, cx),
+                cx,
+            ))
+            .child(div().flex_1())
+            .child(
                 div()
+                    .id("rail-profile")
+                    .debug_selector(|| "rail-profile".into())
                     .flex()
                     .items_center()
                     .gap(px(10.))
-                    .px(px(8.))
-                    .pb(px(10.))
-                    .child(super::dot_matrix::dot_text("V", brand_style))
-                    .when(wide, |d| {
-                        d.child(super::dot_matrix::dot_text(
-                            "VELA",
-                            super::dot_matrix::DotStyle::new(3.2, t.text),
-                        ))
-                        .child(div().flex_1())
-                    }),
-            ))
-            .when(wide, |el|el.child(group("01 / Vault", t)))
-            .child(self.nav_row("nav-overview", "grid_view", "Overview", None, v == View::Overview, wide, t, |s, cx| s.set_view(View::Overview, cx), cx))
-            .child(self.nav_row("nav-all", "vault", "All items", Some((total, false)), v == View::Vault && lk == ListKind::All && !ro, wide, t, |s, cx| s.open_list(ListKind::All, false, cx), cx))
-            .child(self.nav_row("nav-favs", "star", "Favourites", Some((favs, false)), v == View::Vault && lk == ListKind::Favorites, wide, t, |s, cx| s.open_list(ListKind::Favorites, false, cx), cx))
-            .child(group("02 / Security", t))
-            .child(self.nav_row("nav-risk", "shield", "Needs attention", (risk > 0).then_some((risk, true)), v == View::Vault && ro, wide, t, |s, cx| s.open_list(ListKind::All, true, cx), cx))
-            .child(self.nav_row("nav-gen", "casino", "Generator", None, false, wide, t, |s, cx| s.open_generator(cx), cx))
-            .child(self.nav_row("nav-sharing", "share", "Sharing", None, v == View::Sharing, wide, t, |s, cx| s.set_view(View::Sharing, cx), cx))
-            .child(group("03 / This device", t))
-            .child(self.nav_row("nav-devices", "devices", "Devices", None, v == View::Devices, wide, t, |s, cx| s.set_view(View::Devices, cx), cx))
-            .child(self.nav_row("nav-activity", "history", "Activity", None, v == View::Activity, wide, t, |s, cx| s.set_view(View::Activity, cx), cx))
-            .child(self.nav_row("nav-settings", "settings", "Settings", None, v == View::Settings, wide, t, |s, cx| s.set_view(View::Settings, cx), cx))
-            .child(div().flex_1())
-            .child(div().id("rail-profile").debug_selector(||"rail-profile".into())
-                .flex().items_center().gap(px(10.)).py(px(10.)).cursor_pointer()
-                .child(super::avatar(&self.profile_name,32.,t))
-                .when(wide, |el|el.child(div().min_w_0().child(div().text_size(px(12.)).child(self.profile_name.clone())).child(mono("This device",t.faint))))
-                .on_click(cx.listener(|this,_,_,cx|this.set_view(View::Profile,cx))))
+                    .py(px(10.))
+                    .cursor_pointer()
+                    .child(super::avatar(&self.profile_name, 32., t))
+                    .when(wide, |el| {
+                        el.child(
+                            div()
+                                .min_w_0()
+                                .child(div().text_size(px(12.)).child(self.profile_name.clone()))
+                                .child(mono(tr(Key::ThisDevice), t.faint)),
+                        )
+                    })
+                    .on_click(cx.listener(|this, _, _, cx| this.set_view(View::Profile, cx))),
+            )
             .child(
                 div()
                     .id("instrument-lock")
@@ -780,7 +933,7 @@ impl InstrumentShell {
                         move |s| s.bg(c)
                     })
                     .child(icon("lock", px(17.), t.text))
-                    .when(wide, |d| d.child("Lock vault"))
+                    .when(wide, |d| d.child(tr(Key::LockVault)))
                     .on_click(cx.listener(|this, _, _, cx| this.lock(cx))),
             )
     }
@@ -813,7 +966,7 @@ impl InstrumentShell {
                     .child(
                         text_input("instrument-search")
                             .state(self.search.downgrade())
-                            .placeholder("Search logins, cards, notes…")
+                            .placeholder(tr(Key::SearchLoginsCardsNotes))
                             .placeholder_color(t.muted)
                             .caret_blink_interval_500ms()
                             .text_color(t.text)
@@ -859,26 +1012,30 @@ impl InstrumentShell {
                                     gpui::Animation::new(ms(3600)),
                                     move |el, d| {
                                         let phase = (d * 3.).fract();
-                                        let a = if d >= 1. { 1. } else { 0.45 + 0.55 * (phase * std::f32::consts::PI).sin().abs() };
+                                        let a = if d >= 1. {
+                                            1.
+                                        } else {
+                                            0.45 + 0.55 * (phase * std::f32::consts::PI).sin().abs()
+                                        };
                                         el.bg(alpha(pulse_color, a))
                                     },
                                 ),
                         )
                         .child(if cx.has_global::<crate::demo::DemoMode>() {
-                            "Demo vault · local only"
+                            tr(Key::StatusDemoVault)
                         } else {
-                            "Unlocked · encrypted at rest"
+                            tr(Key::StatusUnlocked)
                         }),
                 )
             })
             .child(div().flex_1())
             .child(
-                pill("top-generate", "Generate", false, t)
+                pill("top-generate", tr(Key::NavGenerate), false, t)
                     .child(icon("casino", px(16.), t.text))
                     .on_click(cx.listener(|this, _, _, cx| this.open_generator(cx))),
             )
             .child(
-                pill("top-new", "New item", true, t)
+                pill("top-new", tr(Key::TopNewItem), true, t)
                     .on_click(cx.listener(|this, _, _, cx| this.new_item(cx))),
             )
             .child(
@@ -893,7 +1050,10 @@ impl InstrumentShell {
     }
 
     fn render_theme_menu(&mut self, t: &Tok, cx: &mut Context<Self>) -> impl IntoElement {
-        let current = cx.try_global::<ActiveTheme>().map(|a| a.0).unwrap_or(ThemeId::Vela);
+        let current = cx
+            .try_global::<ActiveTheme>()
+            .map(|a| a.0)
+            .unwrap_or(ThemeId::Vela);
         let gen = self.anim_gen;
         div()
             .id("theme-menu")
@@ -911,14 +1071,25 @@ impl InstrumentShell {
             .flex()
             .flex_col()
             .gap(px(6.))
-            .child(div().px(px(6.)).pb(px(4.)).child(mono("Theme", t.muted)))
+            .child(
+                div()
+                    .px(px(6.))
+                    .pb(px(4.))
+                    .child(mono(tr(Key::ThemeMenuTitle), t.muted)),
+            )
             .children(super::THEMES.into_iter().map(|id| {
                 let tk = super::tokens_for(id);
-                let name = if id == ThemeId::Vela { "Night (VELA Dark)" } else { id.label() };
+                let name = if id == ThemeId::Vela {
+                    tr(Key::ThemeNightVelaDark)
+                } else {
+                    id.label()
+                };
                 let selected = id == current;
                 let hover = t.panel2;
                 div()
-                    .id(gpui::ElementId::Name(format!("theme-{}", id.label()).into()))
+                    .id(gpui::ElementId::Name(
+                        format!("theme-{}", id.label()).into(),
+                    ))
                     .flex()
                     .items_center()
                     .gap(px(12.))
@@ -926,7 +1097,11 @@ impl InstrumentShell {
                     .rounded(px(14.))
                     .cursor_pointer()
                     .border_1()
-                    .border_color(if selected { t.violet } else { alpha(t.line, 0.) })
+                    .border_color(if selected {
+                        t.violet
+                    } else {
+                        alpha(t.line, 0.)
+                    })
                     .hover(move |s| s.bg(hover))
                     .child(
                         div()
@@ -952,7 +1127,14 @@ impl InstrumentShell {
                         div()
                             .flex_1()
                             .child(div().text_size(px(13.)).text_color(t.text).child(name))
-                            .child(mono(if tk.dark { "Dark" } else { "Light" }, t.faint)),
+                            .child(mono(
+                                if tk.dark {
+                                    tr(Key::ThemeDark)
+                                } else {
+                                    tr(Key::ThemeLight)
+                                },
+                                t.faint,
+                            )),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| this.set_theme(id, cx)))
             }))
@@ -977,9 +1159,9 @@ impl InstrumentShell {
             return None;
         }
         let subtitle = if methods == 0 {
-            "No recovery methods are set up. Nobody can restore it for you — not support, not us."
+            tr(Key::RecoveryNone)
         } else {
-            "1 of the 2 recovery methods is set up. Nobody can restore it for you — not support, not us."
+            tr(Key::RecoveryOneOfTwo)
         };
         Some(
             div()
@@ -997,15 +1179,29 @@ impl InstrumentShell {
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(div().text_color(t.text).font_weight(FontWeight::MEDIUM).child("This vault has no way back if you forget your master password"))
-                        .child(div().text_size(px(12.5)).text_color(t.muted).child(subtitle)),
+                        .child(
+                            div()
+                                .text_color(t.text)
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(tr(Key::RecoveryNoWayBack)),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.5))
+                                .text_color(t.muted)
+                                .child(subtitle),
+                        ),
                 )
-                .child(pill("recovery-setup", "Set up recovery", true, t).on_click(cx.listener(|this, _, _, cx| {
-                    this.set_view(View::Settings, cx);
-                    if let Some(Embedded::Settings(s)) = &this.embedded {
-                        s.update(cx, |s, cx| s.show_recovery(cx));
-                    }
-                }))),
+                .child(
+                    pill("recovery-setup", tr(Key::RecoverySetUp), true, t).on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.set_view(View::Settings, cx);
+                            if let Some(Embedded::Settings(s)) = &this.embedded {
+                                s.update(cx, |s, cx| s.show_recovery(cx));
+                            }
+                        },
+                    )),
+                ),
         )
     }
 
@@ -1045,7 +1241,10 @@ impl Render for InstrumentShell {
         };
         let banner = self.render_recovery_banner(&t, cx);
         let theme_menu = self.theme_menu.then(|| self.render_theme_menu(&t, cx));
-        let generator = self.generator.is_some().then(|| self.render_generator(window, &t, cx));
+        let generator = self
+            .generator
+            .is_some()
+            .then(|| self.render_generator(window, &t, cx));
 
         div()
             .id("instrument-shell")
@@ -1074,7 +1273,11 @@ impl Render for InstrumentShell {
                     .flex()
                     .flex_col()
                     .gap(px(12.))
-                    .child(if mobile { self.render_mobile_top(&t, cx).into_any_element() } else { self.render_top(wide, &t, cx).into_any_element() })
+                    .child(if mobile {
+                        self.render_mobile_top(&t, cx).into_any_element()
+                    } else {
+                        self.render_top(wide, &t, cx).into_any_element()
+                    })
                     .children(banner)
                     .child(div().flex_1().min_h_0().min_w_0().relative().child(content))
                     .child(self.render_dock(&t, cx)),
@@ -1087,7 +1290,12 @@ impl Render for InstrumentShell {
 }
 
 impl InstrumentShell {
-    pub(crate) fn handle_key(&mut self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn handle_key(
+        &mut self,
+        event: &gpui::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         vela_desktop_core::commands::session::notify_user_activity(&self.app_state);
         if self.view == View::Vault && self.organization_panel.read(cx).modal_open() {
             return;
@@ -1111,11 +1319,16 @@ impl InstrumentShell {
                     self.theme_menu = false;
                     self.more_menu = false;
                     cx.notify();
-                } else if self.view == View::Vault && self.selected.is_some() && self.modal.is_none() {
+                } else if self.view == View::Vault
+                    && self.selected.is_some()
+                    && self.modal.is_none()
+                {
                     self.select(None, cx);
                 }
             }
-            "down" | "up" if self.view == View::Vault && self.modal.is_none() && self.generator.is_none() => {
+            "down" | "up"
+                if self.view == View::Vault && self.modal.is_none() && self.generator.is_none() =>
+            {
                 if self.rows.is_empty() {
                     return;
                 }
@@ -1128,7 +1341,8 @@ impl InstrumentShell {
                     (Some(i), _) => i.saturating_sub(1),
                 };
                 let id = self.item_at(self.rows[next]).id().to_string();
-                self.list_scroll.scroll_to_item(next, gpui::ScrollStrategy::Center);
+                self.list_scroll
+                    .scroll_to_item(next, gpui::ScrollStrategy::Center);
                 self.select(Some(id), cx);
                 cx.stop_propagation();
             }
@@ -1148,15 +1362,21 @@ pub(super) fn strength_color(level: u8, t: &Tok) -> Hsla {
 
 pub(super) fn ago(days: i64) -> String {
     match days {
-        d if d < 1 => "today".into(),
-        d if d < 30 => format!("{d}d"),
-        d if d < 365 => format!("{}mo", (d as f32 / 30.).round() as i64),
+        d if d < 1 => tr(Key::AgoToday).into(),
+        d if d < 30 => tf(Key::AgoDays, &[("days", &d.to_string())]),
+        d if d < 365 => tf(
+            Key::AgoMonths,
+            &[("months", &((d as f32 / 30.).round() as i64).to_string())],
+        ),
         d => {
             let y = d as f32 / 365.;
             if y < 2. {
-                format!("{y:.1}y")
+                tf(
+                    Key::AgoYearsDecimal,
+                    &[("years", &format!("{y:.1}").replace('.', ","))],
+                )
             } else {
-                format!("{}y", y.round() as i64)
+                tf(Key::AgoYears, &[("years", &(y.round() as i64).to_string())])
             }
         }
     }
@@ -1177,11 +1397,22 @@ pub(super) fn subtitle(item: &VaultItem) -> String {
         .filter(|d| !d.is_empty());
     match item {
         VaultItem::CreditCard { number, .. } => {
-            let last: String = number.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect();
+            let last: String = number
+                .chars()
+                .rev()
+                .take(4)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
             format!("•••• {last}")
         }
-        VaultItem::SecureNote { .. } => "Secure note".into(),
-        VaultItem::Identity { first_name, last_name, .. } => format!("{first_name} {last_name}").trim().to_string(),
+        VaultItem::SecureNote { .. } => tr(Key::SecureNote).into(),
+        VaultItem::Identity {
+            first_name,
+            last_name,
+            ..
+        } => format!("{first_name} {last_name}").trim().to_string(),
         _ => match (item.username().filter(|u| !u.is_empty()), domain) {
             (Some(u), Some(d)) => format!("{u} · {d}"),
             (Some(u), None) => u.to_string(),

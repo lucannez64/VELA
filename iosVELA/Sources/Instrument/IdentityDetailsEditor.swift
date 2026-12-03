@@ -6,13 +6,13 @@ struct IdentityDetailsEditor: View {
     @Environment(\.ink) private var ink
 
     static let contacts: [(String, String)] = [
-        ("middleName", "Middle name"), ("preferredName", "Preferred name"),
-        ("email", "Email"), ("phone", "Phone"), ("company", "Company"), ("jobTitle", "Job title"),
+        ("middleName", String(localized: "Middle name")), ("preferredName", String(localized: "Preferred name")),
+        ("email", String(localized: "Email")), ("phone", String(localized: "Phone")), ("company", String(localized: "Company")), ("jobTitle", String(localized: "Job title")),
     ]
     static let addressFields: [(String, String)] = [
-        ("label", "Label"), ("line1", "Street"), ("line2", "Address line 2"),
-        ("city", "City"), ("region", "State / region"), ("postalCode", "Postal code"),
-        ("countryCode", "Country code (e.g. FR)"),
+        ("label", String(localized: "Label")), ("line1", String(localized: "Street")), ("line2", String(localized: "Address line 2")),
+        ("city", String(localized: "City")), ("region", String(localized: "State / region")), ("postalCode", String(localized: "Postal code")),
+        ("countryCode", String(localized: "Country code (e.g. FR)")),
     ]
 
     private var addresses: [PreservedJSON] {
@@ -22,11 +22,11 @@ struct IdentityDetailsEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            MonoLabel("Contact details").padding(.top, 20)
+            MonoLabel(String(localized: "Contact details")).padding(.top, 20)
             ForEach(Self.contacts, id: \.0) { key, label in
                 LabeledInput(label: label, text: contact(key), keyboard: key == "email" ? .emailAddress : .default)
             }
-            MonoLabel("Addresses").padding(.top, 16)
+            MonoLabel(String(localized: "Addresses")).padding(.top, 16)
             ForEach(addresses.indices, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Self.addressFields, id: \.0) { key, label in
@@ -43,7 +43,7 @@ struct IdentityDetailsEditor: View {
                 .instrumentPanel(radius: 17, border: ink.line, fill: ink.panel)
             }
             if addresses.count < 16 {
-                InstrumentPill(text: "Add address", icon: .plus) {
+                InstrumentPill(text: String(localized: "Add address"), icon: .plus) {
                     setAddresses(addresses + [.object(["id": .string(UUID().uuidString.lowercased())])])
                 }
                 .accessibilityIdentifier("addIdentityAddressButton")

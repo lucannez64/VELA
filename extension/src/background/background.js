@@ -7,6 +7,7 @@ const NATIVEMessaging_PORT = "com.vela.desktop";
 const LOGIN_REQUEST_DEDUP_MS = 1500;
 
 const { runtime, tabs, contextMenus, commands, action } = browser;
+const t = (key, substitutions) => browser.i18n.getMessage(key, substitutions) || key;
 
 let desktopConnection = null;
 let activeTabId = null;
@@ -157,25 +158,25 @@ async function setupContextMenus() {
 
   await contextMenus.create({
     id: "vela-autofill",
-    title: "Auto-fill with VELA",
+    title: t("bg_autofillMenu"),
     contexts: ["all"]
   });
 
   await contextMenus.create({
     id: "vela-copy-username",
-    title: "Copy Username",
+    title: t("bg_copyUsernameMenu"),
     contexts: ["all"]
   });
 
   await contextMenus.create({
     id: "vela-copy-password",
-    title: "Copy Password",
+    title: t("bg_copyPasswordMenu"),
     contexts: ["all"]
   });
 
   await contextMenus.create({
     id: "vela-open-vault",
-    title: "Open VELA Vault",
+    title: t("bg_openVaultMenu"),
     contexts: ["all"]
   });
 
@@ -216,11 +217,11 @@ function handleExtensionMessage(message, sender, sendResponse) {
       const managerPath = browser.runtime.getManifest().action?.default_popup?.replace(/popup\.html$/, "manager.html")
         || browser.runtime.getManifest().browser_action?.default_popup?.replace(/popup\.html$/, "manager.html");
       if (sender.id !== browser.runtime.id || !managerPath || sender.url !== browser.runtime.getURL(managerPath)) {
-        sendResponse({ success: false, error: "Vault management is only available in the extension editor" });
+        sendResponse({ success: false, error: t("bg_vaultManageOnlyEditor") });
         return false;
       }
       sendNativeMessage({ action: "vaultManage", request: data.request }, 120000)
-        .then(sendResponse).catch(() => sendResponse({ success: false, error: "Could not reach VELA Desktop" }));
+        .then(sendResponse).catch(() => sendResponse({ success: false, error: t("bg_couldNotReachDesktop") }));
       return true;
     }
     case "collectPageDetails":
@@ -313,7 +314,7 @@ function handleExtensionMessage(message, sender, sendResponse) {
       handleTriggerAutofillWithLogin(data, sender, sendResponse);
       return true;
     default:
-      sendResponse({ success: false, error: "Unknown command" });
+      sendResponse({ success: false, error: t("bg_unknownCommand") });
   }
 }
 
@@ -331,7 +332,7 @@ async function handleCollectPageDetails(data, sender, sendResponse) {
   try {
     const tabId = sender.tab?.id || activeTabId;
     if (!tabId) {
-      sendResponse({ success: false, error: "No tab found" });
+      sendResponse({ success: false, error: t("bg_noTabFound") });
       return;
     }
 
@@ -357,7 +358,7 @@ async function handleFillForm(data, sender, sendResponse) {
         sendResponse({ success: false });
       }
     } else {
-      sendResponse({ success: false, error: "No tab found" });
+      sendResponse({ success: false, error: t("bg_noTabFound") });
     }
   } catch (error) {
     sendResponse({ success: false, error: error.message });
@@ -484,9 +485,9 @@ async function handleFillVaultItem(data, sender, sendResponse) {
     const key = data.itemType === "card" ? "cards" : "identities";
     const response = await sendNativeMessage({action:data.itemType === "card" ? "getCards" : "getIdentities", url:data.url, userInitiated:true});
     const item = response?.success && response[key]?.find(i => String(i.id) === String(data.itemId));
-    if (!item) { sendResponse({success:false, error:"Unlock VELA Desktop and retry."}); return; }
+    if (!item) { sendResponse({success:false, error:t("common_unlockDesktopRetry")}); return; }
     const active = await getActiveTab();
-    if (active?.id !== auth.tabId || active.url !== data.url) { sendResponse({success:false, error:"The active page changed."}); return; }
+    if (active?.id !== auth.tabId || active.url !== data.url) { sendResponse({success:false, error:t("content_pageChanged")}); return; }
     sendResponse(await tabs.sendMessage(auth.tabId, {command:"fillVaultItem", itemType:data.itemType, item, addressId:data.addressId, url:data.url}, {frameId:0}) || {success:false});
   } catch (error) { sendResponse({success:false, error:error.message}); }
 }
@@ -544,18 +545,18 @@ const PASSKEY_CEREMONY_TIMEOUT_MS = 121000;
  */
 async function authorizePasskeyRequest(rpId, sender) {
   if (typeof rpId !== "string" || !rpId) {
-    return { ok: false, error: "Missing relying party" };
+    return { ok: false, error: t("bg_missingRelyingParty") };
   }
   if (!sender?.tab) {
-    return { ok: false, error: "Passkey requests must come from a page" };
+    return { ok: false, error: t("bg_passkeyFromPage") };
   }
   if (sender.frameId !== undefined && sender.frameId !== 0) {
-    return { ok: false, error: "Passkey requests must come from the top frame" };
+    return { ok: false, error: t("bg_passkeyTopFrame") };
   }
 
   const senderDomain = getHttpDomain(sender.url || "");
   if (!senderDomain) {
-    return { ok: false, error: "Unsupported URL" };
+    return { ok: false, error: t("bg_unsupportedUrl") };
   }
 
   const wanted = rpId.replace(/^www\./, "").toLowerCase();
@@ -563,12 +564,12 @@ async function authorizePasskeyRequest(rpId, sender) {
   // The relying party ID must be the sender's own domain or a parent of it —
   // the same rule the browser applies, restated where it cannot be spoofed.
   if (host !== wanted && !host.endsWith(`.${wanted}`)) {
-    return { ok: false, error: "Relying party does not match the requesting page" };
+    return { ok: false, error: t("bg_relyingPartyMismatch") };
   }
 
   const active = await getActiveTab();
   if (!active || active.id !== sender.tab.id) {
-    return { ok: false, error: "Sender tab is not active" };
+    return { ok: false, error: t("bg_senderTabNotActive") };
   }
 
   return { ok: true };
@@ -599,7 +600,7 @@ async function handlePasskeyCeremony(action, data, sender, sendResponse) {
       { action, ...data },
       PASSKEY_CEREMONY_TIMEOUT_MS
     );
-    sendResponse(response || { success: false, error: "No response from VELA Desktop" });
+    sendResponse(response || { success: false, error: t("bg_noResponseDesktop") });
   } catch (error) {
     sendResponse({ success: false, error: error.message });
   }
@@ -624,11 +625,11 @@ async function handlePasskeyCeremony(action, data, sender, sendResponse) {
 async function resolveActiveHttpTab() {
   const active = await getActiveTab();
   if (!active?.id) {
-    return { ok: false, error: "No active tab" };
+    return { ok: false, error: t("bg_noActiveTab") };
   }
   const domain = getHttpDomain(active.url || "");
   if (!domain) {
-    return { ok: false, error: "This page is not a website VELA can sign in to" };
+    return { ok: false, error: t("bg_notWebsiteCanSignIn") };
   }
   return { ok: true, tab: active, domain };
 }
@@ -658,7 +659,7 @@ async function handleInCoreLogin(data, sendResponse) {
       return;
     }
     if (!data?.itemId) {
-      sendResponse({ success: false, error: "No login chosen" });
+      sendResponse({ success: false, error: t("bg_noLoginChosen") });
       return;
     }
 
@@ -674,7 +675,7 @@ async function handleInCoreLogin(data, sendResponse) {
         success: false,
         needsPermission: true,
         origin,
-        error: "VELA needs permission to set cookies for this site"
+        error: t("popup_needsCookiePermission")
       });
       return;
     }
@@ -741,15 +742,15 @@ async function continueCaptchaLogin(tab, captchaToken) {
   const cookies = await gatherBrowserCookies(tab.url);
   const result = await finishInCoreLogin(tab, saved.itemId, { captchaToken, ...cookies });
   if (!result?.success) {
-    notifyUser(result?.error || "VELA could not finish the sign-in.");
+    notifyUser(result?.error || t("bg_couldNotFinishSignIn"));
     return;
   }
   if (result.awaitingSecondFactor) {
-    notifyUser(`Password accepted. Finish with ${result.awaitingSecondFactor}.`);
+    notifyUser(t("bg_passwordAcceptedFinish", [result.awaitingSecondFactor]));
   } else if (result.looksAuthenticated) {
-    notifyUser(result.residualNote || "Signed in.");
+    notifyUser(result.residualNote || t("bg_signedIn"));
   } else {
-    notifyUser("VELA sent the sign-in, but the site did not clearly accept it.");
+    notifyUser(t("bg_siteDidNotAccept"));
   }
 }
 
@@ -760,7 +761,7 @@ async function continueCaptchaLogin(tab, captchaToken) {
 async function handleLoginArtifactsReady(data, sender) {
   if (!data?.captchaToken) {
     await clearPendingInCoreLogin();
-    notifyUser("The captcha was not completed in time. Try again.");
+    notifyUser(t("bg_captchaNotCompleted"));
     return;
   }
   const tab = sender?.tab || (await getActiveTab());
@@ -855,7 +856,7 @@ async function finishInCoreLogin(tab, itemId, browserArtifacts) {
     PASSKEY_CEREMONY_TIMEOUT_MS
   );
   if (!response?.success) {
-    return response || { success: false, error: "No response from VELA Desktop" };
+    return response || { success: false, error: t("bg_noResponseDesktop") };
   }
 
   const installed = await installSessionCookies(response.cookies || [], tab.url);
@@ -864,7 +865,7 @@ async function finishInCoreLogin(tab, itemId, browserArtifacts) {
   if (installed === 0 && !wroteLocal && !wroteDb) {
     return {
       success: false,
-      error: "The site did not issue a session VELA could install"
+      error: t("bg_didNotIssueSession")
     };
   }
 
@@ -1048,17 +1049,17 @@ async function authorizeCredentialRequest(data, sender) {
   const requestedUrl = data?.url || "";
   const requestedDomain = getHttpDomain(requestedUrl);
   if (!requestedDomain) {
-    return { ok: false, error: "Unsupported URL" };
+    return { ok: false, error: t("bg_unsupportedUrl") };
   }
 
   const active = await getActiveTab();
   if (!active || !active.id || !active.url) {
-    return { ok: false, error: "No active tab" };
+    return { ok: false, error: t("bg_noActiveTab") };
   }
 
   if (sender?.tab) {
     if (sender.tab.id !== active.id) {
-      return { ok: false, error: "Sender tab is not active" };
+      return { ok: false, error: t("bg_senderTabNotActive") };
     }
     // A sub-frame (an embedded sign-in, a hosted payment field) may ask, but
     // only about its own address: `sender.url` comes from the browser, so a
@@ -1068,24 +1069,24 @@ async function authorizeCredentialRequest(data, sender) {
     // user's choice in the frame itself.
     const subFrame = sender.frameId !== undefined && sender.frameId !== 0;
     if (!subFrame && !sameHttpDomain(active.url, requestedUrl)) {
-      return { ok: false, error: "Requested URL does not match active tab" };
+      return { ok: false, error: t("bg_requestedUrlMismatch") };
     }
     if (subFrame && !sender.url) {
-      return { ok: false, error: "Unknown frame" };
+      return { ok: false, error: t("bg_unknownFrame") };
     }
     if (sender.url && !sameHttpDomain(sender.url, requestedUrl)) {
-      return { ok: false, error: "Sender URL does not match requested URL" };
+      return { ok: false, error: t("bg_senderUrlMismatch") };
     }
     return { ok: true, tabId: active.id };
   }
 
   if (!sameHttpDomain(active.url, requestedUrl)) {
-    return { ok: false, error: "Requested URL does not match active tab" };
+    return { ok: false, error: t("bg_requestedUrlMismatch") };
   }
 
   const extensionOrigin = runtime.getURL("");
   if (!sender?.url?.startsWith(extensionOrigin)) {
-    return { ok: false, error: "Credential requests require extension UI or top-frame content" };
+    return { ok: false, error: t("bg_credentialRequestsRequire") };
   }
   return { ok: true, tabId: active.id };
 }
@@ -1158,13 +1159,13 @@ async function handleTriggerAutofillWithLogin(data, sender, sendResponse) {
   const active = await getActiveTab();
   const tabId = sender?.tab?.id || active?.id;
 
-  if (!tabId) { sendResponse({ success: false, error: "No tab found" }); return; }
+  if (!tabId) { sendResponse({ success: false, error: t("bg_noTabFound") }); return; }
   if (active?.url && login.url && !sameHttpDomain(active.url, login.url)) {
-    sendResponse({ success: false, error: "Login does not match active tab" });
+    sendResponse({ success: false, error: t("bg_loginDoesNotMatchTab") });
     return;
   }
   if (sender?.tab && sender.frameId !== undefined && sender.frameId !== 0) {
-    sendResponse({ success: false, error: "Autofill must be triggered from the top frame" });
+    sendResponse({ success: false, error: t("bg_autofillTopFrame") });
     return;
   }
 
@@ -1589,14 +1590,14 @@ async function handleCreateEmailAlias(data, sender, sendResponse) {
     } else {
       const extensionOrigin = runtime.getURL("");
       if (!sender?.url?.startsWith(extensionOrigin)) {
-        sendResponse({ success: false, error: "Alias creation requires the popup or a page" });
+        sendResponse({ success: false, error: t("bg_aliasCreationRequiresPopup") });
         return;
       }
     }
 
     const config = await getAliasConfig();
     if (!config) {
-      sendResponse({ success: false, error: "No alias provider is connected" });
+      sendResponse({ success: false, error: t("bg_noAliasProvider") });
       return;
     }
 
@@ -1606,7 +1607,7 @@ async function handleCreateEmailAlias(data, sender, sendResponse) {
       granted = await browser.permissions.contains({ origins: [origin] });
     } catch (_) {}
     if (!granted) {
-      sendResponse({ success: false, needsPermission: true, origin, error: "VELA needs permission to reach this alias provider" });
+      sendResponse({ success: false, needsPermission: true, origin, error: t("bg_needsAliasPermission") });
       return;
     }
 
@@ -1669,7 +1670,7 @@ async function createAliasWithProvider(config, data) {
       };
       break;
     default:
-      throw new Error("Unknown alias provider");
+      throw new Error(t("bg_unknownAliasProvider"));
   }
 
   const response = await fetchAlias(url, init);
@@ -1691,7 +1692,7 @@ async function createAliasWithProvider(config, data) {
     body?.full_relay_address || // Firefox Relay
     null;
   if (!alias || typeof alias !== "string") {
-    throw new Error("The provider answered, but without an alias address");
+    throw new Error(t("bg_providerNoAlias"));
   }
   return alias;
 }
@@ -1703,9 +1704,9 @@ async function fetchAlias(url, init) {
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (error) {
     if (error.name === "AbortError") {
-      throw new Error("The alias provider did not answer in time");
+      throw new Error(t("bg_aliasTimeout"));
     }
-    throw new Error(`Could not reach the alias provider: ${error.message}`);
+    throw new Error(t("bg_couldNotReachAliasProvider", [error.message]));
   } finally {
     clearTimeout(timer);
   }
@@ -1768,7 +1769,7 @@ function sendNativeMessage(message, timeoutMs = 10000) {
   return new Promise((resolve) => {
     const timeoutId = setTimeout(() => {
       console.log("[VELA] Native messaging timeout");
-      resolve({ success: false, error: "Native messaging timeout" });
+      resolve({ success: false, error: t("bg_nativeMessagingTimeout") });
     }, timeoutMs);
 
     runtime.sendNativeMessage(NATIVEMessaging_PORT, message)

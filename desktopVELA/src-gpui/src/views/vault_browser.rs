@@ -37,6 +37,7 @@ use crate::animation;
 use crate::background::GuardedSpawn;
 use crate::favicon_ui::{self, FaviconCache};
 use crate::fonts;
+use crate::i18n::{t as tr, tf, Key};
 use crate::icon::icon;
 use crate::theme::Palette;
 use crate::views::add_item_modal::{AddItemModal, AddItemModalEvent};
@@ -62,6 +63,7 @@ impl Filter {
         Filter::Identity,
     ];
 
+    /// Stable English id used for element ids.
     fn label(self) -> &'static str {
         match self {
             Filter::All => "All",
@@ -71,6 +73,21 @@ impl Filter {
             Filter::Passkey => "Passkeys",
             Filter::Identity => "Identities",
         }
+    }
+
+    fn key(self) -> Key {
+        match self {
+            Filter::All => Key::FilterAll,
+            Filter::Login => Key::FilterLogins,
+            Filter::CreditCard => Key::FilterCards,
+            Filter::SecureNote => Key::FilterSecureNotes,
+            Filter::Passkey => Key::FilterPasskeys,
+            Filter::Identity => Key::FilterIdentities,
+        }
+    }
+
+    fn display(self) -> &'static str {
+        tr(self.key())
     }
 
     fn matches(self, item_type: ItemType) -> bool {
@@ -137,21 +154,21 @@ fn resolve_copy_value(
 ) -> Option<(&'static str, String)> {
     let item = items.iter().find(|item| item.id() == id)?;
     match (source, item) {
-        (Some(CopySource::Password), _) => {
-            item.password().map(|pass| ("Password", pass.to_string()))
-        }
+        (Some(CopySource::Password), _) => item
+            .password()
+            .map(|pass| (tr(Key::LabelPassword), pass.to_string())),
         (Some(CopySource::CardNumber), VaultItem::CreditCard { number, .. })
             if !number.is_empty() =>
         {
-            Some(("Card number", number.clone()))
+            Some((tr(Key::LabelCardNumber), number.clone()))
         }
-        (Some(CopySource::Username), _) => {
-            item.username().map(|user| ("Username", user.to_string()))
-        }
+        (Some(CopySource::Username), _) => item
+            .username()
+            .map(|user| (tr(Key::FieldUsername), user.to_string())),
         (Some(CopySource::SecureNote), VaultItem::SecureNote { content, .. })
             if !content.is_empty() =>
         {
-            Some(("Secure note", content.clone()))
+            Some((tr(Key::SecureNote), content.clone()))
         }
         _ => None,
     }
@@ -267,8 +284,8 @@ impl VaultBrowser {
                 .await
                 .unwrap_or_else(|| {
                     (
-                        Err("Loading the vault failed unexpectedly".to_string()),
-                        Err("Loading the vault failed unexpectedly".to_string()),
+                        Err(tr(Key::ErrorLoadVault).to_string()),
+                        Err(tr(Key::ErrorLoadVault).to_string()),
                     )
                 });
             this.update(cx, |this, cx| {
@@ -322,8 +339,8 @@ impl VaultBrowser {
                 .await
                 .unwrap_or_else(|| {
                     (
-                        Err("Loading the vault failed unexpectedly".to_string()),
-                        Err("Loading the vault failed unexpectedly".to_string()),
+                        Err(tr(Key::ErrorLoadVault).to_string()),
+                        Err(tr(Key::ErrorLoadVault).to_string()),
                     )
                 });
             this.update(cx, |this, cx| {
@@ -530,7 +547,7 @@ impl VaultBrowser {
                             .child(
                                 text_input("vault-search")
                                     .state(self.search_state.downgrade())
-                                    .placeholder("Search vault…")
+                                    .placeholder(tr(Key::SearchVault))
                                     .caret_blink_interval_500ms()
                                     .bg(palette.surface_container_lowest)
                                     .text_color(palette.on_surface)
@@ -557,7 +574,11 @@ impl VaultBrowser {
                             .text_color(palette.on_primary)
                             .cursor_pointer()
                             .child(icon("add", px(18.), palette.on_primary))
-                            .child(div().font_weight(gpui::FontWeight::BOLD).child("Add Item"))
+                            .child(
+                                div()
+                                    .font_weight(gpui::FontWeight::BOLD)
+                                    .child(tr(Key::SidebarAddItem)),
+                            )
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, _, cx| {
@@ -599,7 +620,7 @@ impl VaultBrowser {
                         .font_weight(gpui::FontWeight::MEDIUM)
                         .text_color(text_color)
                         .cursor_pointer()
-                        .child(filter.label())
+                        .child(filter.display())
                         .child(
                             div()
                                 .px_2()
@@ -666,10 +687,36 @@ impl Render for VaultBrowser {
                             list(self.list_state.clone(), move |ix, window, app| {
                                 if ix == rows.len() {
                                     if empty {
-                                        return weak_view.update(app,|_,_|div().flex().flex_col().items_center().justify_center().gap_3().py_12()
-                                            .child(icon("folder_open",px(36.),palette.outline))
-                                            .child(div().font_family(fonts::HEADLINE).text_lg().text_color(palette.on_surface).child("No items here yet"))
-                                            .child(div().text_sm().text_color(palette.on_surface_variant).child("Add an item or choose another folder, tag or search.")).into_any_element()).unwrap_or_else(|_|div().into_any_element());
+                                        return weak_view
+                                            .update(app, |_, _| {
+                                                div()
+                                                    .flex()
+                                                    .flex_col()
+                                                    .items_center()
+                                                    .justify_center()
+                                                    .gap_3()
+                                                    .py_12()
+                                                    .child(icon(
+                                                        "folder_open",
+                                                        px(36.),
+                                                        palette.outline,
+                                                    ))
+                                                    .child(
+                                                        div()
+                                                            .font_family(fonts::HEADLINE)
+                                                            .text_lg()
+                                                            .text_color(palette.on_surface)
+                                                            .child(tr(Key::NoItemsHere)),
+                                                    )
+                                                    .child(
+                                                        div()
+                                                            .text_sm()
+                                                            .text_color(palette.on_surface_variant)
+                                                            .child(tr(Key::NoItemsHint)),
+                                                    )
+                                                    .into_any_element()
+                                            })
+                                            .unwrap_or_else(|_| div().into_any_element());
                                     }
                                     return weak_view
                                         .update(app, |this, cx| {
@@ -805,9 +852,9 @@ fn item_row(
             }
         });
     let subtitle: SharedString = match item {
-        VaultItem::CreditCard { number, .. } => format!(
-            "Ending in •••• {}",
-            &number[number.len().saturating_sub(4)..]
+        VaultItem::CreditCard { number, .. } => tf(
+            Key::EndingIn,
+            &[("last", &number[number.len().saturating_sub(4)..])],
         )
         .into(),
         VaultItem::Passkey {
@@ -821,8 +868,8 @@ fn item_row(
             .into(),
     };
     let trailing: SharedString = match item {
-        VaultItem::CreditCard { exp, .. } => format!("EXP: {exp}").into(),
-        VaultItem::Passkey { .. } => "passkey".into(),
+        VaultItem::CreditCard { exp, .. } => tf(Key::ExpPrefix, &[("exp", exp)]).into(),
+        VaultItem::Passkey { .. } => tr(Key::PasskeyLower).into(),
         _ => "••••••••••••".into(),
     };
     let name: SharedString = item.name().to_string().into();
@@ -1013,7 +1060,7 @@ fn item_row(
                                         // `showToast('Nothing to copy', 'info')`.
                                         crate::toast::show(
                                             cx,
-                                            "Nothing to copy",
+                                            tr(Key::NothingToCopy),
                                             crate::toast::ToastKind::Info,
                                         );
                                     }
@@ -1048,14 +1095,14 @@ fn shared_badge(palette: &Palette, is_received: bool, compact: bool) -> impl Int
     let (icon_name, label, bg, text) = if is_received {
         (
             "download",
-            "Received",
+            tr(Key::ShareReceived),
             palette.surface_container_highest,
             palette.secondary,
         )
     } else {
         (
             "share",
-            "Shared",
+            tr(Key::Shared),
             gpui::Hsla {
                 a: 0.1,
                 ..palette.primary
@@ -1083,7 +1130,7 @@ fn shared_badge(palette: &Palette, is_received: bool, compact: bool) -> impl Int
 fn health_panel(palette: &Palette, health: Option<&VaultHealth>) -> impl IntoElement {
     let status: SharedString = health
         .map(|h| h.status.clone())
-        .unwrap_or_else(|| "LOADING…".to_string())
+        .unwrap_or_else(|| tr(Key::HealthLoading).to_string())
         .into();
     let score = health.map(|h| h.health_score.round() as i64).unwrap_or(0);
     let weak = health.map(|h| h.weak_passwords).unwrap_or(0);
@@ -1118,7 +1165,7 @@ fn health_panel(palette: &Palette, health: Option<&VaultHealth>) -> impl IntoEle
                         .text_xl()
                         .font_weight(gpui::FontWeight::BOLD)
                         .text_color(palette.on_surface)
-                        .child("Vault Health"),
+                        .child(tr(Key::VaultHealthTitle)),
                 )
                 .child(
                     div()
@@ -1150,7 +1197,7 @@ fn health_panel(palette: &Palette, health: Option<&VaultHealth>) -> impl IntoEle
                         .child(
                             div()
                                 .text_color(palette.on_surface_variant)
-                                .child("SECURITY SCORE"),
+                                .child(tr(Key::SecurityScore)),
                         )
                         .child(
                             div()
@@ -1180,7 +1227,7 @@ fn health_panel(palette: &Palette, health: Option<&VaultHealth>) -> impl IntoEle
                 .gap_4()
                 .child(stat_tile(
                     palette,
-                    "WEAK PASSWORDS",
+                    tr(Key::WeakPasswordsLabel),
                     weak.to_string(),
                     if weak > 0 {
                         gpui::rgb(0xfbbf24).into()
@@ -1190,7 +1237,7 @@ fn health_panel(palette: &Palette, health: Option<&VaultHealth>) -> impl IntoEle
                 ))
                 .child(stat_tile(
                     palette,
-                    "REUSED ITEMS",
+                    tr(Key::ReusedItemsLabel),
                     reused.to_string(),
                     if reused > 0 {
                         palette.accent_violet
@@ -1238,15 +1285,13 @@ fn dark_web_monitor_card(
                         .font_family(fonts::HEADLINE)
                         .font_weight(gpui::FontWeight::BOLD)
                         .text_color(palette.on_surface)
-                        .child("Dark Web Monitor"),
+                        .child(tr(Key::DarkWebMonitor)),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child(
-                        "We scan for leaked credentials in real-time across the obsidian network.",
-                    ),
+                        .child(tr(Key::DarkWebMonitorNote)),
                 ),
         )
         .child(
@@ -1259,7 +1304,7 @@ fn dark_web_monitor_card(
                 .font_family(fonts::LABEL)
                 .font_weight(gpui::FontWeight::BOLD)
                 .text_color(palette.primary)
-                .child(fonts::tracked_text("RUN FULL SCAN", px(12.), 0.2).text_xs())
+                .child(fonts::tracked_text(tr(Key::RunFullScan), px(12.), 0.2).text_xs())
                 .child(
                     div()
                         .child(icon("arrow_forward", px(14.), palette.primary))
@@ -1347,7 +1392,7 @@ mod tests {
         let items = vec![secure_note("n1", "my secret note")];
         assert_eq!(
             resolve_copy_value(&items, "n1", Some(CopySource::SecureNote)),
-            Some(("Secure note", "my secret note".to_string())),
+            Some((tr(Key::SecureNote), "my secret note".to_string())),
         );
     }
 

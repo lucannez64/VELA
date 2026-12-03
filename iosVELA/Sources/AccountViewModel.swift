@@ -9,6 +9,9 @@ final class AccountViewModel: ObservableObject {
     @Published var account: AccountState?
     @Published var status: String = ""
     @Published var busy = false
+    /// True when the last `run` ended in an error. The UI reads this instead of
+    /// matching text in `status`, which is localized.
+    @Published var lastRunFailed = false
     @Published var recoveryShares: [String] = []   // shares to hand to the user after setup
     /// Set when a live event asks for a sync while another run is in flight;
     /// the finished run re-enters `syncNow` instead of the event being lost.
@@ -28,7 +31,7 @@ final class AccountViewModel: ObservableObject {
         guard let url = URL(string: trimmed),
               url.scheme?.lowercased() == "https",
               let host = url.host, !host.isEmpty else {
-            throw Failure("server URL must be an https:// address")
+            throw Failure(String(localized: "server URL must be an https:// address"))
         }
         return url
     }
@@ -72,10 +75,10 @@ final class AccountViewModel: ObservableObject {
     /// A missing marker is the legacy epoch-1 shape; a plaintext account-file
     /// value is never sufficient authority for epoch-bound writes.
     private func authenticatedLocalEpoch(rms: Data) throws -> Int {
-        guard vault.currentRMS == rms else { throw Failure("vault key changed during the operation") }
+        guard vault.currentRMS == rms else { throw Failure(String(localized: "vault key changed during the operation")) }
         if let epoch = try vault.loadAuthenticatedKeyEpoch() { return epoch }
         guard (account?.keyEpoch ?? 1) == 1 else {
-            throw Failure("the authenticated vault epoch marker is missing; re-enroll this device")
+            throw Failure(String(localized: "the authenticated vault epoch marker is missing; re-enroll this device"))
         }
         try vault.saveAuthenticatedKeyEpoch(1)
         return 1
@@ -88,10 +91,14 @@ final class AccountViewModel: ObservableObject {
         // and issuing duplicate/conflicting server writes.
         guard !busy else { return }
         busy = true
-        status = "\(label)…"
+        lastRunFailed = false
+        status = String(localized: "\(label)…")
         Task { @MainActor in
             do { status = try await work() }
-            catch { status = "\(label) failed: \(error.localizedDescription)" }
+            catch {
+                lastRunFailed = true
+                status = String(localized: "\(label) failed: \(error.localizedDescription)")
+            }
             busy = false
             // A live event that arrived mid-run queued a follow-up sync.
             if pendingSync {
@@ -103,11 +110,11 @@ final class AccountViewModel: ObservableObject {
 
     /// Register a fresh device identity with the server.
     func register(serverURL: String, deviceName: String) {
-        run("Registering") { [self] in
+        run(String(localized: "Registering")) { [self] in
             // The private halves stay native; only the public keys and the
             // sealed blob come back here (audit C-1).
             guard let identity = VelaCoreFFI.identityCreate(sealKey: store.sealKey()) else {
-                throw Failure("identity generation failed")
+                throw Failure(String(localized: "identity generation failed"))
             }
             let base = try Self.validatedBase(serverURL)
             let client = VelaClient(baseURL: base)
@@ -135,26 +142,26 @@ final class AccountViewModel: ObservableObject {
             try store.save(state)
             account = state
             AuditLog.shared.record("device_registered", String(resp.device_id.prefix(8)))
-            return "Registered device \(resp.device_id.prefix(8))…"
+            return String(localized: "Registered device \(String(resp.device_id.prefix(8)))…")
         }
     }
 
     /// Re-authenticate with the challenge/verify handshake to refresh the session token.
     func login() {
-        run("Authenticating") { [self] in
-            guard var state = account else { throw Failure("not registered") }
+        run(String(localized: "Authenticating")) { [self] in
+            guard var state = account else { throw Failure(String(localized: "not registered")) }
             let client = client()
             let challenge = try await client.challenge()
             guard let identity = store.identityHandle(for: state),
                   let signature = VelaCoreFFI.identitySign(
                     handle: identity.handle, challengeBase64: challenge, deviceID: state.deviceID) else {
-                throw Failure("signing failed")
+                throw Failure(String(localized: "signing failed"))
             }
             let resp = try await client.verify(deviceID: state.deviceID, challenge: challenge, signature: signature, deviceType: "ios")
             state.token = resp.token
             try store.save(state)
             account = state
-            return "Authenticated"
+            return String(localized: "Authenticated")
         }
     }
 
@@ -167,30 +174,29 @@ final class AccountViewModel: ObservableObject {
             pendingSync = true
             return
         }
-        run("Syncing") { [self] in
-            guard let rms = vault.currentRMS else { throw Failure("unlock the vault first") }
-            guard let account = account else { throw Failure("register first") }
+        run(String(localized: "Syncing")) { [self] in
+            guard let rms = vault.currentRMS else { throw Failure(String(localized: "unlock the vault first")) }
+            guard let account = account else { throw Failure(String(localized: "register first")) }
             let client = client()
             let localEpoch = try authenticatedLocalEpoch(rms: rms)
             let epoch = try await client.vaultEpoch()
             await persistRenewedToken(from: client)
             guard epoch.state == "active", epoch.epoch == localEpoch else {
                 throw Failure(
-                    "this device has vault epoch \(localEpoch), but the server is "
-                    + "\(epoch.state) at epoch \(epoch.epoch); adopt the rotated key before syncing")
+                    String(localized: "this device has vault epoch \(localEpoch), but the server is \(epoch.state) at epoch \(epoch.epoch); adopt the rotated key before syncing"))
             }
             await ensureShareKey(client: client)
             let engine = SyncEngine(
                 client: client, repo: VaultRepository(), keyEpoch: localEpoch,
                 accountID: account.userID)
             // Checked and read in one synchronous step on the main actor.
-            guard vault.hasLoadedVault else { throw Failure("open VELA to sync") }
+            guard vault.hasLoadedVault else { throw Failure(String(localized: "open VELA to sync")) }
             let localStore = vault.currentStore
             let merged = try await engine.sync(rms: rms, localStore: localStore)
             await persistRenewedToken(from: client)
             vault.applyMergedStore(merged)
             AuditLog.shared.record("vault_sync", "\(merged.items.count) item(s)")
-            return "Synced \(merged.items.count) item(s)"
+            return String(localized: "Synced \(merged.items.count) item(s)")
         }
     }
 
@@ -209,7 +215,7 @@ final class AccountViewModel: ObservableObject {
             let signedAt = ISO8601DateFormatter().string(from: Date())
             guard let signature = VelaCoreFFI.identitySignShareEkBinding(
                 handle: identity.handle, shareEKBase64: rotated.shareEK, signedAt: signedAt)
-            else { throw Failure("could not sign the share-key binding") }
+            else { throw Failure(String(localized: "could not sign the share-key binding")) }
             try await client.putMyShareEK(
                 rotated.shareEK, deviceID: deviceID, signedAt: signedAt, signature: signature)
             state.shareEK = rotated.shareEK
@@ -223,9 +229,9 @@ final class AccountViewModel: ObservableObject {
 
     /// Share a vault item with another user using real KEM-sealed encryption.
     func share(item: VaultItem, recipientUserID: String) {
-        run("Sharing") { [self] in
-            guard let state = account else { throw Failure("register first") }
-            guard let handle = identityHandle() else { throw Failure("no identity key — re-register the device") }
+        run(String(localized: "Sharing")) { [self] in
+            guard let state = account else { throw Failure(String(localized: "register first")) }
+            guard let handle = identityHandle() else { throw Failure(String(localized: "no identity key — re-register the device")) }
             let itemJSON = String(decoding: try JSONEncoder().encode(item), as: UTF8.self)
             let client = client()
             // Fetch recipient's share public key.
@@ -238,7 +244,7 @@ final class AccountViewModel: ObservableObject {
                 handle: handle, senderUserID: state.userID, senderDeviceID: state.deviceID,
                 recipientUserID: recipientUserID, recipientShareEKBase64: recipientShareEK,
                 lineageID: lineageID, revision: 1, itemJSON: itemJSON) else {
-                throw Failure("Signing or sealing the share failed")
+                throw Failure(String(localized: "Signing or sealing the share failed"))
             }
             let resp = try await client.sendShare(recipientUserID: recipientUserID, capsuleBase64: capsuleB64)
             await persistRenewedToken(from: client)
@@ -249,7 +255,7 @@ final class AccountViewModel: ObservableObject {
                 lineageID: lineageID, revision: 1
             ))
             AuditLog.shared.record("share_sent", String(recipientUserID.prefix(8)))
-            return "Shared (inbox \(resp.inbox_id.prefix(8))…)"
+            return String(localized: "Shared (inbox \(String(resp.inbox_id.prefix(8)))…)")
         }
     }
 
@@ -258,9 +264,9 @@ final class AccountViewModel: ObservableObject {
     /// ephemeral key, grants it, and records the audit event.
     /// See EPHEMERAL_WEB_ACCESS_DESIGN.md §14 for the wire formats.
     func grantWebAccess(codeJSON: String, mode: String, ttlSecs: Int) {
-        run("Approving web access") { [self] in
-            guard account != nil else { throw Failure("register first") }
-            guard let rms = vault.currentRMS else { throw Failure("unlock the vault first") }
+        run(String(localized: "Approving web access")) { [self] in
+            guard account != nil else { throw Failure(String(localized: "register first")) }
+            guard let rms = vault.currentRMS else { throw Failure(String(localized: "unlock the vault first")) }
             // The code is `{session id}#{fingerprint}#{link_nonce}`; fetch the
             // browser's ephemeral key from the server (keeps the QR small enough
             // to scan).
@@ -271,7 +277,7 @@ final class AccountViewModel: ObservableObject {
             await persistRenewedToken(from: client)
             guard epoch.state == "active", epoch.epoch == localEpoch else {
                 throw Failure(
-                    "This device has not adopted the server's active vault key; sync it before approving web access.")
+                    String(localized: "This device has not adopted the server's active vault key; sync it before approving web access."))
             }
             let (ephemeralPK, webVK) = try await client.getWebSessionKeys(sessionID: sessionID)
             // The fingerprint/capsule checks below can return early. Persist a
@@ -280,23 +286,24 @@ final class AccountViewModel: ObservableObject {
 
             // Verify the fingerprint to detect server-side key substitution.
             guard let keyData = Data(base64Encoded: ephemeralPK) else {
-                throw Failure("Invalid ephemeral key from server")
+                throw Failure(String(localized: "Invalid ephemeral key from server"))
             }
             let actual = ekFingerprint(keyData)
             guard actual == expectedFP else {
-                throw Failure("Key fingerprint mismatch — possible server-side key substitution. Expected \(expectedFP), got \(actual). Approval aborted.")
+                throw Failure(
+                    String(localized: "Key fingerprint mismatch — possible server-side key substitution. Expected \(expectedFP), got \(actual). Approval aborted."))
             }
 
             let envelope: String
             if mode == "rw" {
                 guard !webVK.isEmpty else {
-                    throw Failure("This browser did not offer read-write access; choose read-only.")
+                    throw Failure(String(localized: "This browser did not offer read-write access; choose read-only."))
                 }
                 // Per-chunk vault keys, not the RMS: the browser can read and
                 // rewrite the vault for the session, but never holds the root of
                 // the key hierarchy (audit D-2).
                 guard let chunkKeys = VelaCoreFFI.webSessionChunkKeys(rms: rms) else {
-                    throw Failure("Could not derive the session's vault keys")
+                    throw Failure(String(localized: "Could not derive the session's vault keys"))
                 }
                 let keysJSON = String(
                     decoding: try JSONSerialization.data(withJSONObject: chunkKeys), as: UTF8.self)
@@ -308,7 +315,7 @@ final class AccountViewModel: ObservableObject {
 
             guard let capsuleB64 = VelaCoreFFI.sealShare(
                 recipientShareEKBase64: ephemeralPK, itemJSON: envelope) else {
-                throw Failure("KEM sealing failed")
+                throw Failure(String(localized: "KEM sealing failed"))
             }
             let expiresAt = try await client.grantWebSession(
                 sessionID: sessionID, mode: mode, capsuleBase64: capsuleB64,
@@ -317,7 +324,7 @@ final class AccountViewModel: ObservableObject {
             AuditLog.shared.record(
                 "web_session_granted",
                 "\(mode == "rw" ? "read-write" : "read-only") · \(ttlSecs / 60) min")
-            return "Web access granted until \(expiresAt.prefix(16))"
+            return String(localized: "Web access granted until \(String(expiresAt.prefix(16)))")
         }
     }
 
@@ -329,7 +336,7 @@ final class AccountViewModel: ObservableObject {
         let parts = t.split(separator: "#", maxSplits: 2, omittingEmptySubsequences: false)
             .map(String.init)
         guard parts.count == 3, !parts[0].isEmpty, !parts[1].isEmpty, !parts[2].isEmpty else {
-            throw Failure("This web access code is incomplete or from an unsupported version. Reload the web page and scan the new code.")
+            throw Failure(String(localized: "This web access code is incomplete or from an unsupported version. Reload the web page and scan the new code."))
         }
         return (parts[0], parts[1], parts[2])
     }
@@ -389,7 +396,7 @@ final class AccountViewModel: ObservableObject {
 
     private func ensureActiveSession(_ generation: Int) throws {
         guard sessionGeneration == generation else {
-            throw Failure("signed out during the operation")
+            throw Failure(String(localized: "signed out during the operation"))
         }
     }
 
@@ -401,16 +408,16 @@ final class AccountViewModel: ObservableObject {
     /// contact) is handed to the caller to distribute — there's no
     /// automated channel for that one.
     func setupRecovery(threshold: Int = 2, total: Int = 3) {
-        run("Setting up recovery") { [self] in
+        run(String(localized: "Setting up recovery")) { [self] in
             // The split below indexes shares[0...2] and every downstream
             // channel expects exactly Share 1 (cloud) / Share 2 (server) /
             // Share 3 (trusted contact). Nothing else is supported.
             guard threshold == 2, total == 3 else {
-                throw Failure("recovery setup supports only a 2-of-3 split")
+                throw Failure(String(localized: "recovery setup supports only a 2-of-3 split"))
             }
             let session = sessionGeneration
-            guard let rms = vault.currentRMS else { throw Failure("unlock the vault first") }
-            guard var account = account else { throw Failure("register first") }
+            guard let rms = vault.currentRMS else { throw Failure(String(localized: "unlock the vault first")) }
+            guard var account = account else { throw Failure(String(localized: "register first")) }
             let client = client()
             let localEpoch = try authenticatedLocalEpoch(rms: rms)
             // Planner admission compares the *authenticated* vault epoch, not
@@ -427,8 +434,7 @@ final class AccountViewModel: ObservableObject {
             try ensureActiveSession(session)
             guard initialEpoch.state == "active", initialEpoch.epoch == localEpoch else {
                 throw Failure(
-                    "This device has vault epoch \(localEpoch), but the server is "
-                    + "\(initialEpoch.state) at epoch \(initialEpoch.epoch); sync before setting up recovery")
+                    String(localized: "This device has vault epoch \(localEpoch), but the server is \(initialEpoch.state) at epoch \(initialEpoch.epoch); sync before setting up recovery"))
             }
             var journal = try recoveryJournal.load()
             if let existing = journal,
@@ -441,10 +447,10 @@ final class AccountViewModel: ObservableObject {
             if journal == nil {
                 guard let shares = VelaCoreFFI.splitRecovery(
                     rms: rms, threshold: threshold, n: total), shares.count == total else {
-                    throw Failure("recovery split failed")
+                    throw Failure(String(localized: "recovery split failed"))
                 }
                 guard let possessionHash = VelaCoreFFI.rmsPossessionHash(rms: rms) else {
-                    throw Failure("could not derive the RMS possession commitment")
+                    throw Failure(String(localized: "could not derive the RMS possession commitment"))
                 }
                 journal = RecoveryPublicationJournal(
                     accountID: account.userID,
@@ -457,7 +463,7 @@ final class AccountViewModel: ObservableObject {
                 // Write-ahead rule: this must survive before WebAuthn/server/cloud I/O.
                 try recoveryJournal.save(journal!)
             }
-            guard var publication = journal else { throw Failure("recovery journal failed") }
+            guard var publication = journal else { throw Failure(String(localized: "recovery journal failed")) }
 
             if publication.webAuthnRegistered != true {
                 // The passkey registration is *not* what `serverStaged`
@@ -477,7 +483,7 @@ final class AccountViewModel: ObservableObject {
                 try ensureActiveSession(session)
                 let registered = try await client.finishRecoveryWebAuthnRegistration(credentialJSON: credentialJSON)
                 try ensureActiveSession(session)
-                guard registered else { throw Failure("recovery passkey registration was not confirmed by the server") }
+                guard registered else { throw Failure(String(localized: "recovery passkey registration was not confirmed by the server")) }
                 publication.webAuthnRegistered = true
                 try recoveryJournal.save(publication)
             }
@@ -489,7 +495,7 @@ final class AccountViewModel: ObservableObject {
                 await persistRenewedToken(from: client)
                 try ensureActiveSession(session)
                 guard recoveryEpoch.state == "active", recoveryEpoch.epoch == localEpoch else {
-                    throw Failure("vault key rotation changed during recovery setup; start again")
+                    throw Failure(String(localized: "vault key rotation changed during recovery setup; start again"))
                 }
                 try await client.putRecoveryShare(
                     publication.serverShareBase64,
@@ -502,7 +508,7 @@ final class AccountViewModel: ObservableObject {
                 await persistRenewedToken(from: client)
                 try ensureActiveSession(session)
                 guard afterSecurityKey.state == "active", afterSecurityKey.epoch == localEpoch else {
-                    throw Failure("vault key rotation changed during recovery setup; start again")
+                    throw Failure(String(localized: "vault key rotation changed during recovery setup; start again"))
                 }
                 publication.serverStaged = true
                 try ensureActiveSession(session)
@@ -522,7 +528,7 @@ final class AccountViewModel: ObservableObject {
                 await persistRenewedToken(from: client)
                 try ensureActiveSession(session)
                 guard confirmedEpoch.state == "active", confirmedEpoch.epoch == localEpoch else {
-                    throw Failure("vault key rotation changed during cloud backup; start recovery setup again")
+                    throw Failure(String(localized: "vault key rotation changed during cloud backup; start recovery setup again"))
                 }
                 publication.cloudCandidateDurable = true
                 try ensureActiveSession(session)
@@ -563,7 +569,7 @@ final class AccountViewModel: ObservableObject {
             recoveryShares = [publication.trustedContactShareBase64]
             recoveryJournal.clear()
             AuditLog.shared.record("recovery_setup", "2-of-3")
-            return "Recovery ready (2-of-3); Share 1 backed up to iCloud"
+            return String(localized: "Recovery ready (2-of-3); Share 1 backed up to iCloud")
         }
     }
 
@@ -577,7 +583,7 @@ final class AccountViewModel: ObservableObject {
                          share1Base64: String,
                          share1Epoch: Int?,
                          secure: VaultViewModel.UnlockMode, password: String?, deviceName: String) {
-        run("Recovering account") { [self] in
+        run(String(localized: "Recovering account")) { [self] in
             let base = try Self.validatedBase(serverURL)
             let client = VelaClient(baseURL: base)
 
@@ -587,17 +593,17 @@ final class AccountViewModel: ObservableObject {
             let recoverResp = try await client.recoverAccount(
                 userID: userID, recoveryID: initiateResp.recoveryID, credentialJSON: credentialJSON)
             guard let share1Epoch, share1Epoch >= 1 else {
-                throw Failure("the cloud recovery share must include a positive vault epoch")
+                throw Failure(String(localized: "the cloud recovery share must include a positive vault epoch"))
             }
             if share1Epoch != recoverResp.keyEpoch {
                 throw Failure(
-                    "the iCloud recovery share belongs to epoch \(share1Epoch), but the security-key share belongs to epoch \(recoverResp.keyEpoch)")
+                    String(localized: "the iCloud recovery share belongs to epoch \(share1Epoch), but the security-key share belongs to epoch \(recoverResp.keyEpoch)"))
             }
             let normalizedCloudSplitID: String?
             if let raw = cloudSplitID?.trimmingCharacters(in: .whitespacesAndNewlines),
                !raw.isEmpty {
                 guard let uuid = UUID(uuidString: raw) else {
-                    throw Failure("the iCloud recovery split ID is invalid")
+                    throw Failure(String(localized: "the iCloud recovery split ID is invalid"))
                 }
                 normalizedCloudSplitID = uuid.uuidString.lowercased()
             } else {
@@ -606,7 +612,7 @@ final class AccountViewModel: ObservableObject {
             let normalizedServerSplitID: String?
             if let raw = recoverResp.splitID {
                 guard let uuid = UUID(uuidString: raw) else {
-                    throw Failure("the server recovery split ID is invalid")
+                    throw Failure(String(localized: "the server recovery split ID is invalid"))
                 }
                 normalizedServerSplitID = uuid.uuidString.lowercased()
             } else {
@@ -627,11 +633,11 @@ final class AccountViewModel: ObservableObject {
                     secondSplitID: normalizedServerSplitID,
                     secondRecipientBound: false),
                   let rms = Data(base64Encoded: rmsB64) else {
-                throw Failure("couldn't reconstruct the vault key from the two shares")
+                throw Failure(String(localized: "couldn't reconstruct the vault key from the two shares"))
             }
 
             guard let identity = VelaCoreFFI.identityCreate(sealKey: store.sealKey()) else {
-                throw Failure("identity generation failed")
+                throw Failure(String(localized: "identity generation failed"))
             }
             let deviceID = try await client.enrollDeviceViaRecovery(
                 userID: userID, recoveryGrant: recoverResp.recoveryGrant,
@@ -640,17 +646,17 @@ final class AccountViewModel: ObservableObject {
             let challenge = try await client.challenge()
             guard let signature = VelaCoreFFI.identitySign(
                 handle: identity.handle, challengeBase64: challenge, deviceID: deviceID) else {
-                throw Failure("signing failed")
+                throw Failure(String(localized: "signing failed"))
             }
             let verified = try await client.verify(deviceID: deviceID, challenge: challenge,
                                                     signature: signature, deviceName: deviceName, deviceType: "ios")
 
             let currentEpoch = try await client.vaultEpoch()
             guard currentEpoch.state == "active" else {
-                throw Failure("vault key rotation started during recovery; retry after it completes")
+                throw Failure(String(localized: "vault key rotation started during recovery; retry after it completes"))
             }
             guard currentEpoch.epoch == recoverResp.keyEpoch else {
-                throw Failure("vault key epoch changed during recovery; discard the recovered key and retry")
+                throw Failure(String(localized: "vault key epoch changed during recovery; discard the recovered key and retry"))
             }
 
             try vault.adoptVault(
@@ -667,7 +673,7 @@ final class AccountViewModel: ObservableObject {
             try store.save(state)
             account = state
 
-            guard vault.hasLoadedVault else { throw Failure("open VELA to finish syncing") }
+            guard vault.hasLoadedVault else { throw Failure(String(localized: "open VELA to finish syncing")) }
             let localStore = vault.currentStore
             let merged = try await SyncEngine(
                 client: client, repo: VaultRepository(), keyEpoch: recoverResp.keyEpoch,
@@ -676,7 +682,7 @@ final class AccountViewModel: ObservableObject {
             await persistRenewedToken(from: client)
             vault.applyMergedStore(merged)
             AuditLog.shared.record("account_recovered", String(deviceID.prefix(8)))
-            return "Account recovered on device \(deviceID.prefix(8))…; \(merged.items.count) item(s)"
+            return String(localized: "Account recovered on device \(String(deviceID.prefix(8)))…; \(merged.items.count) item(s)")
         }
     }
 
@@ -684,7 +690,7 @@ final class AccountViewModel: ObservableObject {
     /// device enrollment): authenticate as the pre-registered device, download +
     /// decrypt the RMS capsule, secure it locally, then pull the vault.
     func joinWithCode(serverURL: String, code: String, secure: VaultViewModel.UnlockMode, password: String?) {
-        run("Joining") { [self] in
+        run(String(localized: "Joining")) { [self] in
             var effectiveServer = serverURL.trimmingCharacters(in: .whitespaces)
             let payload = try await resolvePayload(code: code, serverOverride: &effectiveServer)
             if effectiveServer.isEmpty { effectiveServer = payload.server_url ?? defaultServer }
@@ -698,12 +704,12 @@ final class AccountViewModel: ObservableObject {
                 sealKey: store.sealKey(),
                 hybridSKBase64: payload.hybrid_sk,
                 hybridEKBase64: payload.hybrid_ek) else {
-                throw Failure("could not adopt the enrolled identity")
+                throw Failure(String(localized: "could not adopt the enrolled identity"))
             }
             let challenge = try await client.challenge()
             guard let signature = VelaCoreFFI.identitySign(
                 handle: identity.handle, challengeBase64: challenge, deviceID: payload.device_id) else {
-                throw Failure("signing failed")
+                throw Failure(String(localized: "signing failed"))
             }
             let verified = try await client.verify(deviceID: payload.device_id, challenge: challenge,
                                                    signature: signature, deviceType: "ios")
@@ -711,17 +717,17 @@ final class AccountViewModel: ObservableObject {
             // Download + decrypt the one-shot RMS capsule.
             let epochBeforeCapsule = try await client.vaultEpoch()
             guard epochBeforeCapsule.state == "active" else {
-                throw Failure("vault key rotation is in progress; retry enrollment after it completes")
+                throw Failure(String(localized: "vault key rotation is in progress; retry enrollment after it completes"))
             }
             let capsule = try await client.getCapsule()
             let epochAfterCapsule = try await client.vaultEpoch()
             guard epochAfterCapsule.state == "active",
                   epochAfterCapsule.epoch == epochBeforeCapsule.epoch else {
-                throw Failure("vault key rotation changed while enrolling; retry with the current vault key")
+                throw Failure(String(localized: "vault key rotation changed while enrolling; retry with the current vault key"))
             }
             guard let rmsB64 = VelaCoreFFI.decryptRMSCapsule(transferKeyBase64: payload.transfer_key, capsuleBase64: capsule),
                   let rms = Data(base64Encoded: rmsB64) else {
-                throw Failure("couldn't decrypt the enrollment capsule")
+                throw Failure(String(localized: "couldn't decrypt the enrollment capsule"))
             }
             try vault.adoptVault(
                 rms: rms, keyEpoch: epochAfterCapsule.epoch,
@@ -738,7 +744,7 @@ final class AccountViewModel: ObservableObject {
             account = state
 
             // First sync pulls the vault down.
-            guard vault.hasLoadedVault else { throw Failure("open VELA to finish syncing") }
+            guard vault.hasLoadedVault else { throw Failure(String(localized: "open VELA to finish syncing")) }
             let localStore = vault.currentStore
             let merged = try await SyncEngine(
                 client: client, repo: VaultRepository(), keyEpoch: epochAfterCapsule.epoch,
@@ -747,7 +753,7 @@ final class AccountViewModel: ObservableObject {
             await persistRenewedToken(from: client)
             vault.applyMergedStore(merged)
             AuditLog.shared.record("device_enrolled", String(payload.device_id.prefix(8)))
-            return "Enrolled device \(payload.device_id.prefix(8))…; \(merged.items.count) item(s)"
+            return String(localized: "Enrolled device \(String(payload.device_id.prefix(8)))…; \(merged.items.count) item(s)")
         }
     }
 
@@ -770,9 +776,9 @@ final class AccountViewModel: ObservableObject {
 
     func joinWithV3Code(serverURL: String, code: String, deviceName: String,
                         secure: VaultViewModel.UnlockMode, password: String?) {
-        run("Joining") { [self] in
+        run(String(localized: "Joining")) { [self] in
             guard case .v3(let locatorURL, let grantID) = try EnrollmentCode.parse(code) else {
-                throw Failure("not a v3 enrollment code")
+                throw Failure(String(localized: "not a v3 enrollment code"))
             }
             var effectiveServer = serverURL.trimmingCharacters(in: .whitespaces)
             if effectiveServer.isEmpty { effectiveServer = locatorURL ?? defaultServer }
@@ -781,7 +787,7 @@ final class AccountViewModel: ObservableObject {
 
             // Generated here, and the private halves never leave the native side.
             guard let identity = VelaCoreFFI.identityCreate(sealKey: store.sealKey()) else {
-                throw Failure("could not generate this device's identity")
+                throw Failure(String(localized: "could not generate this device's identity"))
             }
             try await client.claimEnrollmentGrant(
                 grantID: grantID,
@@ -789,7 +795,7 @@ final class AccountViewModel: ObservableObject {
                 deviceName: deviceName, deviceType: "ios")
 
             guard let fingerprint = VelaCoreFFI.identityEnrollmentFingerprint(handle: identity.handle) else {
-                throw Failure("could not compute this device's fingerprint")
+                throw Failure(String(localized: "could not compute this device's fingerprint"))
             }
             joinFingerprint = fingerprint
             defer { joinFingerprint = nil }
@@ -800,7 +806,7 @@ final class AccountViewModel: ObservableObject {
             // this device claimed with.
             guard let resultSignature = VelaCoreFFI.identitySignEnrollmentResult(
                 handle: identity.handle, grantID: grantID) else {
-                throw Failure("could not sign the enrollment result request")
+                throw Failure(String(localized: "could not sign the enrollment result request"))
             }
             var deviceID: String?
             // Bound the wait to the grant's own lifetime (server TTL is 15
@@ -809,19 +815,18 @@ final class AccountViewModel: ObservableObject {
             let deadline = Date().addingTimeInterval(Self.v3JoinMaxWaitSeconds)
             while deviceID == nil {
                 guard Date() < deadline else {
-                    throw Failure("no confirmation from your other device within "
-                        + "\(Int(Self.v3JoinMaxWaitSeconds / 60)) minutes — generate a fresh code and try again")
+                    throw Failure(String(localized: "no confirmation from your other device within \(Int(Self.v3JoinMaxWaitSeconds / 60)) minutes — generate a fresh code and try again"))
                 }
                 try await Task.sleep(nanoseconds: Self.v3JoinPollIntervalNanos)
                 deviceID = try await client.collectEnrollmentResult(
                     grantID: grantID, signature: resultSignature)
             }
-            guard let deviceID = deviceID else { throw Failure("enrollment was not confirmed") }
+            guard let deviceID = deviceID else { throw Failure(String(localized: "enrollment was not confirmed")) }
 
             let challenge = try await client.challenge()
             guard let signature = VelaCoreFFI.identitySign(
                 handle: identity.handle, challengeBase64: challenge, deviceID: deviceID) else {
-                throw Failure("signing failed")
+                throw Failure(String(localized: "signing failed"))
             }
             let verified = try await client.verify(deviceID: deviceID, challenge: challenge,
                                                    signature: signature, deviceType: "ios")
@@ -829,18 +834,18 @@ final class AccountViewModel: ObservableObject {
             // Opens with the key generated above and nowhere else.
             let epochBeforeCapsule = try await client.vaultEpoch()
             guard epochBeforeCapsule.state == "active" else {
-                throw Failure("vault key rotation is in progress; retry enrollment after it completes")
+                throw Failure(String(localized: "vault key rotation is in progress; retry enrollment after it completes"))
             }
             let capsule = try await client.getCapsule()
             let epochAfterCapsule = try await client.vaultEpoch()
             guard epochAfterCapsule.state == "active",
                   epochAfterCapsule.epoch == epochBeforeCapsule.epoch else {
-                throw Failure("vault key rotation changed while enrolling; retry with the current vault key")
+                throw Failure(String(localized: "vault key rotation changed while enrolling; retry with the current vault key"))
             }
             guard let rmsB64 = VelaCoreFFI.identityOpenEnrollmentCapsule(
                 handle: identity.handle, capsuleBase64: capsule),
                   let rms = Data(base64Encoded: rmsB64) else {
-                throw Failure("the vault key was not sealed to this device")
+                throw Failure(String(localized: "the vault key was not sealed to this device"))
             }
             try vault.adoptVault(
                 rms: rms, keyEpoch: epochAfterCapsule.epoch,
@@ -855,7 +860,7 @@ final class AccountViewModel: ObservableObject {
             state.sealedIdentity = identity.sealed
             try store.save(state)
             account = state
-            return "Joined"
+            return String(localized: "Joined")
         }
     }
 
@@ -874,7 +879,7 @@ final class AccountViewModel: ObservableObject {
             return payload
         case .v2(let url, let token, let key):
             let server = serverOverride.isEmpty ? (url ?? "") : serverOverride
-            guard !server.isEmpty else { throw Failure("server URL required") }
+            guard !server.isEmpty else { throw Failure(String(localized: "server URL required")) }
             let base = try Self.validatedBase(server)
             let ciphertext = try await VelaClient(baseURL: base).getEnrollmentPackage(token: token)
             if serverOverride.isEmpty { serverOverride = server }
@@ -882,7 +887,7 @@ final class AccountViewModel: ObservableObject {
         case .v3:
             // There is no payload to resolve: a v3 code carries no key material
             // at all. `joinWithV3Code` runs that flow instead.
-            throw Failure("this is a v3 enrollment code — use joinWithV3Code")
+            throw Failure(String(localized: "this is a v3 enrollment code — use joinWithV3Code"))
         }
     }
 
@@ -965,7 +970,7 @@ final class AccountViewModel: ObservableObject {
         stopPeriodicSync()
         recoveryShares = []
         recoveryJournal.clear()
-        status = "Signed out"
+        status = String(localized: "Signed out")
         store.clear()
         // Sign-out is a deliberate context transition: drop this device's
         // rollback baselines so a vault re-created elsewhere does not collide
@@ -999,7 +1004,7 @@ final class AccountViewModel: ObservableObject {
             accountMatches: journal.accountID == account.userID,
             accountEpochActive: account.keyEpoch == currentEpoch),
               action == expected else {
-            throw Failure("recovery publication journal rejected \(expected)")
+            throw Failure(String(localized: "recovery publication journal rejected \(expected)"))
         }
     }
 

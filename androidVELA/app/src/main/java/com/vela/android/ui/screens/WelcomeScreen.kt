@@ -9,8 +9,10 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vela.android.R
 import com.vela.android.ui.components.*
 import com.vela.android.ui.theme.*
 
@@ -23,30 +25,34 @@ fun WelcomeScreen(onCreateBiometricVault: () -> Unit, onCreatePasswordVault: (St
         InstrumentBrand()
         SunrisePanel {
             Column(Modifier.padding(24.dp)) {
-                Text("ONE VAULT. ONLY YOURS.", fontFamily = InstrumentMono, fontSize = 10.sp, color = androidx.compose.ui.graphics.Color(0xFFB2ACC3))
+                Text(stringResource(R.string.welcome_eyebrow), fontFamily = InstrumentMono, fontSize = 10.sp, color = androidx.compose.ui.graphics.Color(0xFFB2ACC3))
                 Spacer(Modifier.height(24.dp))
-                Text("A little peace\nof mind.", fontFamily = InstrumentDisplay, fontSize = 38.sp, lineHeight = 42.sp, color = androidx.compose.ui.graphics.Color(0xFFF3F2EF))
+                Text(stringResource(R.string.welcome_headline), fontFamily = InstrumentDisplay, fontSize = 38.sp, lineHeight = 42.sp, color = androidx.compose.ui.graphics.Color(0xFFF3F2EF))
                 Spacer(Modifier.height(60.dp))
-                Text("Your passwords, cards and keys.\nA place that belongs to you.", color = androidx.compose.ui.graphics.Color(0xFFE6DDF5), fontSize = 13.sp, lineHeight = 20.sp)
+                Text(stringResource(R.string.welcome_subheadline), color = androidx.compose.ui.graphics.Color(0xFFE6DDF5), fontSize = 13.sp, lineHeight = 20.sp)
             }
         }
         Spacer(Modifier.height(28.dp))
         if (setup) {
-            InstrumentHeading("GET STARTED", "Your keys. Your vault.", "Create a master password to protect your local vault.")
+            InstrumentHeading(
+                stringResource(R.string.welcome_get_started_eyebrow),
+                stringResource(R.string.welcome_setup_title),
+                stringResource(R.string.welcome_setup_subtitle),
+            )
             Spacer(Modifier.height(20.dp))
-            VelaTextField(password, { password = it }, label = "Master password", isPassword = true, placeholder = "8+ characters")
+            VelaTextField(password, { password = it }, label = stringResource(R.string.welcome_master_password_label), isPassword = true, placeholder = stringResource(R.string.welcome_master_password_placeholder))
             Spacer(Modifier.height(18.dp))
-            VelaButton("Create password vault", { val entered = password; password = ""; onCreatePasswordVault(entered) }, enabled = password.length >= 8, icon = Icons.Outlined.Lock)
-            VelaButton("Back", { password = ""; setup = false }, style = VelaButtonStyle.TextOnly)
+            VelaButton(stringResource(R.string.welcome_create_password_vault), { val entered = password; password = ""; onCreatePasswordVault(entered) }, enabled = password.length >= 8, icon = Icons.Outlined.Lock)
+            VelaButton(stringResource(R.string.common_back), { password = ""; setup = false }, style = VelaButtonStyle.TextOnly)
         } else {
-            VelaButton("Create with biometrics", onCreateBiometricVault, icon = Icons.Outlined.Fingerprint)
+            VelaButton(stringResource(R.string.welcome_create_biometrics), onCreateBiometricVault, icon = Icons.Outlined.Fingerprint)
             Spacer(Modifier.height(12.dp))
-            VelaButton("Create with password", { setup = true }, style = VelaButtonStyle.Surface, icon = Icons.Outlined.Key)
+            VelaButton(stringResource(R.string.welcome_create_password), { setup = true }, style = VelaButtonStyle.Surface, icon = Icons.Outlined.Key)
             Spacer(Modifier.height(16.dp))
-            VelaButton("Join an existing account", onNavigateToEnroll, style = VelaButtonStyle.TextOnly, icon = Icons.Outlined.Devices)
-            VelaButton("Recover my account", onNavigateToRecover, style = VelaButtonStyle.TextOnly, icon = Icons.Outlined.Restore)
+            VelaButton(stringResource(R.string.welcome_join_account), onNavigateToEnroll, style = VelaButtonStyle.TextOnly, icon = Icons.Outlined.Devices)
+            VelaButton(stringResource(R.string.welcome_recover_account), onNavigateToRecover, style = VelaButtonStyle.TextOnly, icon = Icons.Outlined.Restore)
         }
         Spacer(Modifier.height(24.dp))
-        InstrumentLabel("LOCAL FIRST · OPTIONAL SERVER SYNC")
+        InstrumentLabel(stringResource(R.string.welcome_local_first))
     }
 }

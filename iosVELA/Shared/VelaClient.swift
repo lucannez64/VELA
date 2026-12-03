@@ -41,7 +41,7 @@ actor VelaClient {
     struct ServerError: LocalizedError {
         let status: Int
         let body: String
-        var errorDescription: String? { "server \(status): \(body)" }
+        var errorDescription: String? { String(localized: "server \(status): \(body)") }
     }
 
     let baseURL: URL

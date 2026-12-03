@@ -46,6 +46,7 @@ use vela_desktop_core::AppState;
 use crate::animation;
 use crate::background::GuardedSpawn;
 use crate::fonts;
+use crate::i18n::{t as tr, tf, Key};
 use crate::icon::icon;
 use crate::theme::Palette;
 
@@ -105,7 +106,7 @@ impl TitleBar {
                                 crate::clipboard::clear(cx);
                                 crate::toast::show(
                                     cx,
-                                    "Session locked (idle timeout)",
+                                    tr(Key::SessionLockedIdle),
                                     crate::toast::ToastKind::Info,
                                 );
                                 cx.emit(TitleBarEvent::Locked);
@@ -135,7 +136,7 @@ impl TitleBar {
     fn handle_lock(&mut self, cx: &mut Context<Self>) {
         vela_desktop_core::commands::session::lock_session(&self.app_state);
         crate::clipboard::clear(cx);
-        crate::toast::show(cx, "Session locked", crate::toast::ToastKind::Info);
+        crate::toast::show(cx, tr(Key::SessionLocked), crate::toast::ToastKind::Info);
         cx.emit(TitleBarEvent::Locked);
         cx.notify();
     }
@@ -169,7 +170,7 @@ impl TitleBar {
         let timer = if active {
             format!("{:02}:{:02}", remaining / 60, remaining % 60)
         } else {
-            "LOCKED".into()
+            tr(Key::TitlebarLockedCaps).into()
         };
         div()
             .id("titlebar")
@@ -202,7 +203,7 @@ impl TitleBar {
                     ))
                     .when(wide, |el| {
                         el.child(div().h(px(12.)).w(px(1.)).bg(t.line2))
-                            .child(mono("Private vault", t.faint))
+                            .child(mono(tr(Key::TitlebarPrivateVault), t.faint))
                     }),
             )
             .child(
@@ -221,7 +222,14 @@ impl TitleBar {
                                 t.faint
                             }))
                             .when(wide, |el| {
-                                el.child(mono(if active { "Unlocked" } else { "Locked" }, t.muted))
+                                el.child(mono(
+                                    if active {
+                                        tr(Key::TitlebarUnlocked)
+                                    } else {
+                                        tr(Key::TitlebarLocked)
+                                    },
+                                    t.muted,
+                                ))
                             })
                             .when(active, |el| {
                                 el.child(
@@ -299,7 +307,13 @@ impl TitleBar {
 }
 
 fn format_time(secs: u64) -> String {
-    format!("{}m {:02}s", secs / 60, secs % 60)
+    tf(
+        Key::TimeMinutesSeconds,
+        &[
+            ("minutes", &(secs / 60).to_string()),
+            ("seconds", &format!("{:02}", secs % 60)),
+        ],
+    )
 }
 
 impl Render for TitleBar {
@@ -412,10 +426,14 @@ impl Render for TitleBar {
                                 .opacity(animation::pulse_alpha(4.0))
                                 .child(div().w(px(8.)).h(px(8.)).rounded_full().bg(palette.primary))
                                 .child(
-                                    fonts::tracked_text("Zero-Knowledge Active", px(10.), 0.1)
-                                        .font_family(fonts::LABEL)
-                                        .text_size(px(10.))
-                                        .text_color(palette.primary),
+                                    fonts::tracked_text(
+                                        tr(Key::SidebarZeroKnowledge),
+                                        px(10.),
+                                        0.1,
+                                    )
+                                    .font_family(fonts::LABEL)
+                                    .text_size(px(10.))
+                                    .text_color(palette.primary),
                                 ),
                         )
                     }),
@@ -433,7 +451,7 @@ impl Render for TitleBar {
                             .font_family(fonts::LABEL)
                             .text_xs()
                             .text_color(palette.outline)
-                            .when(show_labels, |el| el.child("Session:"))
+                            .when(show_labels, |el| el.child(tr(Key::TitlebarSession)))
                             .child(
                                 div()
                                     .font_family(fonts::MONO)
@@ -693,14 +711,22 @@ mod tests {
 
     #[test]
     fn format_time_renders_minutes_and_zero_padded_seconds() {
-        assert_eq!(format_time(0), "0m 00s");
-        assert_eq!(format_time(5), "0m 05s");
-        assert_eq!(format_time(59), "0m 59s");
-        assert_eq!(format_time(60), "1m 00s");
-        assert_eq!(format_time(65), "1m 05s");
-        assert_eq!(format_time(599), "9m 59s");
-        assert_eq!(format_time(900), "15m 00s");
-        // Long sessions render large minute counts without wrapping.
-        assert_eq!(format_time(3600), "60m 00s");
+        for (secs, minutes, seconds) in [
+            (0, "0", "00"),
+            (5, "0", "05"),
+            (59, "0", "59"),
+            (60, "1", "00"),
+            (65, "1", "05"),
+            (599, "9", "59"),
+            (900, "15", "00"),
+            // Long sessions render large minute counts without wrapping.
+            (3600, "60", "00"),
+        ] {
+            let text = format_time(secs);
+            assert!(
+                text.starts_with(minutes) && text.ends_with(seconds),
+                "format_time({secs}) = {text:?}, expected {minutes}…{seconds}"
+            );
+        }
     }
 }

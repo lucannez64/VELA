@@ -29,6 +29,7 @@ use vela_desktop_core::vault::{ItemType, VaultItem};
 use vela_desktop_core::AppState;
 
 use crate::fonts;
+use crate::i18n::{t, Key};
 use crate::icon::icon;
 
 /// Matches the original's `results.slice(0, 8)`.
@@ -53,7 +54,10 @@ pub fn toggle(cx: &mut App, app_state: Arc<AppState>) {
         // Already open — just raise it. `update` failing means the user
         // already closed that window, in which case fall through and make a
         // fresh one.
-        if existing.update(cx, |_, window, _| window.activate_window()).is_ok() {
+        if existing
+            .update(cx, |_, window, _| window.activate_window())
+            .is_ok()
+        {
             return;
         }
     }
@@ -63,7 +67,7 @@ pub fn toggle(cx: &mut App, app_state: Arc<AppState>) {
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
-                title: Some("VELA Quick Search".into()),
+                title: Some(t(Key::QuickSearchTitle).into()),
                 appears_transparent: true,
                 traffic_light_position: None,
             }),
@@ -76,7 +80,9 @@ pub fn toggle(cx: &mut App, app_state: Arc<AppState>) {
 
     match handle {
         Ok(handle) => {
-            handle.update(cx, |_, window, _| window.activate_window()).ok();
+            handle
+                .update(cx, |_, window, _| window.activate_window())
+                .ok();
             cx.set_global(QuickSearchWindowHandle(Some(handle)));
         }
         Err(e) => tracing::warn!("Failed to open quick-search window: {e}"),
@@ -103,7 +109,8 @@ impl EventEmitter<QuickSearchEvent> for QuickSearch {}
 
 impl QuickSearch {
     fn new(app_state: Arc<AppState>, _window: &mut Window, cx: &mut Context<Self>) -> Self {
-        cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
+            .detach();
         let query_state = cx.new(|cx| EditableTextState::new(StringStorage::default(), cx));
         // The input owns the text; re-run the search whenever it changes.
         // `search_items` is a pure in-memory read over the already-decrypted
@@ -160,7 +167,10 @@ impl QuickSearch {
         // Bumping the counter is what makes repeat selections of the *same*
         // item still register as a fresh request — `observe_global` fires on
         // any set, but RootView needs to tell "picked again" from "unchanged".
-        let next = cx.default_global::<QuickSearchSelection>().1.wrapping_add(1);
+        let next = cx
+            .default_global::<QuickSearchSelection>()
+            .1
+            .wrapping_add(1);
         cx.set_global(QuickSearchSelection(item, next));
         self.dismiss(window, cx);
     }
@@ -232,7 +242,10 @@ impl Render for QuickSearch {
             .flex_col()
             .bg(palette.surface_container)
             .border_1()
-            .border_color(gpui::Hsla { a: 0.2, ..palette.outline_variant })
+            .border_color(gpui::Hsla {
+                a: 0.2,
+                ..palette.outline_variant
+            })
             .font_family(fonts::LABEL)
             .text_color(palette.on_surface)
             .overflow_hidden()
@@ -246,12 +259,15 @@ impl Render for QuickSearch {
                     .px_6()
                     .py_4()
                     .border_b_1()
-                    .border_color(gpui::Hsla { a: 0.1, ..palette.outline_variant })
+                    .border_color(gpui::Hsla {
+                        a: 0.1,
+                        ..palette.outline_variant
+                    })
                     .child(icon("search", px(24.), palette.primary))
                     .child(
                         text_input("quick-search-input")
                             .state(self.query_state.downgrade())
-                            .placeholder("Search vault...")
+                            .placeholder(t(Key::QuickSearchPlaceholder))
                             .caret_blink_interval_500ms()
                             .flex_1()
                             .whitespace_nowrap()
@@ -263,7 +279,7 @@ impl Render for QuickSearch {
                         div()
                             .text_xs()
                             .text_color(palette.outline)
-                            .child("ESC to close"),
+                            .child(t(Key::QuickSearchEscToClose)),
                     ),
             )
             .child(
@@ -285,31 +301,32 @@ impl Render for QuickSearch {
                                 .text_color(palette.outline)
                                 .cursor_pointer()
                                 .child(icon("lock", px(36.), palette.outline))
-                                .child(
-                                    div()
-                                        .text_sm()
-                                        .child("Vault is locked — press Enter to open VELA"),
-                                )
+                                .child(div().text_sm().child(t(Key::QuickSearchLocked)))
                                 .on_mouse_down(
                                     MouseButton::Left,
-                                    cx.listener(|this, _, window, cx| this.select(None, window, cx)),
+                                    cx.listener(|this, _, window, cx| {
+                                        this.select(None, window, cx)
+                                    }),
                                 ),
                         )
                     })
-                    .when(!self.locked && self.results.is_empty() && !query_empty, |el| {
-                        el.child(
-                            div()
-                                .px_6()
-                                .py_8()
-                                .flex()
-                                .flex_col()
-                                .items_center()
-                                .gap_2()
-                                .text_color(palette.outline)
-                                .child(icon("search_off", px(36.), palette.outline))
-                                .child(div().text_sm().child("No results found")),
-                        )
-                    })
+                    .when(
+                        !self.locked && self.results.is_empty() && !query_empty,
+                        |el| {
+                            el.child(
+                                div()
+                                    .px_6()
+                                    .py_8()
+                                    .flex()
+                                    .flex_col()
+                                    .items_center()
+                                    .gap_2()
+                                    .text_color(palette.outline)
+                                    .child(icon("search_off", px(36.), palette.outline))
+                                    .child(div().text_sm().child(t(Key::QuickSearchNoResults))),
+                            )
+                        },
+                    )
                     .children(self.results.iter().enumerate().map(|(index, item)| {
                         let is_selected = index == selected;
                         let name: SharedString = item.name().to_string().into();
@@ -327,13 +344,20 @@ impl Render for QuickSearch {
                             .gap_4()
                             .cursor_pointer()
                             .when(is_selected, |el| {
-                                el.bg(gpui::Hsla { a: 0.1, ..palette.primary })
-                                    .text_color(palette.primary)
+                                el.bg(gpui::Hsla {
+                                    a: 0.1,
+                                    ..palette.primary
+                                })
+                                .text_color(palette.primary)
                             })
                             .child(icon(
                                 item_icon_name(item.item_type()),
                                 px(20.),
-                                if is_selected { palette.primary } else { palette.on_surface_variant },
+                                if is_selected {
+                                    palette.primary
+                                } else {
+                                    palette.on_surface_variant
+                                },
                             ))
                             .child(
                                 div()
@@ -358,7 +382,7 @@ impl Render for QuickSearch {
                                     div()
                                         .text_xs()
                                         .text_color(palette.primary)
-                                        .child("Enter to select"),
+                                        .child(t(Key::QuickSearchEnterToSelect)),
                                 )
                             })
                             .on_mouse_down(MouseButton::Left, move |_, window, cx| {

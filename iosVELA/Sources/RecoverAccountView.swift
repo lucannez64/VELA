@@ -80,8 +80,8 @@ struct RecoverAccountView: View {
                         .accessibilityIdentifier("recoverShare1SplitIDField")
                     Text(
                         foundICloudBackup
-                            ? "Backed up automatically to this iCloud account during recovery setup. Edit only if this isn't the right one."
-                            : "No backup found in this iCloud account — paste it from wherever you stored it during recovery setup."
+                            ? String(localized: "Backed up automatically to this iCloud account during recovery setup. Edit only if this isn't the right one.")
+                            : String(localized: "No backup found in this iCloud account — paste it from wherever you stored it during recovery setup.")
                     )
                     .font(.caption).foregroundStyle(.secondary)
                 }

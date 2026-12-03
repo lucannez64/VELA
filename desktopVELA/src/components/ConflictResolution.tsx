@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useApp, VaultItem } from '../context/AppContext';
+import { t, tp, locale } from '../i18n';
 
 interface ConflictItem {
   item_id: string;
@@ -24,10 +25,10 @@ export default function ConflictResolution({ conflicts, onResolved, onClose }: P
     try {
       await invoke('update_item', { item: conflict.local_version });
       await invoke('resolve_conflict', { itemId: conflict.item_id, useLocal: true });
-      showToast('Kept local version', 'success');
+      showToast(t('conflictResolution.keptLocal'), 'success');
       moveToNext();
     } catch (e) {
-      showToast('Failed to resolve conflict', 'error');
+      showToast(t('conflictResolution.resolveFailed'), 'error');
     }
   };
 
@@ -35,10 +36,10 @@ export default function ConflictResolution({ conflicts, onResolved, onClose }: P
     try {
       await invoke('update_item', { item: conflict.server_version });
       await invoke('resolve_conflict', { itemId: conflict.item_id, useLocal: false });
-      showToast('Kept server version', 'success');
+      showToast(t('conflictResolution.keptServer'), 'success');
       moveToNext();
     } catch (e) {
-      showToast('Failed to resolve conflict', 'error');
+      showToast(t('conflictResolution.resolveFailed'), 'error');
     }
   };
 
@@ -47,14 +48,14 @@ export default function ConflictResolution({ conflicts, onResolved, onClose }: P
       const duplicated = {
         ...conflict.local_version,
         id: '',
-        name: `${conflict.local_version.name} (conflict copy)`,
+        name: t('conflictResolution.copyName', { name: conflict.local_version.name }),
       };
       await invoke('add_item', { item: duplicated });
       await invoke('resolve_conflict', { itemId: conflict.item_id, useLocal: true });
-      showToast('Kept both versions', 'success');
+      showToast(t('conflictResolution.keptBoth'), 'success');
       moveToNext();
     } catch (e) {
-      showToast('Failed to resolve conflict', 'error');
+      showToast(t('conflictResolution.resolveFailed'), 'error');
     }
   };
 
@@ -67,7 +68,7 @@ export default function ConflictResolution({ conflicts, onResolved, onClose }: P
   };
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleString('en-US', {
+    return new Date(dateStr).toLocaleString(locale, {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
@@ -98,6 +99,15 @@ export default function ConflictResolution({ conflicts, onResolved, onClose }: P
 
   const changedFields = conflict ? getChangedFields() : [];
 
+  const fieldLabel = (field: string) => {
+    switch (field) {
+      case 'Username': return t('common.username');
+      case 'Password': return t('common.password');
+      case 'TOTP': return t('common.totp');
+      default: return field;
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
       <div
@@ -108,15 +118,15 @@ export default function ConflictResolution({ conflicts, onResolved, onClose }: P
           <div className="flex items-center gap-3 mb-2">
             <span className="material-symbols-outlined text-amber-500">warning</span>
             <h2 className="font-headline text-2xl font-bold text-on-surface">
-              Sync Conflict — {conflict?.local_version.name}
+              {t('conflictResolution.title', { name: conflict?.local_version.name })}
             </h2>
           </div>
           <p className="text-on-surface-variant">
-            Choose which version to keep, or keep both.
+            {t('conflictResolution.choose')}
           </p>
           <div className="flex items-center gap-2 mt-2">
             <span className="text-xs text-amber-500 font-label">
-              {currentIndex + 1} of {conflicts.length} conflict{conflicts.length > 1 ? 's' : ''}
+              {tp(conflicts.length, 'conflictResolution.counterOne', 'conflictResolution.counterOther', { current: currentIndex + 1, total: conflicts.length })}
             </span>
           </div>
         </div>
@@ -125,7 +135,7 @@ export default function ConflictResolution({ conflicts, onResolved, onClose }: P
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="p-6 bg-surface-container-high rounded-xl border border-outline-variant/5">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-headline font-bold text-on-surface">This device</h3>
+                <h3 className="font-headline font-bold text-on-surface">{t('conflictResolution.thisDevice')}</h3>
                 <span className="text-xs text-on-surface-variant font-mono">
                   {formatDate(conflict?.local_version.updated_at || '')}
                 </span>
@@ -133,21 +143,21 @@ export default function ConflictResolution({ conflicts, onResolved, onClose }: P
               <div className="space-y-3">
                 {changedFields.includes('Username') && (
                   <div>
-                    <span className="text-xs text-amber-500 font-label">Username</span>
-                    <p className="text-sm text-on-surface">{conflict?.local_version.username || '(none)'}</p>
+                    <span className="text-xs text-amber-500 font-label">{fieldLabel('Username')}</span>
+                    <p className="text-sm text-on-surface">{conflict?.local_version.username || t('common.none')}</p>
                   </div>
                 )}
                 {changedFields.includes('Password') && (
                   <div>
-                    <span className="text-xs text-amber-500 font-label">Password</span>
-                    <p className="text-sm text-on-surface font-mono">[changed]</p>
+                    <span className="text-xs text-amber-500 font-label">{fieldLabel('Password')}</span>
+                    <p className="text-sm text-on-surface font-mono">{t('conflictResolution.changed')}</p>
                   </div>
                 )}
                 {changedFields.includes('TOTP') && (
                   <div>
-                    <span className="text-xs text-amber-500 font-label">TOTP</span>
+                    <span className="text-xs text-amber-500 font-label">{fieldLabel('TOTP')}</span>
                     <p className="text-sm text-on-surface">
-                      {conflict?.local_version.totp || '(none)'}
+                      {conflict?.local_version.totp || t('common.none')}
                     </p>
                   </div>
                 )}
@@ -156,7 +166,7 @@ export default function ConflictResolution({ conflicts, onResolved, onClose }: P
 
             <div className="p-6 bg-surface-container-high rounded-xl border border-outline-variant/5">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-headline font-bold text-on-surface">Server version</h3>
+                <h3 className="font-headline font-bold text-on-surface">{t('conflictResolution.serverVersion')}</h3>
                 <span className="text-xs text-on-surface-variant font-mono">
                   {formatDate(conflict?.server_version.updated_at || '')}
                 </span>
@@ -164,21 +174,21 @@ export default function ConflictResolution({ conflicts, onResolved, onClose }: P
               <div className="space-y-3">
                 {changedFields.includes('Username') && (
                   <div>
-                    <span className="text-xs text-amber-500 font-label">Username</span>
-                    <p className="text-sm text-on-surface">{conflict?.server_version.username || '(none)'}</p>
+                    <span className="text-xs text-amber-500 font-label">{fieldLabel('Username')}</span>
+                    <p className="text-sm text-on-surface">{conflict?.server_version.username || t('common.none')}</p>
                   </div>
                 )}
                 {changedFields.includes('Password') && (
                   <div>
-                    <span className="text-xs text-amber-500 font-label">Password</span>
-                    <p className="text-sm text-on-surface font-mono">[changed]</p>
+                    <span className="text-xs text-amber-500 font-label">{fieldLabel('Password')}</span>
+                    <p className="text-sm text-on-surface font-mono">{t('conflictResolution.changed')}</p>
                   </div>
                 )}
                 {changedFields.includes('TOTP') && (
                   <div>
-                    <span className="text-xs text-amber-500 font-label">TOTP</span>
+                    <span className="text-xs text-amber-500 font-label">{fieldLabel('TOTP')}</span>
                     <p className="text-sm text-on-surface">
-                      {conflict?.server_version.totp || '(none)'}
+                      {conflict?.server_version.totp || t('common.none')}
                     </p>
                   </div>
                 )}
@@ -192,19 +202,19 @@ export default function ConflictResolution({ conflicts, onResolved, onClose }: P
             onClick={handleKeepLocal}
             className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
           >
-            Keep this device
+            {t('conflictResolution.keepThisDevice')}
           </button>
           <button
             onClick={handleKeepServer}
             className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
           >
-            Keep server
+            {t('conflictResolution.keepServer')}
           </button>
           <button
             onClick={handleKeepBoth}
             className="flex-1 py-3 bg-primary/20 text-primary rounded-xl font-medium hover:bg-primary/30 transition-colors"
           >
-            Keep both
+            {t('conflictResolution.keepBoth')}
           </button>
         </div>
       </div>

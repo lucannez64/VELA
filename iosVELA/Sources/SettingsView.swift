@@ -28,8 +28,8 @@ struct SettingsView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.bottom, 14)
                         HStack(alignment: .center) {
-                            InstrumentHeading(eyebrow: "04 / Settings", title: "Make it yours.")
-                            InstrumentIconButton(icon: .x, label: "Done", iconSize: 17) { dismiss() }
+                            InstrumentHeading(eyebrow: String(localized: "04 / Settings"), title: String(localized: "Make it yours."))
+                            InstrumentIconButton(icon: .x, label: String(localized: "Done"), iconSize: 17) { dismiss() }
                                 .accessibilityIdentifier("settingsDoneButton")
                         }
                         .arrive(0)
@@ -71,12 +71,12 @@ struct SettingsView: View {
 
     private var syncGroup: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupLabel(text: "01 / Sync")
+            GroupLabel(text: String(localized: "01 / Sync"))
             InstrumentGroup {
                 NavigationLink {
                     AccountView(vm: accountVM)
                 } label: {
-                    InstrumentLinkLabel(icon: .user, label: "Account", meta: accountVM.isRegistered ? "Enrolled" : "Not set up")
+                    InstrumentLinkLabel(icon: .user, label: String(localized: "Account"), meta: accountVM.isRegistered ? String(localized: "Enrolled") : String(localized: "Not set up"))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("accountLink")
@@ -91,7 +91,7 @@ struct SettingsView: View {
                                 .rotationEffect(.degrees(accountVM.busy ? 360 : 0))
                                 .animation(accountVM.busy ? .linear(duration: 1).repeatForever(autoreverses: false) : .default,
                                            value: accountVM.busy)
-                            Text(accountVM.busy ? "Syncing…" : "Sync now").font(InstrumentFont.body(12)).foregroundColor(ink.text)
+                            Text(accountVM.busy ? String(localized: "Syncing…") : String(localized: "Sync now")).font(InstrumentFont.body(12)).foregroundColor(ink.text)
                             Spacer()
                         }
                         .padding(.horizontal, 15)
@@ -101,17 +101,17 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("settingsSyncButton")
                     GroupDivider()
-                    InstrumentControlRow(label: "Sync on unlock & foreground") {
-                        InstrumentToggle(isOn: $syncOnStartup, label: "Sync on unlock and foreground")
+                    InstrumentControlRow(label: String(localized: "Sync on unlock & foreground")) {
+                        InstrumentToggle(isOn: $syncOnStartup, label: String(localized: "Sync on unlock and foreground"))
                     }
                     GroupDivider()
-                    InstrumentControlRow(label: "Auto-sync every \(backgroundSyncMinutes) min") {
+                    InstrumentControlRow(label: String(localized: "Auto-sync every \(backgroundSyncMinutes) min")) {
                         HStack(spacing: 6) {
-                            InstrumentIconButton(icon: .back, label: "Less often", size: 34, iconSize: 13) {
+                            InstrumentIconButton(icon: .back, label: String(localized: "Less often"), size: 34, iconSize: 13) {
                                 stepInterval(-1)
                             }
                             .rotationEffect(.degrees(-90))
-                            InstrumentIconButton(icon: .back, label: "More often", size: 34, iconSize: 13) {
+                            InstrumentIconButton(icon: .back, label: String(localized: "More often"), size: 34, iconSize: 13) {
                                 stepInterval(1)
                             }
                             .rotationEffect(.degrees(90))
@@ -124,22 +124,22 @@ struct SettingsView: View {
 
     private var devicesGroup: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupLabel(text: "02 / Sharing & devices")
+            GroupLabel(text: String(localized: "02 / Sharing & devices"))
             InstrumentGroup {
                 NavigationLink { SharingView(vault: vm, account: accountVM) } label: {
-                    InstrumentLinkLabel(icon: .share, label: "Sharing")
+                    InstrumentLinkLabel(icon: .share, label: String(localized: "Sharing"))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("sharingLink")
                 GroupDivider()
                 NavigationLink { DevicesView(account: accountVM) } label: {
-                    InstrumentLinkLabel(icon: .device, label: "Devices")
+                    InstrumentLinkLabel(icon: .device, label: String(localized: "Devices"))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("devicesLink")
                 GroupDivider()
                 NavigationLink { WebAccessView(account: accountVM) } label: {
-                    InstrumentLinkLabel(icon: .globe, label: "Web access")
+                    InstrumentLinkLabel(icon: .globe, label: String(localized: "Web access"))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("webAccessLink")
@@ -149,22 +149,22 @@ struct SettingsView: View {
 
     private var toolsGroup: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupLabel(text: "03 / Tools")
+            GroupLabel(text: String(localized: "03 / Tools"))
             InstrumentGroup {
                 NavigationLink { BreachMonitorView(vault: vm) } label: {
-                    InstrumentLinkLabel(icon: .shield, label: "Breach watch")
+                    InstrumentLinkLabel(icon: .shield, label: String(localized: "Breach watch"))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("breachLink")
                 GroupDivider()
                 NavigationLink { AuditLogView() } label: {
-                    InstrumentLinkLabel(icon: .pulse, label: "Activity")
+                    InstrumentLinkLabel(icon: .pulse, label: String(localized: "Activity"))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("auditLink")
                 GroupDivider()
                 NavigationLink { CollectionsScreen(vm: vm) } label: {
-                    InstrumentLinkLabel(icon: .grid, label: "Folders & tags", meta: vm.organization.enabled ? nil : "Off")
+                    InstrumentLinkLabel(icon: .grid, label: String(localized: "Folders & tags"), meta: vm.organization.enabled ? nil : String(localized: "Off"))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("settingsCollectionsLink")
@@ -174,14 +174,14 @@ struct SettingsView: View {
 
     private var securityGroup: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupLabel(text: "04 / Security")
+            GroupLabel(text: String(localized: "04 / Security"))
             VStack(spacing: 10) {
-                InstrumentPill(text: "Lock vault", icon: .lock, style: .primary, fullWidth: true) {
+                InstrumentPill(text: String(localized: "Lock vault"), icon: .lock, style: .primary, fullWidth: true) {
                     vm.lock()
                     dismiss()
                 }
                 .accessibilityIdentifier("lockVaultButton")
-                DangerPill(text: "Reset local security", fullWidth: true) { confirmReset = true }
+                DangerPill(text: String(localized: "Reset local security"), fullWidth: true) { confirmReset = true }
                     .accessibilityIdentifier("resetButton")
             }
             .padding(.bottom, 12)
@@ -190,7 +190,7 @@ struct SettingsView: View {
 
     private var importGroup: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupLabel(text: "05 / Import")
+            GroupLabel(text: String(localized: "05 / Import"))
             InstrumentGroup {
                 Button {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -200,7 +200,7 @@ struct SettingsView: View {
                         InstrumentIcon(name: .vault, size: 17, color: ink.muted)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Import vault").font(InstrumentFont.body(12)).foregroundColor(ink.text)
-                            FineText("Bitwarden, 1Password (.1pif/.1pux), KeePass, browsers or Proton Pass", size: 10)
+                            FineText(String(localized: "Bitwarden, 1Password (.1pif/.1pux), KeePass, browsers or Proton Pass"), size: 10)
                         }
                         Spacer()
                     }
@@ -231,24 +231,24 @@ struct SettingsView: View {
                     let summary = vm.importVault(data: data)
                     importStatus = summary.summary
                 } catch {
-                    importStatus = "Import failed: \(error.localizedDescription)"
+                    importStatus = String(localized: "Import failed: \(error.localizedDescription)")
                 }
             case .failure(let error):
-                importStatus = "Import failed: \(error.localizedDescription)"
+                importStatus = String(localized: "Import failed: \(error.localizedDescription)")
             }
         }
     }
 
     private var aboutGroup: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupLabel(text: "05 / About")
+            GroupLabel(text: String(localized: "05 / About"))
             InstrumentGroup {
-                InstrumentFactRow(label: "App", value: appVersion)
+                InstrumentFactRow(label: String(localized: "App"), value: appVersion)
                 GroupDivider()
-                InstrumentFactRow(label: "Core", value: VelaCoreFFI.version())
+                InstrumentFactRow(label: String(localized: "Core"), value: VelaCoreFFI.version())
                 if let userID = accountVM.userID {
                     GroupDivider()
-                    InstrumentFactRow(label: "User ID", value: String(userID.prefix(8)) + "…", copyValue: userID) { value in
+                    InstrumentFactRow(label: String(localized: "User ID"), value: String(userID.prefix(8)) + "…", copyValue: userID) { value in
                         Clipboard.copySecurely(value)
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
                     }

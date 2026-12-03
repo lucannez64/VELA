@@ -1,6 +1,7 @@
 package com.vela.android.sync
 
 import android.content.Context
+import com.vela.android.R
 import com.vela.android.core.LocalVaultRepository
 import com.vela.android.core.NativeVelaCore
 import com.vela.android.core.Tombstone
@@ -534,12 +535,12 @@ class VaultSyncManager(
     // instead of blocking a thread out of it.
     suspend fun syncNow(): SyncState = syncMutex.withLock {
         if (security.session.value.unlocked.not()) {
-            return publish(error = "Unlock VELA before syncing")
+            return publish(error = context.getString(R.string.sync_error_unlock_before_sync))
         }
 
         val settings = settingsStore.settings.value
         if (settings.serverUrl.isBlank()) {
-            return publish(error = "Configure server URL before syncing")
+            return publish(error = context.getString(R.string.sync_error_configure_server_before_sync))
         }
         try {
             requireBoundAccountForSync(settings)
@@ -547,12 +548,12 @@ class VaultSyncManager(
             return publish(error = e.message)
         }
 
-        val rms = security.currentRmsCopy() ?: return publish(error = "No unlocked vault key")
+        val rms = security.currentRmsCopy() ?: return publish(error = context.getString(R.string.sync_error_no_unlocked_key))
         _state.value = _state.value.copy(syncing = true, error = null, conflict = null)
         try {
             syncUnlocked(settings, rms)
         } catch (e: Exception) {
-            publish(error = e.message ?: "Sync failed")
+            publish(error = e.message ?: context.getString(R.string.sync_error_sync_failed))
         } finally {
             rms.fill(0)
         }
@@ -560,18 +561,18 @@ class VaultSyncManager(
 
     suspend fun resolveConflictUseRemote(): SyncState {
         if (security.session.value.unlocked.not()) {
-            return publish(error = "Unlock VELA before resolving conflict")
+            return publish(error = context.getString(R.string.sync_error_unlock_before_resolve))
         }
         val settings = settingsStore.settings.value
         if (settings.serverUrl.isBlank()) {
-            return publish(error = "Configure server URL before resolving conflict")
+            return publish(error = context.getString(R.string.sync_error_configure_server_before_resolve))
         }
         try {
             requireBoundAccountForSync(settings)
         } catch (e: IdentityBindingException) {
             return publish(error = e.message)
         }
-        val rms = security.currentRmsCopy() ?: return publish(error = "No unlocked vault key")
+        val rms = security.currentRmsCopy() ?: return publish(error = context.getString(R.string.sync_error_no_unlocked_key))
         _state.value = _state.value.copy(syncing = true, error = null)
         return try {
             val client = AndroidVelaApiClient(settings.serverUrl, context)
@@ -584,7 +585,7 @@ class VaultSyncManager(
             manifestToken?.let { token = it }
             val downloadChunkIds = recognizedVaultChunkIds(manifest)
             if (downloadChunkIds.isEmpty()) {
-                publish(error = "Server has no recognized vault data chunk")
+                publish(error = context.getString(R.string.sync_error_no_recognized_chunk))
             } else {
                 val scope = baselineScope()
                 val remoteResult = downloadRemoteVault(
@@ -598,7 +599,7 @@ class VaultSyncManager(
                 markSynced(remoteResult.token, remoteResult.version, remoteResult.lamportClock, null)
             }
         } catch (e: Exception) {
-            publish(error = e.message ?: "Conflict resolution failed")
+            publish(error = e.message ?: context.getString(R.string.sync_error_conflict_resolution_failed))
         } finally {
             rms.fill(0)
         }
@@ -606,18 +607,18 @@ class VaultSyncManager(
 
     suspend fun resolveConflictUseLocal(): SyncState {
         if (security.session.value.unlocked.not()) {
-            return publish(error = "Unlock VELA before resolving conflict")
+            return publish(error = context.getString(R.string.sync_error_unlock_before_resolve))
         }
         val settings = settingsStore.settings.value
         if (settings.serverUrl.isBlank()) {
-            return publish(error = "Configure server URL before resolving conflict")
+            return publish(error = context.getString(R.string.sync_error_configure_server_before_resolve))
         }
         try {
             requireBoundAccountForSync(settings)
         } catch (e: IdentityBindingException) {
             return publish(error = e.message)
         }
-        val rms = security.currentRmsCopy() ?: return publish(error = "No unlocked vault key")
+        val rms = security.currentRmsCopy() ?: return publish(error = context.getString(R.string.sync_error_no_unlocked_key))
         _state.value = _state.value.copy(syncing = true, error = null)
         return try {
             val client = AndroidVelaApiClient(settings.serverUrl, context)
@@ -641,7 +642,7 @@ class VaultSyncManager(
             )
             markSynced(uploaded.token, uploaded.version, uploaded.lamportClock, null)
         } catch (e: Exception) {
-            publish(error = e.message ?: "Conflict resolution failed")
+            publish(error = e.message ?: context.getString(R.string.sync_error_conflict_resolution_failed))
         } finally {
             rms.fill(0)
         }
@@ -665,7 +666,7 @@ class VaultSyncManager(
         val scope = baselineScope()
 
         if (downloadChunkIds.isEmpty() && manifest.chunks.isNotEmpty()) {
-            return publish(conflict = "Server has no recognized vault data chunk. Cross-platform merge is not enabled yet; refusing to upload.")
+            return publish(conflict = context.getString(R.string.sync_conflict_no_merge))
         }
 
         val localSnapshot = vault.snapshot()

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useApp, BreachEntry, isBreachMonitorItem, VaultItem } from '../context/AppContext';
+import { t, tp, locale } from '../i18n';
 
 interface BreachMonitorItem {
   id: string;
@@ -28,7 +29,7 @@ export default function BreachMonitorScreen() {
 
   const handleAddEmail = async () => {
     if (!email.trim() || !email.includes('@')) {
-      showToast('Please enter a valid email address', 'error');
+      showToast(t('breach.invalidEmail'), 'error');
       return;
     }
 
@@ -51,25 +52,25 @@ export default function BreachMonitorScreen() {
       };
 
       await invoke('add_item', { item: newMonitorItem });
-      showToast(`Added ${email}. Found ${result.length} breaches.`, result.length > 0 ? 'error' : 'success');
+      showToast(t('breach.added', { email, count: result.length }), result.length > 0 ? 'error' : 'success');
       setEmail('');
       setShowAddEmail(false);
     } catch (e) {
-      showToast('Failed to check email: ' + String(e), 'error');
+      showToast(t('breach.checkEmailFailed', { error: String(e) }), 'error');
     }
   };
 
   const handleCheckAll = async () => {
     if (!session?.active) {
-      showToast('Session not active', 'error');
+      showToast(t('breach.sessionInactive'), 'error');
       return;
     }
     setChecking(true);
     try {
       const total = await invoke<number>('check_all_vault_emails');
-      showToast(`Found ${total} total breaches across all vault emails`, total > 0 ? 'error' : 'info');
+      showToast(t('breach.foundTotal', { count: total }), total > 0 ? 'error' : 'info');
     } catch (e) {
-      showToast('Check failed: ' + String(e), 'error');
+      showToast(t('breach.checkFailed', { error: String(e) }), 'error');
     } finally {
       setChecking(false);
     }
@@ -78,15 +79,15 @@ export default function BreachMonitorScreen() {
   const handleRefresh = async (item: BreachMonitorItem) => {
     try {
       const result = await invoke<BreachEntry[]>('check_email_breach', { email: item.email });
-      showToast(`Found ${result.length} breaches for ${item.email}`, result.length > 0 ? 'error' : 'info');
+      showToast(t('breach.foundFor', { count: result.length, email: item.email }), result.length > 0 ? 'error' : 'info');
     } catch (e) {
-      showToast('Refresh failed: ' + String(e), 'error');
+      showToast(t('breach.refreshFailed', { error: String(e) }), 'error');
     }
   };
 
   const handleCheckAllPasswords = async () => {
     if (!session?.active) {
-      showToast('Session not active', 'error');
+      showToast(t('breach.sessionInactive'), 'error');
       return;
     }
     setPasswordChecking(true);
@@ -96,20 +97,20 @@ export default function BreachMonitorScreen() {
       setPasswordResults(results);
       const breached = results.filter(r => r.breached).length;
       if (breached > 0) {
-        showToast(`${breached} passwords found in data breaches!`, 'error');
+        showToast(t('breach.passwordsFound', { count: breached }), 'error');
       } else {
-        showToast('All vault passwords are safe', 'success');
+        showToast(t('breach.allSafe'), 'success');
       }
     } catch (e) {
-      showToast('Check failed: ' + String(e), 'error');
+      showToast(t('breach.checkFailed', { error: String(e) }), 'error');
     } finally {
       setPasswordChecking(false);
     }
   };
 
   const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return 'Never';
-    return new Date(dateStr).toLocaleDateString('en-US', {
+    if (!dateStr) return t('common.never');
+    return new Date(dateStr).toLocaleDateString(locale, {
       year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
     });
   };
@@ -118,8 +119,8 @@ export default function BreachMonitorScreen() {
     <div className="flex-1 min-w-0 min-h-0 p-4 sm:p-6 lg:p-8 overflow-y-auto">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
         <div>
-          <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">Breach Monitor</h1>
-          <p className="text-on-surface-variant mt-1">Monitor your emails for data breaches</p>
+          <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">{t('breach.title')}</h1>
+          <p className="text-on-surface-variant mt-1">{t('breach.subtitle')}</p>
         </div>
         <div className="flex gap-3">
           <button
@@ -127,20 +128,20 @@ export default function BreachMonitorScreen() {
             disabled={checking || !session?.active}
             className="px-4 py-2 bg-primary/10 text-primary rounded-xl font-label text-sm hover:bg-primary/20 transition-colors disabled:opacity-50"
           >
-            {checking ? 'Checking...' : 'Check All Vault Emails'}
+            {checking ? t('breach.checking') : t('breach.checkAllEmails')}
           </button>
           <button
             onClick={() => setShowAddEmail(true)}
             className="px-4 py-2 bg-primary text-on-primary rounded-xl font-label text-sm hover:bg-primary/90 transition-colors"
           >
-            + Add Email
+            {t('breach.addEmail')}
           </button>
         </div>
       </div>
 
       {showAddEmail && (
         <div className="bg-surface-container rounded-xl p-6 mb-6 border border-outline-variant/20">
-          <h3 className="font-body font-medium text-on-surface mb-4">Add email to monitor</h3>
+          <h3 className="font-body font-medium text-on-surface mb-4">{t('breach.addEmailTitle')}</h3>
           <div className="flex flex-col sm:flex-row gap-3">
             <input
               type="email"
@@ -154,13 +155,13 @@ export default function BreachMonitorScreen() {
               onClick={handleAddEmail}
               className="px-6 py-3 bg-primary text-on-primary rounded-xl font-label text-sm hover:bg-primary/90"
             >
-              Check & Add
+              {t('breach.checkAndAdd')}
             </button>
             <button
               onClick={() => { setShowAddEmail(false); setEmail(''); }}
               className="px-6 py-3 bg-surface-container-highest text-on-surface rounded-xl font-label text-sm hover:bg-surface-bright"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
           </div>
         </div>
@@ -171,8 +172,8 @@ export default function BreachMonitorScreen() {
           <div className="w-16 h-16 bg-surface-container rounded-full flex items-center justify-center mx-auto mb-4">
             <span className="material-symbols-outlined text-3xl text-on-surface-variant">security</span>
           </div>
-          <h3 className="font-body text-lg font-medium text-on-surface mb-2">No emails monitored</h3>
-          <p className="text-on-surface-variant text-sm mb-6">Add an email to start monitoring for breaches</p>
+          <h3 className="font-body text-lg font-medium text-on-surface mb-2">{t('breach.noEmails')}</h3>
+          <p className="text-on-surface-variant text-sm mb-6">{t('breach.noEmailsHint')}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -182,23 +183,23 @@ export default function BreachMonitorScreen() {
                 <div className="min-w-0">
                   <h3 className="font-body font-medium text-on-surface text-lg break-all">{item.email}</h3>
                   <p className="text-sm text-on-surface-variant">
-                    Last checked: {formatDate(item.checked_at)}
+                    {t('breach.lastChecked', { date: formatDate(item.checked_at) })}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   {item.breach_count > 0 ? (
                     <span className="px-3 py-1 bg-red-500/10 text-red-400 rounded-full text-xs font-label font-bold">
-                      {item.breach_count} BREACH{item.breach_count > 1 ? 'ES' : ''}
+                      {tp(item.breach_count, 'breach.badgeOne', 'breach.badgeOther')}
                     </span>
                   ) : (
                     <span className="px-3 py-1 bg-green-500/10 text-green-400 rounded-full text-xs font-label font-bold">
-                      NO BREACHES
+                      {t('breach.noBreaches')}
                     </span>
                   )}
                   <button
                     onClick={() => handleRefresh(item)}
                     className="p-2 hover:bg-surface-container-highest rounded-lg transition-colors"
-                    title="Refresh"
+                    title={t('breach.refresh')}
                   >
                     <span className="material-symbols-outlined text-xl text-on-surface-variant">refresh</span>
                   </button>
@@ -207,7 +208,7 @@ export default function BreachMonitorScreen() {
 
               {item.breaches.length > 0 && (
                 <div className="space-y-2">
-                  <h4 className="font-label text-xs uppercase tracking-widest text-outline">Breached Sites</h4>
+                  <h4 className="font-label text-xs uppercase tracking-widest text-outline">{t('breach.breachedSites')}</h4>
                   {item.breaches.map((breach, idx) => (
                     <div key={idx} className="bg-surface-container-highest rounded-lg p-4">
                       <div className="flex items-start justify-between mb-2">
@@ -237,15 +238,15 @@ export default function BreachMonitorScreen() {
       <div className="mt-8 pt-8 border-t border-outline-variant/10">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
           <div>
-            <h2 className="font-headline text-2xl font-bold text-on-surface">Password Breach Check</h2>
-            <p className="text-on-surface-variant mt-1">Check if your vault passwords have been exposed in data breaches</p>
+            <h2 className="font-headline text-2xl font-bold text-on-surface">{t('breach.passwordCheck')}</h2>
+            <p className="text-on-surface-variant mt-1">{t('breach.passwordCheckHint')}</p>
           </div>
           <button
             onClick={handleCheckAllPasswords}
             disabled={passwordChecking || !session?.active}
             className="px-4 py-2 bg-orange-500/10 text-orange-400 rounded-xl font-label text-sm hover:bg-orange-500/20 transition-colors disabled:opacity-50"
           >
-            {passwordChecking ? 'Checking...' : 'Check All Vault Passwords'}
+            {passwordChecking ? t('breach.checking') : t('breach.checkAllPasswords')}
           </button>
         </div>
 
@@ -259,7 +260,7 @@ export default function BreachMonitorScreen() {
                   </span>
                   <div className="flex-1">
                     <p className="font-body font-medium text-red-400">
-                      Exposed {result.count.toLocaleString()} times
+                      {t('breach.exposedTimes', { count: result.count.toLocaleString(locale) })}
                     </p>
                     <p className="text-sm text-on-surface-variant mt-1">{result.description}</p>
                   </div>
@@ -274,8 +275,8 @@ export default function BreachMonitorScreen() {
             <div className="flex items-center gap-3">
               <span className="material-symbols-outlined text-2xl text-green-400">verified_user</span>
               <div>
-                <p className="font-body font-medium text-green-400">All passwords are secure!</p>
-                <p className="text-sm text-on-surface-variant">None of your vault passwords have been found in known data breaches.</p>
+                <p className="font-body font-medium text-green-400">{t('breach.allSecure')}</p>
+                <p className="text-sm text-on-surface-variant">{t('breach.noneFound')}</p>
               </div>
             </div>
           </div>
@@ -286,10 +287,9 @@ export default function BreachMonitorScreen() {
             <div className="flex items-center gap-3">
               <span className="material-symbols-outlined text-2xl text-red-400">gpp_bad</span>
               <div>
-                <p className="font-body font-medium text-red-400">Warning: Compromised passwords detected!</p>
+                <p className="font-body font-medium text-red-400">{t('breach.compromisedWarning')}</p>
                 <p className="text-sm text-on-surface-variant mt-1">
-                  {passwordResults.filter(r => r.breached).length} password(s) in your vault have been exposed in data breaches. 
-                  Consider changing them immediately.
+                  {t('breach.compromisedBody', { count: passwordResults.filter(r => r.breached).length })}
                 </p>
               </div>
             </div>
@@ -298,12 +298,12 @@ export default function BreachMonitorScreen() {
       </div>
 
       <div className="mt-8 p-4 bg-surface-container rounded-xl border border-outline-variant/10">
-        <h4 className="font-label text-xs uppercase tracking-widest text-outline mb-3">How it works</h4>
+        <h4 className="font-label text-xs uppercase tracking-widest text-outline mb-3">{t('breach.howItWorks')}</h4>
         <ul className="text-sm text-on-surface-variant space-y-1">
-          <li>• <strong>Email monitoring:</strong> Add emails to check against HaveIBeenPwned for breach data</li>
-          <li>• <strong>Password checking:</strong> Uses k-anonymity — only the first 5 chars of the password hash leave your device</li>
-          <li>• <strong>Privacy:</strong> Passwords are hashed with SHA-1 locally; no plaintext passwords are ever sent</li>
-          <li>• <strong>No API key needed:</strong> Uses the free Pwned Passwords API (rate-limited to 1 req/sec)</li>
+          <li>• <strong>{t('breach.how.emailLabel')}</strong> {t('breach.how.emailText')}</li>
+          <li>• <strong>{t('breach.how.passwordLabel')}</strong> {t('breach.how.passwordText')}</li>
+          <li>• <strong>{t('breach.how.privacyLabel')}</strong> {t('breach.how.privacyText')}</li>
+          <li>• <strong>{t('breach.how.noApiLabel')}</strong> {t('breach.how.noApiText')}</li>
         </ul>
       </div>
     </div>

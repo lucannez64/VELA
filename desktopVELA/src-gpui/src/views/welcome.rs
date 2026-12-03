@@ -25,6 +25,7 @@ use vela_desktop_core::AppState;
 use crate::animation;
 use crate::background::GuardedSpawn;
 use crate::fonts;
+use crate::i18n::{t as tr, tf, Key};
 use crate::icon::icon;
 use crate::theme::Palette;
 
@@ -245,7 +246,7 @@ impl WelcomeScreen {
                     vela_desktop_core::recovery::list_cloud_backup_remotes().await
                 })
                 .await
-                .unwrap_or_else(|| Err("Listing cloud remotes failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(tr(Key::ListingRemotesFailed).to_string()));
             this.update(cx, |this, cx| {
                 this.recover.loading_remotes = false;
                 match result {
@@ -284,9 +285,7 @@ impl WelcomeScreen {
                         .await
                 })
                 .await
-                .unwrap_or_else(|| {
-                    Err("Downloading the recovery share failed unexpectedly".to_string())
-                });
+                .unwrap_or_else(|| Err(tr(Key::DownloadRecoveryShareFailed).to_string()));
             this.update(cx, |this, cx| {
                 this.recover.fetching_share = false;
                 match result {
@@ -302,7 +301,7 @@ impl WelcomeScreen {
                     }
                     Err(e) => {
                         this.recover.error =
-                            Some(format!("Failed to download Share 1 from this remote: {e}").into())
+                            Some(tf(Key::FailedDownloadShare1, &[("error", &e.to_string())]).into())
                     }
                 }
                 cx.notify();
@@ -343,7 +342,10 @@ impl WelcomeScreen {
                         this.recover.step = RecoverStep::Device;
                     }
                     Ok(Err(e)) => this.recover.error = Some(e.into()),
-                    Err(e) => this.recover.error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.recover.error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -376,12 +378,12 @@ impl WelcomeScreen {
 
         // Same two validations, same messages, as the original's `handleFinish`.
         if password.len() < 8 {
-            self.recover.error = Some("Password must be at least 8 characters".into());
+            self.recover.error = Some(tr(Key::PasswordMin8).into());
             cx.notify();
             return;
         }
         if password != confirm {
-            self.recover.error = Some("Passwords do not match".into());
+            self.recover.error = Some(tr(Key::PasswordsDoNotMatch).into());
             cx.notify();
             return;
         }
@@ -413,13 +415,16 @@ impl WelcomeScreen {
                         this.show_recover_modal = false;
                         crate::toast::show(
                             cx,
-                            "Account recovered",
+                            tr(Key::AccountRecoveredToast),
                             crate::toast::ToastKind::Success,
                         );
                         cx.emit(WelcomeEvent::AccountRecovered);
                     }
                     Ok(Err(e)) => this.recover.error = Some(e.into()),
-                    Err(e) => this.recover.error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.recover.error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -492,7 +497,10 @@ impl WelcomeScreen {
                         this.spawn_join_poll(cx);
                     }
                     Ok(Err(e)) => this.import_error = Some(e.into()),
-                    Err(e) => this.import_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.import_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -547,7 +555,8 @@ impl WelcomeScreen {
                     Err(e) => {
                         this.update(cx, |this, cx| {
                             this.join_v3 = None;
-                            this.import_error = Some(format!("Task failed: {e}").into());
+                            this.import_error =
+                                Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into());
                             cx.notify();
                         })
                         .ok();
@@ -585,7 +594,11 @@ impl WelcomeScreen {
                     Ok(Ok(())) => {
                         this.join_v3 = None;
                         this.show_import_modal = false;
-                        crate::toast::show(cx, "Device joined", crate::toast::ToastKind::Success);
+                        crate::toast::show(
+                            cx,
+                            tr(Key::DeviceJoinedToast),
+                            crate::toast::ToastKind::Success,
+                        );
                         cx.emit(WelcomeEvent::ImportComplete);
                     }
                     Ok(Err(e)) => {
@@ -594,7 +607,8 @@ impl WelcomeScreen {
                     }
                     Err(e) => {
                         this.join_v3 = None;
-                        this.import_error = Some(format!("Task failed: {e}").into());
+                        this.import_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into());
                     }
                 }
                 cx.notify();
@@ -617,13 +631,12 @@ impl WelcomeScreen {
         // Same three guards, same messages, same order as the original's
         // `handleImport`.
         if code.is_empty() {
-            self.import_error = Some("Please paste the enrollment code.".into());
+            self.import_error = Some(tr(Key::PasteEnrollmentCodeFirst).into());
             cx.notify();
             return;
         }
         if password.is_empty() {
-            self.import_error =
-                Some("Please set a password to protect the vault on this device.".into());
+            self.import_error = Some(tr(Key::SetPasswordForVault).into());
             cx.notify();
             return;
         }
@@ -636,8 +649,7 @@ impl WelcomeScreen {
         }
 
         if !self.import_code_confirmed {
-            self.import_error =
-                Some("Confirm the verification code matches your other device first.".into());
+            self.import_error = Some(tr(Key::ConfirmVerificationFirst).into());
             cx.notify();
             return;
         }
@@ -663,11 +675,18 @@ impl WelcomeScreen {
                 match result {
                     Ok(Ok(())) => {
                         this.show_import_modal = false;
-                        crate::toast::show(cx, "Device joined", crate::toast::ToastKind::Success);
+                        crate::toast::show(
+                            cx,
+                            tr(Key::DeviceJoinedToast),
+                            crate::toast::ToastKind::Success,
+                        );
                         cx.emit(WelcomeEvent::ImportComplete);
                     }
                     Ok(Err(e)) => this.import_error = Some(e.into()),
-                    Err(e) => this.import_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.import_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -678,8 +697,8 @@ impl WelcomeScreen {
 
     fn create_vault_label(&self) -> SharedString {
         match self.biometric_available {
-            None => "Checking…".into(),
-            Some(_) => "Create new vault".into(),
+            None => tr(Key::Checking).into(),
+            Some(_) => tr(Key::CreateNewVault).into(),
         }
     }
 
@@ -728,9 +747,13 @@ impl WelcomeScreen {
                         cx.emit(WelcomeEvent::CreateVault);
                     }
                     Ok(Err(e)) => {
-                        this.reset_error = Some(format!("Failed to reset vault: {e}").into())
+                        this.reset_error =
+                            Some(tf(Key::FailedResetVault, &[("error", &e.to_string())]).into())
                     }
-                    Err(e) => this.reset_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.reset_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -805,104 +828,132 @@ impl Render for WelcomeScreen {
                             .rounded_xl()
                             .overflow_hidden()
                             .bg(palette.surface_container_low)
-                            .when(md_up, |el| el.child(
-                                // Left branding panel — `hidden md:flex` in the
-                                // original, so it drops out entirely below 768px
-                                // rather than squeezing the actions.
-                                div()
-                                    .w(branding_width)
-                                    .flex_shrink_0()
-                                    .p_12()
-                                    .flex()
-                                    .flex_col()
-                                    .justify_between()
-                                    .bg(palette.surface_container)
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .flex_col()
-                                            .gap_4()
-                                            .child({
-                                                let hover_t = animation::hover_transition("welcome-reset", window, cx);
-                                                let t = *hover_t.evaluate(window, cx);
-                                                let color = animation::lerp_hsla(
-                                                    palette.primary,
-                                                    gpui::Hsla { a: 0.8, ..palette.primary },
-                                                    t,
-                                                );
-                                                div()
-                                                    .id("welcome-reset")
-                                                    .cursor_pointer()
-                                                    .on_hover(move |is_hovered, _, cx| {
-                                                        hover_t.update(cx, |v, cx| {
-                                                            *v = *is_hovered as u8 as f32;
-                                                            cx.notify();
-                                                        });
-                                                    })
-                                                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                                        this.open_reset_modal(cx);
-                                                    }))
-                                                    .child(
-                                                        fonts::tracked_text("VELA", px(24.), 0.2)
+                            .when(md_up, |el| {
+                                el.child(
+                                    // Left branding panel — `hidden md:flex` in the
+                                    // original, so it drops out entirely below 768px
+                                    // rather than squeezing the actions.
+                                    div()
+                                        .w(branding_width)
+                                        .flex_shrink_0()
+                                        .p_12()
+                                        .flex()
+                                        .flex_col()
+                                        .justify_between()
+                                        .bg(palette.surface_container)
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .flex_col()
+                                                .gap_4()
+                                                .child({
+                                                    let hover_t = animation::hover_transition(
+                                                        "welcome-reset",
+                                                        window,
+                                                        cx,
+                                                    );
+                                                    let t = *hover_t.evaluate(window, cx);
+                                                    let color = animation::lerp_hsla(
+                                                        palette.primary,
+                                                        gpui::Hsla {
+                                                            a: 0.8,
+                                                            ..palette.primary
+                                                        },
+                                                        t,
+                                                    );
+                                                    div()
+                                                        .id("welcome-reset")
+                                                        .cursor_pointer()
+                                                        .on_hover(move |is_hovered, _, cx| {
+                                                            hover_t.update(cx, |v, cx| {
+                                                                *v = *is_hovered as u8 as f32;
+                                                                cx.notify();
+                                                            });
+                                                        })
+                                                        .on_mouse_down(
+                                                            MouseButton::Left,
+                                                            cx.listener(|this, _, _, cx| {
+                                                                this.open_reset_modal(cx);
+                                                            }),
+                                                        )
+                                                        .child(
+                                                            fonts::tracked_text(
+                                                                "VELA",
+                                                                px(24.),
+                                                                0.2,
+                                                            )
                                                             .font_family(fonts::HEADLINE)
                                                             .font_weight(gpui::FontWeight::BOLD)
                                                             .text_color(color)
                                                             .text_xl(),
-                                                    )
-                                            })
-                                            .child(
-                                                div()
-                                                    .flex()
-                                                    .items_center()
-                                                    .gap_2()
-                                                    .text_xs()
-                                                    .text_color(palette.secondary)
-                                                    .child(icon("verified_user", px(14.), palette.secondary))
-                                                    .child(fonts::tracked_text("POST-QUANTUM READY", px(12.), 0.1)),
-                                            )
-                                            .child(
-                                                div()
-                                                    .font_family(fonts::HEADLINE)
-                                                    .font_weight(gpui::FontWeight::LIGHT)
-                                                    .text_size(px(30.))
-                                                    .line_height(px(30.) * 1.25)
-                                                    .text_color(palette.on_surface)
-                                                    .child("Secure your identity in the void."),
-                                            ),
-                                    )
-                                    .child(
-                                        // `.security-pulse` (`index.css`: 4s pulse)
-                                        // wraps this whole card in the original.
-                                        div()
-                                            .p_3()
-                                            .rounded_lg()
-                                            .bg(palette.surface_container_high)
-                                            .opacity(animation::pulse_alpha(4.0))
-                                            .flex()
-                                            .items_center()
-                                            .gap_3()
-                                            .child(icon("security", px(20.), palette.primary))
-                                            .child(
-                                                div()
-                                                    .flex()
-                                                    .flex_col()
-                                                    .child(
-                                                        div()
-                                                            .font_family(fonts::HEADLINE)
-                                                            .font_weight(gpui::FontWeight::BOLD)
-                                                            .text_sm()
-                                                            .text_color(palette.primary)
-                                                            .child("Active Protection"),
-                                                    )
-                                                    .child(
-                                                        div()
-                                                            .text_xs()
-                                                            .text_color(palette.on_surface_variant)
-                                                            .child("Zero-Knowledge Protocol Engaged"),
-                                                    ),
-                                            ),
-                                    ),
-                            ))
+                                                        )
+                                                })
+                                                .child(
+                                                    div()
+                                                        .flex()
+                                                        .items_center()
+                                                        .gap_2()
+                                                        .text_xs()
+                                                        .text_color(palette.secondary)
+                                                        .child(icon(
+                                                            "verified_user",
+                                                            px(14.),
+                                                            palette.secondary,
+                                                        ))
+                                                        .child(fonts::tracked_text(
+                                                            tr(Key::PostQuantumReady),
+                                                            px(12.),
+                                                            0.1,
+                                                        )),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .font_family(fonts::HEADLINE)
+                                                        .font_weight(gpui::FontWeight::LIGHT)
+                                                        .text_size(px(30.))
+                                                        .line_height(px(30.) * 1.25)
+                                                        .text_color(palette.on_surface)
+                                                        .child(tr(Key::SecureIdentityVoid)),
+                                                ),
+                                        )
+                                        .child(
+                                            // `.security-pulse` (`index.css`: 4s pulse)
+                                            // wraps this whole card in the original.
+                                            div()
+                                                .p_3()
+                                                .rounded_lg()
+                                                .bg(palette.surface_container_high)
+                                                .opacity(animation::pulse_alpha(4.0))
+                                                .flex()
+                                                .items_center()
+                                                .gap_3()
+                                                .child(icon("security", px(20.), palette.primary))
+                                                .child(
+                                                    div()
+                                                        .flex()
+                                                        .flex_col()
+                                                        .child(
+                                                            div()
+                                                                .font_family(fonts::HEADLINE)
+                                                                .font_weight(gpui::FontWeight::BOLD)
+                                                                .text_sm()
+                                                                .text_color(palette.primary)
+                                                                .child(tr(Key::ActiveProtection)),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .text_xs()
+                                                                .text_color(
+                                                                    palette.on_surface_variant,
+                                                                )
+                                                                .child(tr(
+                                                                    Key::ZeroKnowledgeEngaged,
+                                                                )),
+                                                        ),
+                                                ),
+                                        ),
+                                )
+                            })
                             .child(
                                 div()
                                     .flex_1()
@@ -940,18 +991,23 @@ impl Render for WelcomeScreen {
                                                             // `leading-tight`.
                                                             .line_height(headline_size * 1.25)
                                                             .text_color(palette.on_surface)
-                                                            .child(fonts::tracked_text("Your vault.", headline_size, -0.025))
-                                                            .child(fonts::tracked_text("No passwords.", headline_size, -0.025)),
+                                                            .child(fonts::tracked_text(
+                                                                tr(Key::WelcomeYourVault),
+                                                                headline_size,
+                                                                -0.025,
+                                                            ))
+                                                            .child(fonts::tracked_text(
+                                                                tr(Key::WelcomeNoPasswords),
+                                                                headline_size,
+                                                                -0.025,
+                                                            )),
                                                     )
                                                     .child(
                                                         div()
                                                             .font_family(fonts::BODY)
                                                             .text_lg()
                                                             .text_color(palette.on_surface_variant)
-                                                            .child(
-                                                                "Access your secrets through device-native \
-                                                                 biometrics and post-quantum encryption.",
-                                                            ),
+                                                            .child(tr(Key::WelcomeSubtitle)),
                                                     ),
                                             )
                                             .child(
@@ -976,19 +1032,21 @@ impl Render for WelcomeScreen {
                                                     .child(action_button(
                                                         &palette,
                                                         "add-existing",
-                                                        "Add existing device",
+                                                        tr(Key::AddExistingDevice),
                                                         "devices",
                                                         !checking,
                                                         window,
                                                         cx,
                                                         cx.listener(|_this, _, _, cx| {
-                                                            cx.emit(WelcomeEvent::AddExistingDevice);
+                                                            cx.emit(
+                                                                WelcomeEvent::AddExistingDevice,
+                                                            );
                                                         }),
                                                     ))
                                                     .child(action_button(
                                                         &palette,
                                                         "join-account",
-                                                        "Join existing account",
+                                                        tr(Key::JoinExistingAccount),
                                                         "vpn_key",
                                                         true,
                                                         window,
@@ -1000,7 +1058,7 @@ impl Render for WelcomeScreen {
                                                     .child(action_button(
                                                         &palette,
                                                         "recover-account",
-                                                        "Recover my account",
+                                                        tr(Key::RecoverMyAccount),
                                                         "restore",
                                                         true,
                                                         window,
@@ -1011,13 +1069,19 @@ impl Render for WelcomeScreen {
                                                     )),
                                             )
                                             .child(trust_footer(&palette, footer_gap)),
-                                ),
-                        ),
+                                    ),
+                            ),
                     ),
             )
-            .when(self.show_reset_modal, |el| el.child(reset_confirm_modal(&palette, self, window, cx)))
-            .when(self.show_import_modal, |el| el.child(import_code_modal(&palette, self, window, cx)))
-            .when(self.show_recover_modal, |el| el.child(recover_account_modal(&palette, self, window, cx)))
+            .when(self.show_reset_modal, |el| {
+                el.child(reset_confirm_modal(&palette, self, window, cx))
+            })
+            .when(self.show_import_modal, |el| {
+                el.child(import_code_modal(&palette, self, window, cx))
+            })
+            .when(self.show_recover_modal, |el| {
+                el.child(recover_account_modal(&palette, self, window, cx))
+            })
     }
 }
 
@@ -1097,7 +1161,7 @@ fn recover_account_modal(
                         .font_weight(gpui::FontWeight::BOLD)
                         .text_xl()
                         .text_color(palette.on_surface)
-                        .child("Recover my account"),
+                        .child(tr(Key::RecoverMyAccount)),
                 ),
         );
 
@@ -1107,9 +1171,7 @@ fn recover_account_modal(
                 div()
                     .text_sm()
                     .text_color(palette.on_surface_variant)
-                    .child(
-                        "Pick the cloud remote where Share 1 of your recovery backup was uploaded.",
-                    ),
+                    .child(tr(Key::PickCloudRemote)),
             )
             .map(|el| {
                 if state.loading_remotes {
@@ -1117,7 +1179,7 @@ fn recover_account_modal(
                         div()
                             .text_sm()
                             .text_color(palette.on_surface_variant)
-                            .child("Checking configured rclone remotes..."),
+                            .child(tr(Key::CheckingRcloneRemotes)),
                     );
                 }
                 match state.remotes.as_ref() {
@@ -1190,9 +1252,9 @@ fn recover_account_modal(
                             palette,
                             "welcome-recover-continue",
                             if state.fetching_share {
-                                "Downloading..."
+                                tr(Key::Downloading)
                             } else {
-                                "Continue"
+                                tr(Key::Continue)
                             },
                             !state.fetching_share,
                             cx.listener(|this, _, _, cx| this.fetch_recovery_share(cx)),
@@ -1201,10 +1263,7 @@ fn recover_account_modal(
                         div()
                             .text_sm()
                             .text_color(palette.on_surface_variant)
-                            .child(
-                                "No configured rclone remotes found. Install rclone and configure \
-                             the same remote used during recovery setup, then come back here.",
-                            ),
+                            .child(tr(Key::NoRcloneRemotes)),
                     ),
                 }
             }),
@@ -1214,10 +1273,7 @@ fn recover_account_modal(
                 div()
                     .text_sm()
                     .text_color(palette.on_surface_variant)
-                    .child(
-                    "This remote holds recovery backups for more than one account. Pick the one \
-                     you are recovering:",
-                ),
+                    .child(tr(Key::RemoteMultipleAccounts)),
             )
             .child(
                 div()
@@ -1275,7 +1331,7 @@ fn recover_account_modal(
                 div()
                     .text_sm()
                     .text_color(palette.on_surface_variant)
-                    .child("Found a recovery backup for account:"),
+                    .child(tr(Key::FoundRecoveryBackup)),
             )
             .when_some(state.share.as_ref(), |el, share| {
                 el.child(
@@ -1294,15 +1350,13 @@ fn recover_account_modal(
                 div()
                     .text_sm()
                     .text_color(palette.on_surface_variant)
-                    .child(
-                        "Next, verify with the security key (passkey) you registered for recovery.",
-                    ),
+                    .child(tr(Key::VerifyWithSecurityKeyHint)),
             )
-            .child(field_label(palette, "Security key PIN"))
+            .child(field_label(palette, tr(Key::SecurityKeyPin)))
             .child(
                 text_input("welcome-recover-pin")
                     .state(state.pin_state.downgrade())
-                    .placeholder("PIN")
+                    .placeholder(tr(Key::PinPlaceholder))
                     .caret_blink_interval_500ms()
                     .mask_char(Some('*'))
                     .bg(palette.surface_bright)
@@ -1318,9 +1372,9 @@ fn recover_account_modal(
                 palette,
                 "welcome-recover-verify",
                 if state.verifying {
-                    "Waiting for security key..."
+                    tr(Key::WaitingForSecurityKey)
                 } else {
-                    "Verify with security key"
+                    tr(Key::VerifyWithSecurityKey)
                 },
                 !state.verifying,
                 cx.listener(|this, _, _, cx| this.verify_with_security_key(cx)),
@@ -1331,15 +1385,13 @@ fn recover_account_modal(
                 div()
                     .text_sm()
                     .text_color(palette.on_surface_variant)
-                    .child(
-                    "Set a password to protect the vault on this device, and optionally name it.",
-                ),
+                    .child(tr(Key::SetPasswordRecoverHint)),
             )
-            .child(field_label(palette, "Device name (optional)"))
+            .child(field_label(palette, tr(Key::DeviceNameOptional)))
             .child(
                 text_input("welcome-recover-device-name")
                     .state(state.device_name_state.downgrade())
-                    .placeholder("This device")
+                    .placeholder(tr(Key::ThisDevice))
                     .caret_blink_interval_500ms()
                     .bg(palette.surface_bright)
                     .text_color(palette.on_surface)
@@ -1350,11 +1402,11 @@ fn recover_account_modal(
                     .whitespace_nowrap()
                     .overflow_x_scroll(),
             )
-            .child(field_label(palette, "Vault password (this device)"))
+            .child(field_label(palette, tr(Key::VaultPasswordThisDevice)))
             .child(
                 text_input("welcome-recover-password")
                     .state(state.password_state.downgrade())
-                    .placeholder("Set a password for this device")
+                    .placeholder(tr(Key::SetPasswordForDevice))
                     .caret_blink_interval_500ms()
                     .mask_char(Some('*'))
                     .bg(palette.surface_bright)
@@ -1366,11 +1418,11 @@ fn recover_account_modal(
                     .whitespace_nowrap()
                     .overflow_x_scroll(),
             )
-            .child(field_label(palette, "Confirm password"))
+            .child(field_label(palette, tr(Key::ConfirmPassword)))
             .child(
                 text_input("welcome-recover-confirm-password")
                     .state(state.confirm_password_state.downgrade())
-                    .placeholder("Confirm password")
+                    .placeholder(tr(Key::ConfirmPassword))
                     .caret_blink_interval_500ms()
                     .mask_char(Some('*'))
                     .bg(palette.surface_bright)
@@ -1386,9 +1438,9 @@ fn recover_account_modal(
                 palette,
                 "welcome-recover-finish",
                 if state.finishing {
-                    "Recovering vault..."
+                    tr(Key::RecoveringVault)
                 } else {
-                    "Recover vault"
+                    tr(Key::RecoverVault)
                 },
                 !state.finishing,
                 cx.listener(|this, _, _, cx| this.finish_recovery(cx)),
@@ -1412,7 +1464,7 @@ fn recover_account_modal(
                 .text_sm()
                 .text_color(palette.on_surface)
                 .cursor_pointer()
-                .child("Cancel")
+                .child(tr(Key::Cancel))
                 .on_hover(move |is_hovered, _, cx| {
                     cancel_hover.update(cx, |v, cx| {
                         *v = *is_hovered as u8 as f32;
@@ -1576,7 +1628,7 @@ fn import_code_modal(
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .text_xl()
                                 .text_color(palette.on_surface)
-                                .child("Join existing account"),
+                                .child(tr(Key::JoinExistingAccount)),
                         ),
                 )
                 .child(
@@ -1588,11 +1640,11 @@ fn import_code_modal(
                          password to protect the vault on this device.",
                         ),
                 )
-                .child(field_label(palette, "Enrollment code"))
+                .child(field_label(palette, tr(Key::ClipboardEnrollmentCode)))
                 .child(
                     gpui_elements::editable_text::text_area("welcome-import-code")
                         .state(screen.import_code_state.downgrade())
-                        .placeholder("Paste enrollment code here…")
+                        .placeholder(tr(Key::PasteEnrollmentCodeHere))
                         .caret_blink_interval_500ms()
                         .bg(palette.surface_bright)
                         .text_color(palette.on_surface)
@@ -1627,19 +1679,14 @@ fn import_code_modal(
                                             .font_weight(gpui::FontWeight::BOLD)
                                             .text_sm()
                                             .text_color(amber)
-                                            .child("Verify this code"),
+                                            .child(tr(Key::VerifyThisCode)),
                                     ),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(palette.on_surface_variant)
-                                    .child(
-                                        "Compare this against the verification code shown on your \
-                                     other device's \"Enrollment Code\" dialog. If it doesn't \
-                                     match, stop — do not proceed, the code may have been \
-                                     tampered with.",
-                                    ),
+                                    .child(tr(Key::CompareVerificationHint)),
                             )
                             .child(
                                 fonts::tracked_text(&code, px(20.), 0.15)
@@ -1683,7 +1730,7 @@ fn import_code_modal(
                                         div()
                                             .text_xs()
                                             .text_color(palette.on_surface)
-                                            .child("It matches the code on my other device"),
+                                            .child(tr(Key::ItMatchesOtherDevice)),
                                     )
                                     .on_mouse_down(
                                         MouseButton::Left,
@@ -1696,7 +1743,7 @@ fn import_code_modal(
                             ),
                     )
                 })
-                .child(field_label(palette, "Vault password (this device)"))
+                .child(field_label(palette, tr(Key::VaultPasswordThisDevice)))
                 .child(
                     div()
                         .flex()
@@ -1708,7 +1755,7 @@ fn import_code_modal(
                             div().flex_1().min_w_0().overflow_hidden().child(
                                 text_input("welcome-import-password")
                                     .state(screen.import_password_state.downgrade())
-                                    .placeholder("Set a password for this device")
+                                    .placeholder(tr(Key::SetPasswordForDevice))
                                     .caret_blink_interval_500ms()
                                     .mask_char((!password_visible).then_some('*'))
                                     .bg(palette.surface_bright)
@@ -1770,7 +1817,7 @@ fn import_code_modal(
                                 .text_color(palette.on_surface)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child("Cancel")
+                                .child(tr(Key::Cancel))
                                 .on_hover(move |is_hovered, _, cx| {
                                     cancel_hover.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
@@ -1803,11 +1850,11 @@ fn import_code_modal(
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .when(can_import, |el| el.cursor_pointer())
                                 .child(if importing {
-                                    "Working…"
+                                    tr(Key::Working)
                                 } else if screen.import_is_v3 {
-                                    "Continue"
+                                    tr(Key::Continue)
                                 } else {
-                                    "Import & join"
+                                    tr(Key::ImportAndJoin)
                                 })
                                 .when(can_import, |el| {
                                     el.on_mouse_down(
@@ -1887,16 +1934,14 @@ fn join_waiting_modal(
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .text_xl()
                                 .text_color(palette.on_surface)
-                                .child("Join existing account"),
+                                .child(tr(Key::JoinExistingAccount)),
                         ),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child(
-                            "Your other device is now showing several codes. Pick this one on it:",
-                        ),
+                        .child(tr(Key::PickThisFingerprint)),
                 )
                 .child(
                     div()
@@ -1935,9 +1980,9 @@ fn join_waiting_modal(
                                 .opacity(animation::pulse_alpha(1.0)),
                         )
                         .child(if finishing {
-                            "Confirmed — downloading your vault…"
+                            tr(Key::ConfirmedDownloadingVault)
                         } else {
-                            "Waiting for confirmation…"
+                            tr(Key::WaitingForConfirmation)
                         }),
                 )
                 .when_some(error, |el, error| {
@@ -1956,7 +2001,7 @@ fn join_waiting_modal(
                         .text_color(palette.on_surface)
                         .font_weight(gpui::FontWeight::MEDIUM)
                         .when(!finishing, |el| el.cursor_pointer())
-                        .child("Cancel")
+                        .child(tr(Key::Cancel))
                         .on_hover(move |is_hovered, _, cx| {
                             cancel_hover.update(cx, |v, cx| {
                                 *v = *is_hovered as u8 as f32;
@@ -2063,7 +2108,7 @@ fn reset_confirm_modal(
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .text_xl()
                                 .text_color(palette.on_surface)
-                                .child("Reset vault?"),
+                                .child(tr(Key::ResetVaultTitle)),
                         ),
                 )
                 .child(
@@ -2081,7 +2126,7 @@ fn reset_confirm_modal(
                 .child(
                     text_input("welcome-reset-confirm-input")
                         .state(screen.reset_confirm_state.downgrade())
-                        .placeholder("Type DELETE")
+                        .placeholder(tr(Key::TypeDeletePlaceholder))
                         .caret_blink_interval_500ms()
                         .bg(palette.surface_container_highest)
                         .text_color(palette.on_surface)
@@ -2109,7 +2154,7 @@ fn reset_confirm_modal(
                                 .text_color(palette.on_surface)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child("Cancel")
+                                .child(tr(Key::Cancel))
                                 .on_hover(move |is_hovered, _, cx| {
                                     cancel_hover.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
@@ -2146,7 +2191,7 @@ fn reset_confirm_modal(
                                 .child(if resetting {
                                     "Resetting…"
                                 } else {
-                                    "Reset forever"
+                                    tr(Key::ResetForever)
                                 })
                                 .when(can_reset, |el| {
                                     el.on_mouse_down(
@@ -2202,11 +2247,11 @@ fn trust_footer(palette: &Palette, top_margin: gpui::Pixels) -> impl IntoElement
                 .flex_col()
                 .text_xs()
                 .text_color(palette.on_surface_variant)
-                .child("Trusted by individuals requiring")
+                .child(tr(Key::TrustedByIndividuals))
                 .child(
                     div()
                         .text_color(palette.secondary)
-                        .child("sovereign data control."),
+                        .child(tr(Key::SovereignDataControl)),
                 ),
         )
 }

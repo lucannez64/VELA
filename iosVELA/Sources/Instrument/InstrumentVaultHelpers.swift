@@ -18,8 +18,8 @@ extension VaultItem {
     }
 
     var kindLabel: String {
-        if item_type == "passkey" { return "Passkey" }
-        if item_type == "identity" { return "Identity" }
+        if item_type == "passkey" { return String(localized: "Passkey") }
+        if item_type == "identity" { return String(localized: "Identity") }
         return kind.displayName
     }
 
@@ -35,7 +35,7 @@ extension VaultItem {
             if let exp, !exp.isEmpty { return "\(last4) · \(exp)" }
             return last4
         case .secureNote:
-            return "Private note"
+            return String(localized: "Private note")
         default:
             return subtitle
         }
@@ -83,9 +83,9 @@ extension Array where Element == VaultItem {
 enum Greeting {
     static func now(_ date: Date = Date()) -> String {
         switch Calendar.current.component(.hour, from: date) {
-        case 5...11: return "Good morning."
-        case 12...17: return "Good afternoon."
-        default: return "Good evening."
+        case 5...11: return String(localized: "Good morning.")
+        case 12...17: return String(localized: "Good afternoon.")
+        default: return String(localized: "Good evening.")
         }
     }
 }

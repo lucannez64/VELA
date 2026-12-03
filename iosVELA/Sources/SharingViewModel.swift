@@ -37,10 +37,10 @@ final class SharingViewModel: ObservableObject {
     }
 
     func refresh() {
-        run("Loading shares") { [self] in
-            guard let client = account.makeClient() else { throw Fail("register first") }
+        run(String(localized: "Loading shares")) { [self] in
+            guard let client = account.makeClient() else { throw Fail(String(localized: "register first")) }
             guard let identityHandle = account.identityHandle() else {
-                throw Fail("no share key — re-register the device")
+                throw Fail(String(localized: "no share key — re-register the device"))
             }
             let inbox = try await client.shareInbox()
             let linked = try await client.linkedShares()
@@ -53,51 +53,51 @@ final class SharingViewModel: ObservableObject {
                     recipientUserID: myUserID, attributedSenderUserID: item.sender_user_id)
                 let decoded = admitted.flatMap { decodeItem($0.itemJSON) }
                 return ReceivedShare(id: item.id, from: item.sender_user_id,
-                                     itemName: decoded?.name ?? "Unverified share",
-                                     itemType: decoded?.kind.displayName ?? "Item", item: decoded,
+                                     itemName: decoded?.name ?? String(localized: "Unverified share"),
+                                     itemType: decoded?.kind.displayName ?? String(localized: "Item"), item: decoded,
                                      senderFingerprint: admitted?.senderFingerprint)
             }
             sent = linked
                 .filter { $0.sender_user_id == myUserID }
-                .map { share in SentShare(id: share.id, to: share.recipient_user_id, itemName: "Shared item") }
-            return "\(received.count) received · \(sent.count) sent"
+                .map { share in SentShare(id: share.id, to: share.recipient_user_id, itemName: String(localized: "Shared item")) }
+            return String(localized: "\(received.count) received · \(sent.count) sent")
         }
     }
 
     func accept(_ share: ReceivedShare) {
-        run("Accepting") { [self] in
-            guard let client = account.makeClient() else { throw Fail("register first") }
+        run(String(localized: "Accepting")) { [self] in
+            guard let client = account.makeClient() else { throw Fail(String(localized: "register first")) }
             guard let item = share.item else {
-                throw Fail("this share is not a signed envelope from its sender and cannot be added")
+                throw Fail(String(localized: "this share is not a signed envelope from its sender and cannot be added"))
             }
             vault.add(item)
             try await client.deleteInboxItem(share.id)
             await account.adoptToken(from: client)
             received.removeAll { $0.id == share.id }
             AuditLog.shared.record("share_received", item.name)
-            return "Added \(item.name)"
+            return String(localized: "Added \(item.name)")
         }
     }
 
     func decline(_ share: ReceivedShare) {
-        run("Declining") { [self] in
-            guard let client = account.makeClient() else { throw Fail("register first") }
+        run(String(localized: "Declining")) { [self] in
+            guard let client = account.makeClient() else { throw Fail(String(localized: "register first")) }
             try await client.deleteInboxItem(share.id)
             await account.adoptToken(from: client)
             received.removeAll { $0.id == share.id }
             AuditLog.shared.record("share_declined")
-            return "Declined"
+            return String(localized: "Declined")
         }
     }
 
     func revoke(_ share: SentShare) {
-        run("Revoking") { [self] in
-            guard let client = account.makeClient() else { throw Fail("register first") }
+        run(String(localized: "Revoking")) { [self] in
+            guard let client = account.makeClient() else { throw Fail(String(localized: "register first")) }
             try await client.deleteLinkedShare(share.id)
             await account.adoptToken(from: client)
             sent.removeAll { $0.id == share.id }
             AuditLog.shared.record("share_revoked")
-            return "Revoked"
+            return String(localized: "Revoked")
         }
     }
 
@@ -110,10 +110,10 @@ final class SharingViewModel: ObservableObject {
         // twice) would run both concurrently.
         guard !busy else { return }
         busy = true
-        status = "\(label)…"
+        status = String(localized: "\(label)…")
         Task { @MainActor in
             do { status = try await work() }
-            catch { status = "\(label) failed: \(error.localizedDescription)" }
+            catch { status = String(localized: "\(label) failed: \(error.localizedDescription)") }
             busy = false
         }
     }

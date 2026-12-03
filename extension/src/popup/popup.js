@@ -1,5 +1,6 @@
 const { runtime, tabs } = browser;
 const { siteKey, hostRisk } = globalThis.VelaAutofill || {};
+const t = (key, substitutions) => browser.i18n.getMessage(key, substitutions) || key;
 
 const mainContent = document.getElementById("mainContent");
 const statusIndicator = document.getElementById("statusIndicator");
@@ -74,6 +75,7 @@ let loginQuery = "";
 
 async function init() {
   setupInstrument();
+  globalThis.VelaInstrument.localize(document);
   await checkDesktopConnection();
   await getCurrentTab();
   updateInstrumentSite();
@@ -90,11 +92,11 @@ function setupInstrument() {
   const ui = globalThis.VelaInstrument;
   document.getElementById("instrumentMark").innerHTML = ui.mark();
   document.getElementById("searchIcon").innerHTML = ui.icon("search", 14);
-  for (const [id, icon, label] of [["navSite","globe","This site"],["navSearch","search","Search"],["navGenerate","dice","Generate"],["navMore","dots","More"]]) {
+  for (const [id, icon, label] of [["navSite","globe",t("popup_thisSite")],["navSearch","search",t("popup_navSearch")],["navGenerate","dice",t("popup_navGenerate")],["navMore","dots",t("popup_navMore")]]) {
     document.getElementById(id).innerHTML = ui.icon(icon, 15) + `<span>${label}</span>`;
   }
-  document.getElementById("quickGenerator").innerHTML = ui.icon("dice") + "<span>Generate password</span>";
-  document.getElementById("quickAliases").innerHTML = ui.icon("spark") + "<span>Email aliases</span>";
+  document.getElementById("quickGenerator").innerHTML = ui.icon("dice") + `<span>${t("popup_generatePassword")}</span>`;
+  document.getElementById("quickAliases").innerHTML = ui.icon("spark") + `<span>${t("popup_emailAliases")}</span>`;
   document.querySelectorAll("button[data-view]").forEach(button => button.addEventListener("click", () => {
     instrumentView = button.dataset.view;
     if (!["site","search"].includes(instrumentView)) {
@@ -117,7 +119,7 @@ function setupInstrument() {
     document.querySelectorAll("[data-item-type]").forEach(b => b.setAttribute("aria-pressed",String(b === button)));
     if (totpPopupTimer) { clearInterval(totpPopupTimer); totpPopupTimer = null; }
     document.getElementById("loginSearch").value = ""; loginQuery = "";
-    document.getElementById("loginSearch").placeholder = vaultItemType === "login" ? "Search this site’s accounts" : `Search saved ${vaultItemType === "card" ? "cards" : "identities"}`;
+    document.getElementById("loginSearch").placeholder = vaultItemType === "login" ? t("popup_searchSitePlaceholder") : t(vaultItemType === "card" ? "popup_searchCards" : "popup_searchIdentities");
     document.getElementById("loginSearch").setAttribute("aria-label",document.getElementById("loginSearch").placeholder);
     loadSelectedItems();
   }));
@@ -136,13 +138,13 @@ function setupInstrument() {
   });
 }
 function updateInstrumentSite() {
-  let domain = "Your active page";
+  let domain = t("popup_activePage");
   try { domain = new URL(currentTabUrl).hostname || domain; } catch (_) {}
   document.getElementById("siteDomain").textContent = domain;
   document.getElementById("siteCount").innerHTML = globalThis.VelaInstrument.dots(String(vaultItemType === "login" ? availableLogins.length : availableVaultItems.length).padStart(2,"0"));
-  document.getElementById("siteCountLabel").textContent = vaultItemType === "login" ? "Saved accounts" : vaultItemType === "card" ? "Saved cards" : "Saved identities";
+  document.getElementById("siteCountLabel").textContent = vaultItemType === "login" ? t("popup_savedAccounts") : vaultItemType === "card" ? t("popup_savedCards") : t("popup_savedIdentities");
   const warning = hostRisk?.(domain);
-  document.getElementById("siteMatch").textContent = warning?.level && warning.level !== "none" ? "Check the site address" : vaultItemType !== "login" ? "Choose an item to fill on this website" : availableLogins.length ? "Matched to this website" : "No matched accounts yet";
+  document.getElementById("siteMatch").textContent = warning?.level && warning.level !== "none" ? t("popup_checkSiteAddress") : vaultItemType !== "login" ? t("popup_chooseItemToFill") : availableLogins.length ? t("popup_matchedToSite") : t("popup_noMatchedAccounts");
 }
 
 function setupEventListeners() {
@@ -168,9 +170,9 @@ function setupEventListeners() {
 // page DOM, including VELA's injected overlays.
 
 const ALIAS_PROVIDER_META = {
-  addyio: { label: "addy.io", defaultBase: "https://app.addy.io", keyLabel: "API token", keyHint: "addy.io → Settings → API → create a token" },
-  simplelogin: { label: "SimpleLogin", defaultBase: "https://app.simplelogin.io", keyLabel: "API key", keyHint: "SimpleLogin → Settings → API keys" },
-  relay: { label: "Firefox Relay", defaultBase: "https://relay.firefox.com", keyLabel: "API token", keyHint: "relay.firefox.com → Settings → generate an API token" }
+  addyio: { label: "addy.io", defaultBase: "https://app.addy.io", keyLabel: t("popup_apiToken"), keyHint: t("popup_aliasHintAddyio") },
+  simplelogin: { label: "SimpleLogin", defaultBase: "https://app.simplelogin.io", keyLabel: t("popup_apiToken"), keyHint: t("popup_aliasHintSimplelogin") },
+  relay: { label: "Firefox Relay", defaultBase: "https://relay.firefox.com", keyLabel: t("popup_apiToken"), keyHint: t("popup_aliasHintRelay") }
 };
 const ALIAS_CONFIG_KEY = "velaAliasConfig";
 
@@ -190,7 +192,7 @@ function setupAliasSettings() {
       aliasKeyLabel.textContent = meta.keyLabel;
       aliasKey.placeholder = meta.keyLabel;
       aliasKeyHint.textContent = meta.keyHint;
-      aliasBase.placeholder = `Official server (${meta.defaultBase})`;
+      aliasBase.placeholder = `${t("popup_officialServer")} (${meta.defaultBase})`;
     }
     setAliasStatus("");
   });
@@ -208,8 +210,8 @@ async function loadAliasConfig() {
     if (config && config.provider) {
       aliasProvider.value = config.provider;
       aliasProvider.dispatchEvent(new Event("change"));
-      aliasSave.textContent = "Save";
-      setAliasStatus(`Connected to ${ALIAS_PROVIDER_META[config.provider].label}`, "ok");
+      aliasSave.textContent = t("common_save");
+      setAliasStatus(t("popup_connectedTo", [ALIAS_PROVIDER_META[config.provider].label]), "ok");
       aliasBadge.textContent = ALIAS_PROVIDER_META[config.provider].label;
       aliasBadge.classList.add("connected");
     }
@@ -223,7 +225,7 @@ async function saveAliasProvider() {
   const meta = ALIAS_PROVIDER_META[provider];
   const apiKey = aliasKey.value.trim();
   if (!meta || !apiKey) {
-    setAliasStatus("Enter your API token first.", "err");
+    setAliasStatus(t("popup_enterApiToken"), "err");
     return;
   }
 
@@ -234,7 +236,7 @@ async function saveAliasProvider() {
     if (parsed.protocol !== "https:") throw new Error("not https");
     origin = parsed.origin;
   } catch (_) {
-    setAliasStatus("The server URL must be a valid https:// address.", "err");
+    setAliasStatus(t("popup_invalidHttps"), "err");
     return;
   }
 
@@ -245,19 +247,19 @@ async function saveAliasProvider() {
     // permissions UI.
     const granted = await browser.permissions.request({ origins: [`${origin}/*`] });
     if (!granted) {
-      setAliasStatus("Permission to reach the provider was refused.", "err");
+      setAliasStatus(t("popup_permissionRefused"), "err");
       return;
     }
     await browser.storage.local.set({
       [ALIAS_CONFIG_KEY]: { provider, apiKey, baseUrl: origin }
     });
     aliasKey.value = "";
-    aliasSave.textContent = "Save";
-    setAliasStatus(`Connected to ${meta.label}. Create aliases from the password generator.`, "ok");
+    aliasSave.textContent = t("common_save");
+    setAliasStatus(t("popup_connectedCreateAliases", [meta.label]), "ok");
     aliasBadge.textContent = meta.label;
     aliasBadge.classList.add("connected");
   } catch (e) {
-    setAliasStatus(`Could not connect: ${e.message}`, "err");
+    setAliasStatus(t("popup_couldNotConnect", [e.message]), "err");
   } finally {
     aliasSave.disabled = false;
   }
@@ -268,12 +270,12 @@ async function clearAliasProvider() {
     await browser.storage.local.remove(ALIAS_CONFIG_KEY);
     aliasProvider.value = "";
     aliasProvider.dispatchEvent(new Event("change"));
-    aliasSave.textContent = "Connect";
-    aliasBadge.textContent = "Off";
+    aliasSave.textContent = t("popup_connect");
+    aliasBadge.textContent = t("popup_off");
     aliasBadge.classList.remove("connected");
-    setAliasStatus("Provider disconnected.", "ok");
+    setAliasStatus(t("popup_providerDisconnected"), "ok");
   } catch (e) {
-    setAliasStatus(`Could not disconnect: ${e.message}`, "err");
+    setAliasStatus(t("popup_couldNotDisconnect", [e.message]), "err");
   }
 }
 
@@ -330,7 +332,7 @@ function setupGenerator() {
   genCopy.addEventListener("click", () => {
     if (genOutput.textContent) {
       copyToClipboard(genOutput.textContent);
-      showNotification("Password copied!");
+      showNotification(t("popup_passwordCopied"));
     }
   });
 
@@ -411,7 +413,7 @@ function setGenMode(mode, regenerateNow = true) {
   genModePassphrase.classList.toggle("active", genOptions.mode === "passphrase");
   genRandomOptions.hidden = genOptions.mode !== "random";
   genPassphraseOptions.hidden = genOptions.mode !== "passphrase";
-  genBadge.textContent = genOptions.mode === "passphrase" ? "Passphrase" : "Random";
+  genBadge.textContent = genOptions.mode === "passphrase" ? t("popup_passphrase") : t("popup_random");
   if (regenerateNow) {
     persistGeneratorOptions();
     regenerate();
@@ -502,24 +504,24 @@ function updateStrength(bits) {
   let color;
   if (bits < 40) {
     percent = 25;
-    label = "Weak";
+    label = t("strength_weak");
     color = "var(--error)";
   } else if (bits < 60) {
     percent = 50;
-    label = "Fair";
+    label = t("strength_fair");
     color = "var(--instrument-violet)";
   } else if (bits < 80) {
     percent = 75;
-    label = "Good";
+    label = t("strength_good");
     color = "var(--instrument-signal)";
   } else {
     percent = 100;
-    label = "Strong";
+    label = t("strength_strong");
     color = "var(--instrument-signal)";
   }
   genStrengthFill.style.width = `${percent}%`;
   genStrengthFill.style.background = color;
-  genStrengthLabel.textContent = `${label} · ${Math.round(bits)} bits`;
+  genStrengthLabel.textContent = t("popup_strengthBits", [label, String(Math.round(bits))]);
 }
 
 function pushHistory(value) {
@@ -543,7 +545,7 @@ function renderHistory() {
   genHistoryList.innerHTML = genHistory
     .map(
       (value) => `
-        <div class="gen-history-item" data-value="${escapeHtml(value)}" title="Copy">
+        <div class="gen-history-item" data-value="${escapeHtml(value)}" title="${escapeHtml(t("common_copy"))}">
           <span>${escapeHtml(value)}</span>
           <svg width="11" height="11" viewBox="0 0 20 20" fill="currentColor"><path d="M8 3a2 2 0 00-2 2v8a2 2 0 002 2h6a2 2 0 002-2V5a2 2 0 00-2-2H8z"/><path d="M4 7a2 2 0 00-2 2v8a2 2 0 002 2h6a2 2 0 002-2v-1H8a3 3 0 01-3-3V7H4z"/></svg>
         </div>`
@@ -552,7 +554,7 @@ function renderHistory() {
   genHistoryList.querySelectorAll(".gen-history-item").forEach((element) => {
     element.addEventListener("click", () => {
       copyToClipboard(element.dataset.value);
-      showNotification("Password copied!");
+      showNotification(t("popup_passwordCopied"));
     });
   });
 }
@@ -606,8 +608,8 @@ function renderPhishWarning() {
   }
   phishWarningText.textContent =
     risk.unicode && risk.unicode !== host
-      ? `This site's address mixes writing systems and may be impersonating another. It decodes to ${risk.unicode}.`
-      : "This site's address mixes writing systems and may be impersonating another.";
+      ? t("popup_phishWarningDecodes", [risk.unicode])
+      : t("popup_phishWarningMixes");
   phishWarning.hidden = false;
 }
 
@@ -628,7 +630,7 @@ async function loadSiteSettings() {
     const neverSave = data[NEVER_SAVE_KEY] || [];
     siteNeverSave.checked = Array.isArray(neverSave) && neverSave.includes(currentHostname());
   } catch (e) {
-    setSiteStatus("Could not load site settings.", "err");
+    setSiteStatus(t("popup_couldNotLoadSiteSettings"), "err");
   }
 }
 
@@ -640,9 +642,9 @@ async function updateSiteSettings(patch) {
     all[currentSiteKey] = { ...(all[currentSiteKey] || {}), ...patch };
     await browser.storage.local.set({ [SITE_SETTINGS_KEY]: all });
     notifyActiveTab();
-    setSiteStatus(patch.neverAutofill ? "Autofill disabled for this site." : "Saved.", "ok");
+    setSiteStatus(patch.neverAutofill ? t("popup_autofillDisabledSite") : t("popup_saved"), "ok");
   } catch (e) {
-    setSiteStatus("Could not save.", "err");
+    setSiteStatus(t("popup_couldNotSave"), "err");
   }
 }
 
@@ -659,9 +661,9 @@ async function updateNeverSave() {
     }
     await browser.storage.local.set({ [NEVER_SAVE_KEY]: list });
     notifyActiveTab();
-    setSiteStatus(siteNeverSave.checked ? "Will not prompt to save here." : "Saved.", "ok");
+    setSiteStatus(siteNeverSave.checked ? t("popup_willNotPromptSave") : t("popup_saved"), "ok");
   } catch (e) {
-    setSiteStatus("Could not save.", "err");
+    setSiteStatus(t("popup_couldNotSave"), "err");
   }
 }
 
@@ -688,28 +690,28 @@ async function checkDesktopConnection() {
     if (response && response.connected) {
       setConnectedStatus();
     } else {
-      setDisconnectedStatus("Desktop app not connected");
+      setDisconnectedStatus(t("popup_desktopNotConnected"));
     }
   } catch (e) {
     console.log("[VELA Popup] Connection error:", e);
-    setDisconnectedStatus("Connection failed");
+    setDisconnectedStatus(t("popup_connectionFailed"));
   }
 }
 
 function setConnectedStatus() {
   statusIndicator.classList.remove("disconnected");
   statusIndicator.classList.add("connected");
-  statusText.textContent = "Desktop connected";
+  statusText.textContent = t("popup_desktopConnected");
 }
 
-function setDisconnectedStatus(reason = "Desktop app not connected") {
+function setDisconnectedStatus(reason = t("popup_desktopNotConnected")) {
   statusIndicator.classList.remove("connected");
   statusIndicator.classList.add("disconnected");
   statusText.textContent = reason;
 }
 
 function retryConnection() {
-  setDisconnectedStatus("Retrying...");
+  setDisconnectedStatus(t("popup_retrying"));
   setTimeout(() => {
     checkDesktopConnection();
   }, 500);
@@ -730,17 +732,17 @@ function renderSelectedItems() {
   if (vaultItemType === "login") { if (availableLogins.length) renderLogins(); else showNoLoginsState(); return; }
   const choices = availableVaultItems.flatMap(item => (vaultItemType === "identity" && item.addresses?.length ? item.addresses : [null]).map(address => ({item,address})));
   const filtered = choices.filter(({item,address}) => `${item.name || ""} ${item.firstName || ""} ${item.lastName || ""} ${item.email || ""} ${item.cardholderName || ""} ${item.last4 || ""} ${address?.label || ""} ${address?.line1 || ""} ${address?.city || ""}`.toLowerCase().includes(loginQuery));
-  mainContent.innerHTML = `<div class="section-title">01 / Saved ${vaultItemType === "card" ? "cards" : "identities"}</div><ul class="login-list">${filtered.map(({item,address},index) => {
+  mainContent.innerHTML = `<div class="section-title">${t(vaultItemType === "card" ? "popup_sectionSavedCards" : "popup_sectionSavedIdentities")}</div><ul class="login-list">${filtered.map(({item,address},index) => {
     const subtitle = vaultItemType === "card" ? [item.cardholderName, item.last4 ? `•••• ${item.last4}` : "",item.exp].filter(Boolean).join(" · ") : [address?.label,address?.line1,address?.city,item.email].filter(Boolean).join(" · ");
-    return `<li class="login-item"><div class="login-icon">${globalThis.VelaInstrument.icon(vaultItemType === "card" ? "card" : "user",18)}</div><div class="login-info"><div class="login-name">${escapeHtml(item.name || [item.firstName,item.lastName].filter(Boolean).join(" ") || "Card")}</div><div class="login-url">${escapeHtml(subtitle)}</div></div><button type="button" class="icon-btn" data-fill-item="${escapeHtml(String(index))}" aria-label="Fill ${vaultItemType}">${globalThis.VelaInstrument.icon("arrow",15)}</button></li>`;
-  }).join("")}</ul>${filtered.length ? "" : '<div class="empty-state"><div class="empty-state-title">No matches.</div><div class="empty-state-text">Add items in VELA Desktop, or try another search.</div></div>'}`;
+    return `<li class="login-item"><div class="login-icon">${globalThis.VelaInstrument.icon(vaultItemType === "card" ? "card" : "user",18)}</div><div class="login-info"><div class="login-name">${escapeHtml(item.name || [item.firstName,item.lastName].filter(Boolean).join(" ") || t("common_cardFallback"))}</div><div class="login-url">${escapeHtml(subtitle)}</div></div><button type="button" class="icon-btn" data-fill-item="${escapeHtml(String(index))}" aria-label="${escapeHtml(t(vaultItemType === "card" ? "popup_fillCard" : "popup_fillIdentity"))}">${globalThis.VelaInstrument.icon("arrow",15)}</button></li>`;
+  }).join("")}</ul>${filtered.length ? "" : `<div class="empty-state"><div class="empty-state-title">${t("popup_noMatches")}</div><div class="empty-state-text">${t("popup_addItemsOrSearch")}</div></div>`}`;
   mainContent.querySelectorAll("[data-fill-item]").forEach(button => button.addEventListener("click",async () => {
     const {item,address} = filtered[Number(button.dataset.fillItem)];
     button.disabled = true;
     try {
       const result = await sendMessage({command:"fillVaultItem", itemType:vaultItemType, itemId:item.id, addressId:address?.id, url:currentTabUrl});
-      if (result?.success) window.close(); else showNotification(result?.error || "No matching form fields on this page.");
-    } catch (_) { showNotification("Could not fill this page."); }
+      if (result?.success) window.close(); else showNotification(result?.error || t("content_noMatchingFields"));
+    } catch (_) { showNotification(t("popup_couldNotFillPage")); }
     button.disabled = false;
   }));
   updateInstrumentSite();
@@ -749,19 +751,19 @@ async function loadSelectedItems() {
   const generation = ++vaultLoadGeneration;
   if (vaultItemType === "login") { await loadLogins(); return; }
   availableVaultItems = []; updateInstrumentSite();
-  mainContent.innerHTML = '<div class="empty-state">Loading your vault…</div>';
+  mainContent.innerHTML = `<div class="empty-state">${t("popup_loadingVault")}</div>`;
   try {
     const key = vaultItemType === "card" ? "cards" : "identities";
     // Listing needs metadata only; the full card or identity is released by fillVaultItem.
     const response = await sendMessage({command:vaultItemType === "card" ? "getCards" : "getIdentities",url:currentTabUrl,userInitiated:false});
     if (generation !== vaultLoadGeneration) return;
     if (!response?.success) {
-      showEmptyState("Open VELA Desktop",response?.error || "Unlock your vault and retry.");
-      const retry = document.createElement("button"); retry.textContent = "Retry"; retry.className = "icon-btn";
+      showEmptyState(t("popup_openDesktopTitle"),response?.error || t("popup_unlockRetry"));
+      const retry = document.createElement("button"); retry.textContent = t("common_retry"); retry.className = "icon-btn";
       retry.addEventListener("click",loadSelectedItems); mainContent.appendChild(retry); return;
     }
     availableVaultItems = response[key] || []; renderSelectedItems();
-  } catch (error) { if (generation === vaultLoadGeneration) showEmptyState("Could not load items",error.message); }
+  } catch (error) { if (generation === vaultLoadGeneration) showEmptyState(t("popup_couldNotLoadItems"),error.message); }
 }
 
 async function loadLogins() {
@@ -769,7 +771,7 @@ async function loadLogins() {
   availableLogins = [];
   updateInstrumentSite();
   if (!currentTabUrl) {
-    showEmptyState("No active tab", "Navigate to a website to see saved logins.");
+    showEmptyState(t("popup_noActiveTab"), t("popup_navigateToSeeLogins"));
     return;
   }
 
@@ -785,21 +787,21 @@ async function loadLogins() {
       availableLogins = response.logins;
       renderLogins();
     } else if (response && response.ignored) {
-      showEmptyState("Unsupported page", "VELA autofill works on HTTP and HTTPS websites.");
+      showEmptyState(t("popup_unsupportedPage"), t("popup_autofillWorksHttp"));
     } else if (response && response.requires_biometric) {
       showApprovalRequiredState();
     } else if (statusIndicator.classList.contains("disconnected")) {
       showApprovalRequiredState();
       const title = mainContent.querySelector(".empty-state-title");
       const text = mainContent.querySelector(".empty-state-text");
-      if (title) title.textContent = "A little out of reach.";
-      if (text) text.textContent = "Open VELA Desktop to connect your vault, then retry.";
+      if (title) title.textContent = t("popup_outOfReach");
+      if (text) text.textContent = t("popup_openDesktopConnect");
     } else {
       availableLogins = [];
       showNoLoginsState();
     }
   } catch (e) {
-    showEmptyState("Error loading logins", e.message || "Could not load logins from desktop app.");
+    showEmptyState(t("popup_errorLoadingLogins"), e.message || t("popup_couldNotLoadFromDesktop"));
   }
 }
 
@@ -816,8 +818,8 @@ function showApprovalRequiredState() {
       <svg class="empty-state-icon" viewBox="0 0 20 20" fill="currentColor">
         <path fill-rule="evenodd" d="M10 1a4 4 0 00-4 4v2H5a2 2 0 00-2 2v7a2 2 0 002 2h10a2 2 0 002-2V9a2 2 0 00-2-2h-1V5a4 4 0 00-4-4zm2 6V5a2 2 0 10-4 0v2h4z" clip-rule="evenodd" />
       </svg>
-      <div class="empty-state-title">Unlock VELA Desktop</div>
-      <div class="empty-state-text" style="margin-bottom:14px;">Open VELA Desktop and unlock your vault, then retry.</div>
+      <div class="empty-state-title">${t("popup_unlockDesktop")}</div>
+      <div class="empty-state-text" style="margin-bottom:14px;">${t("popup_openDesktopUnlockRetry")}</div>
       <button id="openDesktopBtn" style="
         display:inline-flex;align-items:center;gap:6px;
         padding:8px 18px;
@@ -826,7 +828,7 @@ function showApprovalRequiredState() {
         border:none;border-radius:10px;cursor:pointer;
         font-size:13px;font-weight:600;font-family:inherit;
       ">
-        Open VELA Desktop
+        ${t("common_openDesktop")}
       </button>
       <button id="retryLoginsBtn" style="
         display:inline-flex;align-items:center;gap:6px;
@@ -835,7 +837,7 @@ function showApprovalRequiredState() {
         border:1px solid rgba(115,219,154,0.45);border-radius:10px;cursor:pointer;
         font-size:13px;font-weight:600;font-family:inherit;
       ">
-        Retry
+        ${t("common_retry")}
       </button>
     </div>
   `;
@@ -853,7 +855,7 @@ function showApprovalRequiredState() {
   const retryBtn = mainContent.querySelector("#retryLoginsBtn");
   if (retryBtn) {
     retryBtn.addEventListener("click", () => {
-      mainContent.innerHTML = `<div class="empty-state"><div class="empty-state-title">Loading...</div></div>`;
+      mainContent.innerHTML = `<div class="empty-state"><div class="empty-state-title">${t("common_loading")}</div></div>`;
       loadSelectedItems();
     });
   }
@@ -863,14 +865,14 @@ function renderLogins() {
   const ui = globalThis.VelaInstrument;
   const filtered = availableLogins.filter(login => `${login.name || ""} ${login.username || ""} ${login.url || ""}`.toLowerCase().includes(loginQuery));
   const action = (name, title, glyph, id) => `<button class="icon-btn" type="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}" data-action="${escapeHtml(name)}" data-login-id="${escapeHtml(id)}">${ui.icon(glyph,15)}</button>`;
-  mainContent.innerHTML = `<div class="section-title">${loginQuery ? "Search this site’s accounts" : "01 / Matched accounts"}</div>
+  mainContent.innerHTML = `<div class="section-title">${loginQuery ? t("popup_searchSitePlaceholder") : t("popup_sectionMatchedAccounts")}</div>
     <ul class="login-list">${filtered.map(login => {
-      const name = login.name || extractDomain(login.url) || "Login";
+      const name = login.name || extractDomain(login.url) || t("common_loginFallback");
       const id = String(login.id || "");
       return `<li class="login-item" data-login-id="${escapeHtml(id)}"><div class="login-icon">${escapeHtml(name.charAt(0).toUpperCase())}</div>
         <div class="login-info"><div class="login-name">${escapeHtml(name)}</div><div class="login-url">${escapeHtml(login.username || extractDomain(login.url))}</div></div>
-        <div class="login-actions">${action("copy-username","Copy username","user",id)}${action("copy-password","Copy password","copy",id)}${login.totp ? action("totp","Authenticator code","key",id) : ""}${action("autofill","Fill this account","arrow",id)}</div></li>`;
-    }).join("")}</ul>${filtered.length ? "" : '<div class="empty-state"><div class="empty-state-title">No matches.</div><div class="empty-state-text">Try another account name or username.</div></div>'}${renderInCoreLoginSection()}`;
+        <div class="login-actions">${action("copy-username",t("popup_copyUsername"),"user",id)}${action("copy-password",t("popup_copyPassword"),"copy",id)}${login.totp ? action("totp",t("popup_authCode"),"key",id) : ""}${action("autofill",t("popup_fillAccount"),"arrow",id)}</div></li>`;
+    }).join("")}</ul>${filtered.length ? "" : `<div class="empty-state"><div class="empty-state-title">${t("popup_noMatches")}</div><div class="empty-state-text">${t("popup_tryAnotherAccount")}</div></div>`}${renderInCoreLoginSection()}`;
   updateInstrumentSite();
   wireInCoreLoginSection();
   mainContent.querySelectorAll(".login-item").forEach(item => item.addEventListener("click", event => {
@@ -908,13 +910,13 @@ function renderInCoreLoginSection() {
 
   const buttons = inCoreLoginCandidates
     .map((candidate) => {
-      const who = candidate.username || candidate.name || "this account";
+      const who = candidate.username || candidate.name || t("popup_thisAccount");
       // Said before the click, not after. This item permits answering a
       // security-key prompt with a TOTP code, and somebody about to press the
       // button is the person who should know that.
       const downgrades = candidate.allow_second_factor_downgrade
         ? `<span style="display:block;margin-top:4px;font-size:11px;opacity:0.85;">
-             ⚠ May answer a security-key prompt with your authenticator code
+             ${t("popup_downgradeWarning")}
            </span>`
         : "";
       // A site whose login is a recipe gated by a captcha: the human has to
@@ -922,8 +924,8 @@ function renderInCoreLoginSection() {
       // as such, so the click is not a surprise and the flow is understood.
       const captchaMode = candidate.login_mode === "recipe_captcha";
       const label = captchaMode
-        ? `Solve the captcha, then sign in as ${escapeHtml(who)}`
-        : `Sign in as ${escapeHtml(who)} without filling the password`;
+        ? t("popup_solveCaptchaThen", [escapeHtml(who)])
+        : t("popup_signInAsWithout", [escapeHtml(who)]);
       return `
         <button class="in-core-login-btn" data-item-id="${escapeHtml(candidate.item_id || "")}"
                 data-login-mode="${escapeHtml(candidate.login_mode || "form")}"
@@ -937,17 +939,15 @@ function renderInCoreLoginSection() {
     .join("");
 
   return `
-    <div class="section-title">Sign in from VELA</div>
+    <div class="section-title">${t("popup_signInFromVela")}</div>
     <div style="padding:0 12px 10px;">
       ${buttons}
       <div style="font-size:11px;opacity:0.7;line-height:1.4;">
-        VELA Desktop signs in over its own connection. The page receives a
-        session, never your password.
+        ${t("popup_signInExplanation")}
         ${inCoreLoginCandidates.some((c) => c.login_mode === "recipe_captcha")
-          ? " For captcha-protected sites, solve the captcha in the tab and VELA finishes the sign-in."
+          ? t("popup_captchaExtra")
           : ""}
-        Some sites are signed in through a disposable browser window VELA opens
-        and closes on its own.
+        ${t("popup_disposableBrowserNote")}
       </div>
     </div>
   `;
@@ -966,7 +966,7 @@ async function startInCoreLogin(button) {
     return;
   }
   button.disabled = true;
-  button.textContent = "Waiting for your approval in VELA Desktop…";
+  button.textContent = t("popup_waitingApproval");
 
   try {
     // The cookie permission is optional and asked for here, on a click, for one
@@ -975,17 +975,17 @@ async function startInCoreLogin(button) {
     // every site the user visits is not something the extension should hold
     // just in case.
     if (!(await ensureCookiePermission())) {
-      showNotification("VELA needs permission to set cookies for this site");
+      showNotification(t("popup_needsCookiePermission"));
       button.disabled = false;
-      button.textContent = "Sign in without filling the password";
+      button.textContent = t("popup_signInWithoutPassword");
       return;
     }
 
     const response = await sendMessage({ command: "inCoreLogin", itemId, mode });
     if (!response?.success) {
-      showNotification(response?.error || "Sign-in failed");
+      showNotification(response?.error || t("popup_signInFailed"));
       button.disabled = false;
-      button.textContent = "Sign in without filling the password";
+      button.textContent = t("popup_signInWithoutPassword");
       return;
     }
 
@@ -994,7 +994,7 @@ async function startInCoreLogin(button) {
     // Tell them what to do and close; the background finishes the sign-in.
     if (response.waitingForCaptcha) {
       showNotification(
-        "Complete the captcha on the page — VELA will finish the sign-in automatically."
+        t("popup_completeCaptcha")
       );
       setTimeout(() => window.close(), 2800);
       return;
@@ -1007,28 +1007,28 @@ async function startInCoreLogin(button) {
     // the bug the first real GitHub run exposed.
     if (response.awaitingSecondFactor) {
       showNotification(
-        `Password accepted. Finish with ${response.awaitingSecondFactor}.`
+        t("popup_passwordAcceptedFinish", [response.awaitingSecondFactor])
       );
     } else if (response.looksAuthenticated) {
       // A disposable browser window was used for this login (bot-walled
       // sites). Say so, and that a second factor may have needed finishing
       // there.
       const browserNote = response.usedBrowser
-        ? " (a VELA browser window opened to complete it)"
+        ? t("popup_browserWindowOpened")
         : "";
       showNotification(
         (response.secondFactorDowngraded
-          ? "Signed in using your authenticator code instead of the security key this site asked for."
-          : response.residualNote || "Signed in.") + browserNote
+          ? t("popup_signedInWithAuth")
+          : response.residualNote || t("popup_signedIn")) + browserNote
       );
     } else {
-      showNotification("VELA sent the sign-in, but the site did not clearly accept it.");
+      showNotification(t("popup_siteDidNotAccept"));
     }
     setTimeout(() => window.close(), 3200);
   } catch (e) {
-    showNotification(e.message || "Sign-in failed");
+    showNotification(e.message || t("popup_signInFailed"));
     button.disabled = false;
-    button.textContent = "Sign in without filling the password";
+    button.textContent = t("popup_signInWithoutPassword");
   }
 }
 
@@ -1053,13 +1053,13 @@ function handleLoginAction(action, loginId) {
     case "copy-username":
       if (login.username) {
         copyToClipboard(login.username);
-        showNotification("Username copied!");
+        showNotification(t("popup_usernameCopied"));
       }
       break;
     case "copy-password":
       if (login.password) {
         copyToClipboard(login.password);
-        showNotification("Password copied!");
+        showNotification(t("popup_passwordCopied"));
       }
       break;
     case "autofill":
@@ -1092,7 +1092,7 @@ function showTotpCode(login) {
   panel.innerHTML = `
     <span class="totp-code">······</span>
     <span class="totp-count"></span>
-    <button class="totp-copy" type="button">Copy</button>
+    <button class="totp-copy" type="button">${t("common_copy")}</button>
   `;
   item.parentNode.insertBefore(panel, item.nextSibling);
 
@@ -1121,7 +1121,7 @@ function showTotpCode(login) {
         codeEl.innerHTML = globalThis.VelaInstrument.dots(current, 4);
       } else {
         current = "";
-        codeEl.textContent = "unavailable";
+        codeEl.textContent = t("popup_unavailable");
         countEl.textContent = response?.error ? "—" : "";
       }
     } else {
@@ -1134,7 +1134,7 @@ function showTotpCode(login) {
     e.stopPropagation();
     if (current) {
       copyToClipboard(current);
-      showNotification("Authenticator code copied!");
+      showNotification(t("popup_authCodeCopied"));
     }
   });
 
@@ -1158,7 +1158,7 @@ async function triggerAutofill(login) {
     });
     window.close();
   } catch (e) {
-    showNotification("Autofill failed");
+    showNotification(t("popup_autofillFailed"));
   }
 }
 
@@ -1178,14 +1178,14 @@ function copyToClipboard(text) {
 }
 
 function showNoLoginsState() {
-  const domain = currentTabUrl ? extractDomain(currentTabUrl) : "this site";
+  const domain = currentTabUrl ? extractDomain(currentTabUrl) : t("popup_thisSiteFallback");
   mainContent.innerHTML = `
     <div class="empty-state">
       <svg class="empty-state-icon" viewBox="0 0 20 20" fill="currentColor">
         <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
       </svg>
-      <div class="empty-state-title">No logins for ${escapeHtml(domain)}</div>
-      <div class="empty-state-text" style="margin-bottom:14px;">No saved logins for this website.</div>
+      <div class="empty-state-title">${t("popup_noLoginsFor", [escapeHtml(domain)])}</div>
+      <div class="empty-state-text" style="margin-bottom:14px;">${t("popup_noSavedLoginsSite")}</div>
       <button id="addToVaultBtn" style="
         display:inline-flex;align-items:center;gap:6px;
         padding:8px 18px;
@@ -1196,7 +1196,7 @@ function showNoLoginsState() {
         transition:opacity 0.15s, box-shadow 0.15s;
       ">
         <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
-        Add to VELA vault
+        ${t("popup_addToVault")}
       </button>
     </div>
   `;
