@@ -336,7 +336,10 @@ it, so one pull request's entries never reach `main` or another pull request.
 Pull request and manual CI runs use the store; pushes to `main` and manual
 runs with `cold` check everything from source, and their verdicts are keyed
 apart (`proof-verdict-v1-cold-…`) so a cached verdict never stands in for a
-cold one. Published proof logs come from cold runs. On the vault executors
+cold one. The reverse is allowed: a passing cold verdict on `main` is also
+saved under the `proof-verdict-v1-cached-…` key, because pull requests can
+read only what `main` or they themselves wrote, and otherwise every new pull
+request reran every proof. Published proof logs come from cold runs. On the vault executors
 gate (extraction, proofs and 27 mutants) a run with an unchanged tree took
 1074 s uncached and 209 s with the cache and four parallel mutants
 (`VELA_MUTANT_JOBS`, default 4, in each executor mutation script).
