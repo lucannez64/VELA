@@ -528,5 +528,7 @@
   },
   "bg_loginDoesNotMatchTab": { "message": "Login does not match active tab" },
   "bg_autofillTopFrame": { "message": "Autofill must be triggered from the top frame" },
-  "bg_nativeMessagingTimeout": { "message": "Native messaging timeout" }
+  "bg_nativeMessagingTimeout": { "message": "Native messaging timeout" },
+  "popup_language": { "message": "Language" },
+  "popup_languageSystem": { "message": "System" }
 }

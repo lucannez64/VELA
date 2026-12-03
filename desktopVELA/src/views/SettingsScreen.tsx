@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, localizeBackendText } from '../lib/invoke';
 import { save } from '@tauri-apps/plugin-dialog';
 import { useApp, Settings } from '../context/AppContext';
 import { THEMES, ThemeSetting } from '../themes';
 import RecoverySettings from '../components/RecoverySettings';
-import { t } from '../i18n';
+import { setLanguagePreference, t, type LanguagePreference } from '../i18n';
 
 export default function SettingsScreen() {
   const { showToast, setSession, setItems, setSelectedItem, settings: contextSettings, setSettings: setContextSettings } = useApp();
@@ -96,7 +96,6 @@ export default function SettingsScreen() {
     setPasskeyBusy(true);
     setPasskeyStatus(null);
     try {
-      const { invoke } = await import('@tauri-apps/api/core');
       if (action === 'enable') {
         const summary = await invoke<{ com_registered: boolean; os_registered: boolean; enabled: boolean }>('passkey_provider_register');
         if (!summary.os_registered) {
@@ -126,7 +125,6 @@ export default function SettingsScreen() {
     // Best-effort current state, so the section reflects reality on mount.
     (async () => {
       try {
-        const { invoke } = await import('@tauri-apps/api/core');
         const summary = await invoke<{ com_registered: boolean; os_registered: boolean; enabled: boolean } | null>('passkey_provider_status');
         if (summary?.os_registered) {
           setPasskeyStatus(summary.enabled ? t('settings.statusEnabledWindows') : t('settings.statusRegisteredEnable'));
@@ -143,7 +141,6 @@ export default function SettingsScreen() {
     if (syncing) return;
     setSyncing(true);
     try {
-      const { invoke } = await import('@tauri-apps/api/core');
       const status = await invoke<{ error?: string | null }>('trigger_sync');
       if (status.error) {
         showToast(status.error, 'error');
@@ -209,6 +206,7 @@ export default function SettingsScreen() {
   const handleUpdateSettings = async (newSettings: Settings) => {
     try {
       await invoke('update_settings', { settings: newSettings });
+      setLanguagePreference(newSettings.language ?? 'system');
       setSettings(newSettings);
       setContextSettings(newSettings);
       showToast(t('settings.saved'), 'success');
@@ -312,6 +310,22 @@ export default function SettingsScreen() {
                   </button>
                 );
               })}
+            </div>
+            <div className="flex items-center justify-between gap-4 flex-wrap mt-6">
+              <div>
+                <label htmlFor="settings-language" className="font-body font-medium text-on-surface">{t('settings.language')}</label>
+                <p className="text-sm text-on-surface-variant">{t('settings.languageHint')}</p>
+              </div>
+              <select
+                id="settings-language"
+                value={settings.language ?? 'system'}
+                onChange={e => handleUpdateSettings({ ...settings, language: e.target.value as LanguagePreference })}
+                className="px-4 py-2 bg-surface-container-highest rounded-lg text-on-surface outline-none focus:ring-2 focus:ring-primary/40"
+              >
+                <option value="system">{t('settings.languageSystem')}</option>
+                <option value="en" lang="en">{t('settings.languageEnglish')}</option>
+                <option value="fr" lang="fr">{t('settings.languageFrench')}</option>
+              </select>
             </div>
           </div>
         </section>
@@ -640,7 +654,7 @@ export default function SettingsScreen() {
                       const dupNote = result.duplicates > 0 ? t('settings.importDuplicates', { count: result.duplicates }) : '';
                       const richNote = result.preserved > 0 ? t('settings.importRich', { count: result.preserved }) : '';
                       const convertedNote = result.converted > 0 ? t('settings.importConverted', { count: result.converted }) : '';
-                      const unsupportedNote = result.unsupported?.length ? t('settings.importUnsupported', { list: result.unsupported.join(', ') }) : '';
+                      const unsupportedNote = result.unsupported?.length ? t('settings.importUnsupported', { list: result.unsupported.map(localizeBackendText).join(', ') }) : '';
                       showToast(t('settings.importSummary', {
                         source: result.source ? t('settings.importSource', { source: result.source }) : '',
                         added: result.added,

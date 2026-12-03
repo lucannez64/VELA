@@ -63,7 +63,9 @@ fn when(entry: &AuditEntry) -> String {
     match (today - local.date_naive()).num_days() {
         0 => local.format("%H:%M").to_string(),
         1 => tr(Key::OvYesterday).into(),
-        _ => local.format("%d %b").to_string(),
+        _ => local
+            .format(&crate::i18n::date_pattern(&local, "%d %b", "%-d %b"))
+            .to_string(),
     }
 }
 
@@ -149,7 +151,10 @@ impl InstrumentShell {
             0 => tr(Key::OvSummaryNone).to_string(),
             n => tf(Key::OvSummarySome, &[("count", &n.to_string())]),
         };
-        let date = Local::now().format("%a %d %b").to_string();
+        let now = Local::now();
+        let date = now
+            .format(&crate::i18n::date_pattern(&now, "%a %d %b", "%a %-d %b"))
+            .to_string();
 
         let head = div()
             .flex()

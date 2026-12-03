@@ -1,13 +1,19 @@
 if (typeof browser === "undefined") {
   try { importScripts("../shared/browser-polyfill.js"); } catch (e) {}
 }
+// Chrome's service worker loads the language helper here; Firefox lists it
+// before this script in the manifest.
+if (typeof importScripts === "function" && !globalThis.VelaI18n) {
+  try { importScripts("../shared/i18n.js"); } catch (e) {}
+}
 
 const AUTOFILL_PORT = "injected-script";
 const NATIVEMessaging_PORT = "com.vela.desktop";
 const LOGIN_REQUEST_DEDUP_MS = 1500;
 
 const { runtime, tabs, contextMenus, commands, action } = browser;
-const t = (key, substitutions) => browser.i18n.getMessage(key, substitutions) || key;
+const t = (key, substitutions) =>
+  globalThis.VelaI18n ? globalThis.VelaI18n.t(key, substitutions) : browser.i18n.getMessage(key, substitutions) || key;
 
 let desktopConnection = null;
 let activeTabId = null;
@@ -126,7 +132,14 @@ function init() {
   initialised = true;
 
   setupConnectionListeners();
-  setupContextMenus();
+  // Menu titles follow the "Language" setting, so build them once it is
+  // loaded and again whenever it changes.
+  if (globalThis.VelaI18n) {
+    globalThis.VelaI18n.ready.then(setupContextMenus);
+    globalThis.VelaI18n.onChange(setupContextMenus);
+  } else {
+    setupContextMenus();
+  }
   setupMessageListeners();
   setupCommandListeners();
 }
@@ -309,6 +322,12 @@ function handleExtensionMessage(message, sender, sendResponse) {
     case "openVault":
     case "openSettings":
       handleOpenDesktop(command, sendResponse);
+      return true;
+    case "velaLocaleMessages":
+      // Public UI strings for content scripts when the "Language" setting
+      // differs from the browser language.
+      Promise.resolve(globalThis.VelaI18n?.messagesFor(data.language))
+        .then(messages => sendResponse(messages || null), () => sendResponse(null));
       return true;
     case "triggerAutofillWithLogin":
       handleTriggerAutofillWithLogin(data, sender, sendResponse);

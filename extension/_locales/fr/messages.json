@@ -528,5 +528,7 @@
   },
   "bg_loginDoesNotMatchTab": { "message": "L’identifiant ne correspond pas à l’onglet actif" },
   "bg_autofillTopFrame": { "message": "Le remplissage automatique doit être déclenché depuis le cadre supérieur" },
-  "bg_nativeMessagingTimeout": { "message": "Délai de messagerie native dépassé" }
+  "bg_nativeMessagingTimeout": { "message": "Délai de messagerie native dépassé" },
+  "popup_language": { "message": "Langue" },
+  "popup_languageSystem": { "message": "Système" }
 }

@@ -77,6 +77,8 @@ impl BiometricGate {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         cx.observe_global::<crate::instrument::ActiveInterface>(|_, cx| cx.notify())
             .detach();
         let password_state = cx.new(|cx| EditableTextState::new(StringStorage::default(), cx));
@@ -172,8 +174,13 @@ impl BiometricGate {
                         cx.emit(BiometricGateEvent::VaultReset);
                     }
                     Ok(Err(e)) => {
-                        this.reset_error =
-                            Some(tf(Key::FailedResetVault, &[("error", &e.to_string())]).into())
+                        this.reset_error = Some(
+                            tf(
+                                Key::FailedResetVault,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                     Err(e) => {
                         this.reset_error =
@@ -842,7 +849,10 @@ fn biometric_view(
                             .text_color(palette.error)
                             .child(tf(
                                 Key::ErrorAttemptsRemaining,
-                                &[("error", &error), ("remaining", &remaining.to_string())],
+                                &[
+                                    ("error", &crate::core_messages::localize(&error)),
+                                    ("remaining", &remaining.to_string()),
+                                ],
                             )),
                     )
                 }),

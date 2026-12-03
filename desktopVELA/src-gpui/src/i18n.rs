@@ -1,8 +1,10 @@
 //! Localization for the gpui desktop UI.
 //!
-//! The interface language is detected once from the system locale and cached
-//! in a [`OnceLock`]. English is the default and is returned for every locale
-//! that is not French (`fr`, `fr-FR`, `fr-CA`, ...).
+//! The interface language follows the "Language" setting: the system locale
+//! by default, or English/French when chosen explicitly. English is returned
+//! for every system locale that is not French (`fr`, `fr-FR`, `fr-CA`, ...).
+//! Changing the setting calls [`set_preference`]; views redraw through the
+//! [`ActiveLanguage`] global.
 //!
 //! Every user-visible string lives in the [`keys!`] table below as a [`Key`]
 //! variant that carries both its English and French text. [`t`] matches the
@@ -10,7 +12,9 @@
 //! not compile. Dynamic text uses `{name}` placeholders filled by [`tf`];
 //! never concatenate translated fragments.
 
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU8, Ordering};
+
+use vela_desktop_core::settings::Language;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
@@ -18,19 +22,55 @@ pub enum Lang {
     Fr,
 }
 
-static LANG: OnceLock<Lang> = OnceLock::new();
+/// 0 = not chosen yet (follow the system), 1 = English, 2 = French.
+static LANG: AtomicU8 = AtomicU8::new(0);
 
-/// The active language, detected once from the system locale.
-pub fn lang() -> Lang {
-    *LANG.get_or_init(|| {
-        let locale = sys_locale::get_locale().unwrap_or_default();
-        if locale.to_ascii_lowercase().starts_with("fr") {
-            Lang::Fr
-        } else {
-            Lang::En
-        }
-    })
+fn system_lang() -> Lang {
+    let locale = sys_locale::get_locale().unwrap_or_default();
+    if locale.to_ascii_lowercase().starts_with("fr") {
+        Lang::Fr
+    } else {
+        Lang::En
+    }
 }
+
+/// The active language.
+pub fn lang() -> Lang {
+    match LANG.load(Ordering::Relaxed) {
+        1 => Lang::En,
+        2 => Lang::Fr,
+        _ => {
+            let detected = system_lang();
+            LANG.store(lang_code(detected), Ordering::Relaxed);
+            detected
+        }
+    }
+}
+
+fn lang_code(lang: Lang) -> u8 {
+    match lang {
+        Lang::En => 1,
+        Lang::Fr => 2,
+    }
+}
+
+/// Applies the "Language" setting. Returns the language now in use.
+pub fn set_preference(preference: Language) -> Lang {
+    let lang = match preference {
+        Language::System => system_lang(),
+        Language::En => Lang::En,
+        Language::Fr => Lang::Fr,
+    };
+    LANG.store(lang_code(lang), Ordering::Relaxed);
+    lang
+}
+
+/// Global that changes when the language changes, so views can observe it
+/// and redraw.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ActiveLanguage(pub Lang);
+
+impl gpui::Global for ActiveLanguage {}
 
 macro_rules! keys {
     ($( $variant:ident => ($en:literal, $fr:literal) ),* $(,)?) => {
@@ -744,7 +784,7 @@ keys! {
     OrgMoveTo => ("Move to", "Déplacer vers"),
     OrgEditTags => ("Edit tags", "Modifier les étiquettes"),
     OrgClear => ("Clear", "Effacer"),
-    OrgIncludeSubfolders => ("Include subfolders", "Inclure les sous-dossiers"),
+    OrgIncludeSubfolders => ("Include subfolders", "Avec sous-dossiers"),
     OrgFoldersTagsFields => ("Folders, tags and custom fields", "Dossiers, étiquettes et champs personnalisés"),
     OrgSetUpVault => ("Set up your vault", "Configurer votre coffre-fort"),
     OrgFoldersUpper => ("FOLDERS", "DOSSIERS"),
@@ -1153,6 +1193,12 @@ keys! {
     SyncConflictTitleClassic => ("Sync Conflict — {name}", "Conflit de synchronisation\u{a0}— {name}"),
     PassphraseUpper => ("PASSPHRASE", "PHRASE SECRÈTE"),
     NewPassphraseUpper => ("NEW PASSPHRASE", "NOUVELLE PHRASE SECRÈTE"),
+    LanguageTitle => ("Language", "Langue"),
+    LanguageHint => ("Follow the system language or choose one", "Suivre la langue du système ou en choisir une"),
+    LanguageSystem => ("System", "Système"),
+    // Language names stay in their own language.
+    LanguageEnglish => ("English", "English"),
+    LanguageFrench => ("Français", "Français"),
 }
 
 /// Fills `{name}` placeholders in a translated template.
@@ -1168,6 +1214,48 @@ pub fn tf(key: Key, args: &[(&str, &str)]) -> String {
         out = out.replace(&format!("{{{name}}}"), value);
     }
     out
+}
+
+const FR_MONTHS: [&str; 12] = [
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+];
+const FR_MONTHS_SHORT: [&str; 12] = [
+    "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
+    "déc.",
+];
+const FR_DAYS: [&str; 7] = [
+    "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
+];
+const FR_DAYS_SHORT: [&str; 7] = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+
+/// The chrono format string to use for `value` in the active language.
+///
+/// chrono only knows English month and day names, so for French the `%B`,
+/// `%b`, `%A` and `%a` specifiers are replaced with the French names of
+/// `value`'s month and weekday before formatting.
+pub fn date_pattern<T: chrono::Datelike>(value: &T, en: &str, fr: &str) -> String {
+    match lang() {
+        Lang::En => en.to_string(),
+        Lang::Fr => {
+            let month = value.month0() as usize;
+            let day = value.weekday().num_days_from_monday() as usize;
+            fr.replace("%B", FR_MONTHS[month])
+                .replace("%b", FR_MONTHS_SHORT[month])
+                .replace("%A", FR_DAYS[day])
+                .replace("%a", FR_DAYS_SHORT[day])
+        }
+    }
 }
 
 #[cfg(test)]

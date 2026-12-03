@@ -37,6 +37,7 @@
 
   const MAX_DEEP_QUERY_RECURSION_DEPTH = 15;
   const t = (key, substitutions) => {
+    if (globalThis.VelaI18n) return globalThis.VelaI18n.t(key, substitutions);
     try {
       const i18n = getBrowserAPI()?.i18n;
       return (i18n && i18n.getMessage(key, substitutions)) || key;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, localizeBackendText } from '../lib/invoke';
 import { useApp, BreachEntry, isBreachMonitorItem, VaultItem } from '../context/AppContext';
 import { t, tp, locale } from '../i18n';
 
@@ -262,7 +262,7 @@ export default function BreachMonitorScreen() {
                     <p className="font-body font-medium text-red-400">
                       {t('breach.exposedTimes', { count: result.count.toLocaleString(locale) })}
                     </p>
-                    <p className="text-sm text-on-surface-variant mt-1">{result.description}</p>
+                    <p className="text-sm text-on-surface-variant mt-1">{localizeBackendText(result.description)}</p>
                   </div>
                 </div>
               </div>

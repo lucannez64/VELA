@@ -1,5 +1,7 @@
 package com.vela.android.security.passkey
 
+import com.vela.android.core.AppLanguage
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -75,6 +77,10 @@ import kotlinx.coroutines.launch
  *   the Windows provider.
  */
 class PasskeyPromptActivity : FragmentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     private var stage by mutableStateOf(Stage.Confirm)
     private var errorText by mutableStateOf<String?>(null)

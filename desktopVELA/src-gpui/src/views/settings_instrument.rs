@@ -104,6 +104,10 @@ fn options(
                         match key {
                             "idle" => settings.auto_lock_minutes = n,
                             "clip" => settings.clipboard_clear_seconds = n,
+                            "lang" => {
+                                settings.language =
+                                    crate::views::settings_screen::language_from_code(n)
+                            }
                             _ => settings.background_sync_minutes = n,
                         };
                         this.save(settings, cx);
@@ -351,6 +355,22 @@ impl SettingsScreen {
                     .child(tr(Key::AppearanceHint)),
             )
             .child(theme_rows)
+            .child(row(
+                tr(Key::LanguageTitle),
+                tr(Key::LanguageHint),
+                options(
+                    "lang",
+                    &crate::views::settings_screen::LANGUAGE_OPTIONS
+                        .iter()
+                        .map(|&(n, key)| (n, tr(key)))
+                        .collect::<Vec<_>>(),
+                    crate::views::settings_screen::language_code(settings.language),
+                    &t,
+                    cx,
+                ),
+                compact,
+                &t,
+            ))
             .child(row(
                 tr(Key::QuickSearchShortcut),
                 tr(Key::QuickSearchShortcutHint),

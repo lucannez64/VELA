@@ -46,6 +46,8 @@ impl BreachMonitorScreen {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         let app_state_clone = app_state.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -57,7 +59,7 @@ impl BreachMonitorScreen {
             this.update(cx, |this, cx| {
                 match result {
                     Ok(items) => this.items = Some(items),
-                    Err(e) => this.error = Some(e.into()),
+                    Err(e) => this.error = Some(crate::core_messages::localize(&e).into()),
                 }
                 cx.notify();
             })
@@ -120,7 +122,11 @@ impl BreachMonitorScreen {
                     Ok(Ok(total)) => {
                         tf(Key::FoundTotalBreaches, &[("count", &total.to_string())]).into()
                     }
-                    Ok(Err(e)) => tf(Key::CheckFailed, &[("error", &e.to_string())]).into(),
+                    Ok(Err(e)) => tf(
+                        Key::CheckFailed,
+                        &[("error", &crate::core_messages::localize(&e.to_string()))],
+                    )
+                    .into(),
                     Err(e) => tf(Key::TaskFailed, &[("error", &e.to_string())]).into(),
                 });
                 cx.notify();
@@ -155,7 +161,11 @@ impl BreachMonitorScreen {
                         )
                         .into()
                     }
-                    Ok(Err(e)) => tf(Key::CheckFailed, &[("error", &e.to_string())]).into(),
+                    Ok(Err(e)) => tf(
+                        Key::CheckFailed,
+                        &[("error", &crate::core_messages::localize(&e.to_string()))],
+                    )
+                    .into(),
                     Err(e) => tf(Key::TaskFailed, &[("error", &e.to_string())]).into(),
                 });
                 cx.notify();
@@ -189,8 +199,13 @@ impl BreachMonitorScreen {
                 Ok(Err(e)) => {
                     this.update(cx, |this, cx| {
                         this.adding_email = false;
-                        this.status_message =
-                            Some(tf(Key::FailedCheckEmail, &[("error", &e.to_string())]).into());
+                        this.status_message = Some(
+                            tf(
+                                Key::FailedCheckEmail,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        );
                         cx.notify();
                     })
                     .ok();
@@ -254,8 +269,13 @@ impl BreachMonitorScreen {
                         this.reload_items(cx);
                     }
                     Ok(Err(e)) => {
-                        this.status_message =
-                            Some(tf(Key::FailedToSave, &[("error", &e.to_string())]).into())
+                        this.status_message = Some(
+                            tf(
+                                Key::FailedToSave,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                     Err(e) => {
                         this.status_message =

@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
@@ -32,6 +32,10 @@ export default defineConfig({
       : undefined,
     watch: {
       ignored: ['**/src-tauri/**', '**/target/**'],
+    },
+    // The shared catalogue for Rust-produced text lives in ../i18n.
+    fs: {
+      allow: [searchForWorkspaceRoot(process.cwd()), path.resolve(__dirname, '../i18n')],
     },
   },
 })

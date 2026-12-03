@@ -67,12 +67,12 @@ impl Host for TauriHost {
         Some(
             self.0
                 .dialog()
-                .message(prompt)
-                .title(title)
+                .message(crate::language::tr(prompt))
+                .title(crate::language::tr(title))
                 .kind(MessageDialogKind::Warning)
                 .buttons(MessageDialogButtons::OkCancelCustom(
-                    "Approve".to_string(),
-                    "Deny".to_string(),
+                    crate::language::tr("Approve"),
+                    crate::language::tr("Deny"),
                 ))
                 .blocking_show(),
         )

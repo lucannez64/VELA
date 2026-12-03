@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import { useApp, View } from '../context/AppContext';
 import { t, type TranslationKey } from '../i18n';
 

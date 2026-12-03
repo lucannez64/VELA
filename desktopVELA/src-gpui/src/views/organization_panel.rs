@@ -171,7 +171,7 @@ impl OrganizationPanel {
             let result = task.await.unwrap_or_else(|e| {
                 Err(tf(
                     Key::OrgActivationInterrupted,
-                    &[("error", &e.to_string())],
+                    &[("error", &crate::core_messages::localize(&e.to_string()))],
                 ))
             });
             this.update(cx, |this, cx| {
@@ -182,7 +182,7 @@ impl OrganizationPanel {
                         this.changed(cx);
                         cx.emit(OrganizationPanelEvent::Changed);
                     }
-                    Err(e) => this.error = Some(e),
+                    Err(e) => this.error = Some(crate::core_messages::localize(&e)),
                 }
                 cx.notify();
             })
@@ -299,7 +299,7 @@ impl OrganizationPanel {
                         this.changed(cx);
                         cx.emit(OrganizationPanelEvent::Changed);
                     }
-                    Err(e) => this.error = Some(e),
+                    Err(e) => this.error = Some(crate::core_messages::localize(&e)),
                 }
                 cx.notify();
             })
@@ -361,7 +361,7 @@ impl OrganizationPanel {
                         this.changed(cx);
                         cx.emit(OrganizationPanelEvent::Changed);
                     }
-                    Err(e) => this.error = Some(e),
+                    Err(e) => this.error = Some(crate::core_messages::localize(&e)),
                 }
                 cx.notify();
             })
@@ -1293,10 +1293,12 @@ mod tests {
                 } else {
                     assert!(panel.dialog == Some(Dialog::Setup));
                     assert!(
-                        panel
-                            .error
-                            .as_ref()
-                            .is_some_and(|error| error.contains("Update the VELA server")),
+                        panel.error.as_ref().is_some_and(|error| error.contains(
+                            &crate::core_messages::localize(
+                                "This server does not support collections yet. Update the VELA \
+                                 server, then try again."
+                            )
+                        )),
                         "expected recoverable server error, got {:?}",
                         panel.error
                     );

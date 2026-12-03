@@ -1,5 +1,9 @@
 package com.vela.android.ui.screens
 
+import com.vela.android.core.AppLanguage
+import android.content.ContextWrapper
+import android.content.Context
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -115,6 +119,11 @@ fun SettingsScreen(
     var syncOnStartup by remember(syncSettings.syncOnStartup) { mutableStateOf(syncSettings.syncOnStartup) }
     var backgroundSyncMinutes by remember(syncSettings.backgroundSyncMinutes) { mutableStateOf(syncSettings.backgroundSyncMinutes) }
     val context = LocalContext.current
+    val languageLabels = linkedMapOf(
+        AppLanguage.SYSTEM to stringResource(R.string.settings_language_system),
+        AppLanguage.ENGLISH to stringResource(R.string.settings_language_english),
+        AppLanguage.FRENCH to stringResource(R.string.settings_language_french),
+    )
     val importScope = rememberCoroutineScope()
     var importing by remember { mutableStateOf(false) }
     var importStatus by remember { mutableStateOf<String?>(null) }
@@ -132,7 +141,7 @@ fun SettingsScreen(
                 }
                 importing = false
                 importStatus = outcome.fold(
-                    onSuccess = { it.summary() },
+                    onSuccess = { it.summary(context) },
                     onFailure = { context.getString(R.string.settings_import_failed, it.message ?: context.getString(R.string.settings_import_unknown_error)) },
                 )
             }
@@ -178,6 +187,14 @@ fun SettingsScreen(
                         pair.forEach { meta -> ThemeTile(meta, themeSetting == meta.id, { onThemeChange(meta.id) }, Modifier.weight(1f)) }
                     }
                 }
+            }
+            Spacer(Modifier.height(10.dp))
+            InstrumentGroup {
+                InstrumentMenuRow(
+                    null,
+                    stringResource(R.string.settings_language),
+                    languageLabels.getValue(AppLanguage.get(context)),
+                ) { choice = "language" }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -412,8 +429,21 @@ fun SettingsScreen(
         }
         val autoLockOptions = listOf(1, 5, 15, 30)
         val clipboardOptions = listOf(5, 15, 30, 60)
+        if (choice == "language") {
+            ChoiceSheet(
+                true,
+                stringResource(R.string.settings_language),
+                languageLabels.values.toList(),
+                languageLabels.getValue(AppLanguage.get(context)),
+                { choice = null }
+            ) { selected ->
+                choice = null
+                val language = languageLabels.entries.first { it.value == selected }.key
+                context.findActivity()?.let { AppLanguage.set(it, language) }
+            }
+        }
         ChoiceSheet(
-            choice != null,
+            choice != null && choice != "language",
             if (choice == "lock") stringResource(R.string.settings_auto_lock) else stringResource(R.string.settings_clear_clipboard),
             if (choice == "lock") autoLockOptions.map { pluralStringResource(R.plurals.settings_minutes, it, it) } else clipboardOptions.map { pluralStringResource(R.plurals.settings_seconds, it, it) },
             if (choice == "lock") pluralStringResource(R.plurals.settings_minutes, autoLockMinutes, autoLockMinutes) else pluralStringResource(R.plurals.settings_seconds, clipboardClearSeconds, clipboardClearSeconds),
@@ -424,6 +454,12 @@ fun SettingsScreen(
                 choice = null
             }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

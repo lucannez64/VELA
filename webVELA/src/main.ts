@@ -13,7 +13,7 @@ import {
   randomB64,
 } from './vela';
 import { startSession, pollSession, getChallenge, getSessionToken, AuthedSession, type PollResponse } from './api';
-import { t } from './i18n';
+import { mountLanguagePicker, t, unmountLanguagePicker } from './i18n';
 
 // ── In-memory session secrets (never persisted) ─────────────────────────────────
 let shareDk = '';
@@ -367,6 +367,7 @@ function wireItemEvents(node: HTMLElement, editable: boolean, onDirty: () => voi
 }
 
 function showVault(opts: { editable: boolean; expiresAt?: string }) {
+  unmountLanguagePicker();
   if (Number(vaultEnvelope.schemaVersion ?? 1) >= 2) opts = {...opts,editable:false};
   const until = opts.expiresAt ? new Date(opts.expiresAt).toLocaleTimeString() : '';
   const node = el(`<div>${brand}
@@ -691,6 +692,7 @@ async function beginSession(approverUserId: string) {
 }
 
 async function start() {
+  mountLanguagePicker();
   showSplash(t('web.loadingCore'));
   clearRwStore(); // purge any stale blob from a previous session
   try {

@@ -926,7 +926,16 @@ impl InstrumentShell {
             ))
             .child(kv(
                 tr(Key::MetaCreated),
-                item.created_at().format("%d %b %Y").to_string(),
+                {
+                    let created = item.created_at();
+                    created
+                        .format(&crate::i18n::date_pattern(
+                            &created,
+                            "%d %b %Y",
+                            "%-d %b %Y",
+                        ))
+                        .to_string()
+                },
                 t,
             ))
             .child(

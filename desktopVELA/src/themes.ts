@@ -25,28 +25,36 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'vela',
     label: 'VELA Dark',
-    description: t('theme.vela.description'),
+    get description() {
+      return t('theme.vela.description');
+    },
     dark: true,
     swatches: ['#121416', '#1e2022', '#73db9a', '#8b5cf6'],
   },
   {
     id: 'macchiato',
     label: 'Macchiato',
-    description: t('theme.macchiato.description'),
+    get description() {
+      return t('theme.macchiato.description');
+    },
     dark: true,
     swatches: ['#24273a', '#363a4f', '#a6da95', '#c6a0f6'],
   },
   {
     id: 'latte',
     label: 'Latte',
-    description: t('theme.latte.description'),
+    get description() {
+      return t('theme.latte.description');
+    },
     dark: false,
     swatches: ['#eff1f5', '#dce0e8', '#40a02b', '#8839ef'],
   },
   {
     id: 'gruvbox',
     label: 'Gruvbox',
-    description: t('theme.gruvbox.description'),
+    get description() {
+      return t('theme.gruvbox.description');
+    },
     dark: true,
     swatches: ['#282828', '#3c3836', '#b8bb26', '#d3869b'],
   },

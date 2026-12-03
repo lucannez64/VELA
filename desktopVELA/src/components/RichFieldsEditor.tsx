@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import type { VaultItem, CustomField, AdditionalUrl, IdentityDetails, PostalAddress } from '../context/AppContext';
 import { folderPaths, OrganizationStatus } from '../lib/organization';
 import { t, type TranslationKey } from '../i18n';

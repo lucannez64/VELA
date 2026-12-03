@@ -9,9 +9,9 @@
         "desktopVELA/vela-desktop-core/src/sharing.rs": "f9abad7b79de948bdfbdc3453636c3d2162d08880eaf34a132fe753834d3c3ba",
         "security/formal/m19c_share_sender_authentication.spthy": "7cb3e243ec013165a20fa9988ef65f5697cb71e564eb8853e8d6d0113f291935",
         "security/formal/m19c_share_v1_baseline.spthy": "5e42bb07a3c6bfddeb4467736edbab9c8d89d12f8795907dbdefdcf82fed9b57",
-        "desktopVELA/vela-desktop-core/src/lib.rs": "fc669ad646ca899e39cff2891e06d2f0d4d47d3332b610464ee9aecff7caa856",
+        "desktopVELA/vela-desktop-core/src/lib.rs": "f068242beb5453a5ac43dabfb989b0e180ead5049a18ddb60227cfeb7f95759c",
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
-        "desktopVELA/Cargo.lock": "470fc6e07bc1430e8dac6361c0fccc26ec25c21a2595213221b2803374f40089"
+        "desktopVELA/Cargo.lock": "70489ebbef95881be6cbba45def56b3501ee57daaf6d9a8828254310792b7213"
       }
     },
     {
@@ -51,9 +51,9 @@
         "libVELA/vela-crypto/proofs/fstar/models/Alloc.String.fst": "ebb0c20ed7755594351ea238964573d1c0987427570839bf5a4cf11d5bc3864d",
         "desktopVELA/vela-desktop-core/src/sharing.rs": "f9abad7b79de948bdfbdc3453636c3d2162d08880eaf34a132fe753834d3c3ba",
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
-        "desktopVELA/vela-desktop-core/src/lib.rs": "fc669ad646ca899e39cff2891e06d2f0d4d47d3332b610464ee9aecff7caa856",
+        "desktopVELA/vela-desktop-core/src/lib.rs": "f068242beb5453a5ac43dabfb989b0e180ead5049a18ddb60227cfeb7f95759c",
         "desktopVELA/vela-desktop-core/Cargo.toml": "92eaebecf6bacac3d9798cea4d4872d1bd6a3442d26e9f4856f913d3624e09b4",
-        "desktopVELA/Cargo.lock": "470fc6e07bc1430e8dac6361c0fccc26ec25c21a2595213221b2803374f40089",
+        "desktopVELA/Cargo.lock": "70489ebbef95881be6cbba45def56b3501ee57daaf6d9a8828254310792b7213",
         "security/formal/m28-trace-equivalence/M28TraceEquivalence.fst": "2e049ca0404d910891e88f33a144b3367204cb4b4130214123d01e197ca7b7a1",
         "security/formal/m28-trace-equivalence/README.md": "82efbc8111e9b22088f08f41266e82cb04ca5e45c26294c568d517cac0cfe8cd",
         "security/formal/m28-trace-equivalence/verify.sh": "7a9ab7652daf691fa3fc7220f7da6f0f47b308620e3a56fc885f8df13b10e958",
@@ -239,10 +239,10 @@
     {
       "boundary": "local mobile sync admission, epoch kernel and fail-closed auth implementation (4 Rust contracts +6 epoch lemmas; JVM-tested native auth/pin/RMS corrections passed focused internal review; hosted on fdee2bc; byte/FFI/storage traces unproved)",
       "artifacts": {
-        "androidVELA/app/build.gradle.kts": "111f1bccadb6330199eff381f16abdd8d2cbffa42098f277263739096a38a22c",
-        "androidVELA/app/src/main/java/com/vela/android/MainActivity.kt": "d89dc227792a166843f87e5f633cf9b19b2b544e4047958ad43c1de2db60518a",
+        "androidVELA/app/build.gradle.kts": "f873e8071f7f69471ed6e205f1c56bf6bfced7454b3dffbdbe900b9379e87f64",
+        "androidVELA/app/src/main/java/com/vela/android/MainActivity.kt": "43c74bcf8d027f9546866fd95fff7c4e3819ffe2af43a3023115f44f5055f7d4",
         "androidVELA/app/src/main/java/com/vela/android/core/LocalVaultRepository.kt": "4a57a7bbb66c555ab73f9295cfff7eaa2fdb0db118ae005de2a90564201ce3a2",
-        "androidVELA/app/src/main/java/com/vela/android/core/NativeVelaCore.kt": "916ce75ad81351e5be93de276e2f0f699bd061dfeb2b31a3a3da92218a7aa1a9",
+        "androidVELA/app/src/main/java/com/vela/android/core/NativeVelaCore.kt": "7210376200e368a55981d5cb27e957fd540e68367b7231fa0db6f581c585d6f7",
         "androidVELA/app/src/main/java/com/vela/android/security/EncryptedVaultStore.kt": "5332f60eddbad97ba914deae75f402f0a260653db11efd4c82de63b0cb85f460",
         "androidVELA/app/src/main/java/com/vela/android/sync/IdentityBinding.kt": "65090bf53387762ac4bbc59a2928ae8bdf7a38b190d0ca0135e2745b5bc1bbd2",
         "androidVELA/app/src/main/java/com/vela/android/sync/ServerIdentityStore.kt": "dbe7578dd82e2061f2b9a02bcc2c5f94e01dffa5313b04a7edc291cba96bdc11",
@@ -256,9 +256,9 @@
         "androidVELA/app/src/test/java/com/vela/android/sync/SyncSettingsPublicationTest.kt": "765382c8015901238bb318790f5469680f5dcdfd6edf80c95d52a7d4dcad635d",
         "iosVELA/Shared/SyncEngine.swift": "72a772b2d3aa43da46b11b209177fa9dc006c5c067afc8fc9c8f10cd40692cb1",
         "iosVELA/Shared/VelaClient.swift": "a9c925c3415608c46332787129c43ff288cebe5a5227653c381668e64061fe6f",
-        "iosVELA/Shared/VelaCoreFFI.swift": "c1f75348dd4925ebe6ba3750e3abcec569f62ea10f34e8fd60bd0d0fa5b64c40",
+        "iosVELA/Shared/VelaCoreFFI.swift": "8254b9662304474da929c5177b62964af293f2ab4146165a392159b090259e51",
         "iosVELA/Sources/AccountViewModel.swift": "f0fb8c605cd4629d1d25ceeeaa3aafaddf90092c2afe24ca9aa284e4241b9ed8",
-        "iosVELA/Sources/VaultViewModel.swift": "b18e2f32cf31cef54d6a496b72de9badd2183a0642f895be8d56e6d828190eb7",
+        "iosVELA/Sources/VaultViewModel.swift": "9cde6fcf12d8a9128937f365b976384fbda8e415aedd5561a6275a9ea0f4ce97",
         "iosVELA/Tests/Phase4Tests.swift": "01d4e994f04ef5500fda0859c5c9030079bae4d2a14d56b560e5a87ffac11d36",
         "libVELA/vela-android-bridge/Cargo.lock": "0b674b0c2c083b3bd0edf51abb2cfd7443a7505d596b8b9a1f5856777e120686",
         "libVELA/vela-android-bridge/Cargo.toml": "8c6d0764f0e39b60587c905807fdb2b64ffb4f719449723b79013f6488904d4a",

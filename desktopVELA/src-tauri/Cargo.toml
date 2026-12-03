@@ -9,6 +9,7 @@ tauri-build = { version = "2.6.0", features = [] }
 tauri = { version = "2.11.0", features = ["tray-icon", "image-png"] }
 tauri-plugin-shell = "2.0"
 tauri-plugin-global-shortcut = "2.0"
+sys-locale = "0.3.2"
 tauri-plugin-notification = "2.0"
 tauri-plugin-dialog = "2"
 vela-desktop-core = { path = "../vela-desktop-core", features = ["browser-login", "http3"] }

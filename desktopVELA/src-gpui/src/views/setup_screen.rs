@@ -91,6 +91,8 @@ impl SetupScreen {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         cx.spawn(async move |this, cx| {
             let status = cx
                 .background_spawn_guarded("setup enrollment check", async {
@@ -181,7 +183,9 @@ impl SetupScreen {
                             crate::toast::ToastKind::Success,
                         );
                     }
-                    Ok(Err(e)) => this.security_key_error = Some(e.into()),
+                    Ok(Err(e)) => {
+                        this.security_key_error = Some(crate::core_messages::localize(&e).into())
+                    }
                     Err(e) => {
                         this.security_key_error =
                             Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
@@ -218,7 +222,9 @@ impl SetupScreen {
                         this.selected_cloud_remote = remotes.first().cloned();
                         this.cloud_remotes = Some(remotes);
                     }
-                    Err(e) => this.cloud_backup_error = Some(e.into()),
+                    Err(e) => {
+                        this.cloud_backup_error = Some(crate::core_messages::localize(&e).into())
+                    }
                 }
                 cx.notify();
             })
@@ -266,7 +272,9 @@ impl SetupScreen {
                             crate::toast::ToastKind::Success,
                         );
                     }
-                    Err(e) => this.cloud_backup_error = Some(e.into()),
+                    Err(e) => {
+                        this.cloud_backup_error = Some(crate::core_messages::localize(&e).into())
+                    }
                 }
                 cx.notify();
             })
@@ -320,7 +328,9 @@ impl SetupScreen {
                                 .into(),
                         );
                     }
-                    Err(e) => this.trusted_contact_error = Some(e.into()),
+                    Err(e) => {
+                        this.trusted_contact_error = Some(crate::core_messages::localize(&e).into())
+                    }
                 }
                 cx.notify();
             })
@@ -393,7 +403,10 @@ impl SetupScreen {
                     Some(Ok(())) => this.step = Step::Complete,
                     Some(Err(e)) => crate::toast::show(
                         cx,
-                        &tf(Key::RecoveryPublicationFailed, &[("error", &e.to_string())]),
+                        &tf(
+                            Key::RecoveryPublicationFailed,
+                            &[("error", &crate::core_messages::localize(&e.to_string()))],
+                        ),
                         crate::toast::ToastKind::Error,
                     ),
                     None => tracing::warn!("Recovery finalization task was cancelled"),
@@ -457,10 +470,17 @@ impl SetupScreen {
                         tracing::info!("Vault created with a master password");
                         this.step = Step::Recovery;
                     }
-                    Ok(Err(e)) => this.password_error = Some(e.into()),
+                    Ok(Err(e)) => {
+                        this.password_error = Some(crate::core_messages::localize(&e).into())
+                    }
                     Err(e) => {
-                        this.password_error =
-                            Some(tf(Key::VaultCreationFailed, &[("error", &e.to_string())]).into())
+                        this.password_error = Some(
+                            tf(
+                                Key::VaultCreationFailed,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                 }
                 cx.notify();
@@ -517,6 +537,7 @@ impl SetupScreen {
                         this.password_error = Some(
                             result
                                 .error_message
+                                .map(|message| crate::core_messages::localize(&message))
                                 .unwrap_or_else(|| tr(Key::AuthFailedUsePassword).to_string())
                                 .into(),
                         );

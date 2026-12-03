@@ -1,7 +1,7 @@
 /* Dedicated extension page: no content-script access, plaintext storage or telemetry. */
 "use strict";
 const $ = id => document.getElementById(id);
-const t = (key, substitutions) => browser.i18n.getMessage(key, substitutions) || key;
+const t = (key, substitutions) => globalThis.VelaI18n.t(key, substitutions);
 globalThis.VelaInstrument.localize(document);
 let snapshot = { items: [], collections: { enabled: false, organization: {} } };
 let filter = null, editing = null, selected = new Set(), collection = null, busy = false, secretTimer, editorDirty = false;

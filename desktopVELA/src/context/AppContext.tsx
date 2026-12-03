@@ -1,5 +1,7 @@
 import { createContext, useContext, useState, useCallback, useMemo, useRef, ReactNode, Dispatch, SetStateAction } from 'react';
 import type { ThemeSetting } from '../themes';
+import type { LanguagePreference } from '../i18n';
+import { localizeBackendText } from '../lib/invoke';
 
 export interface SessionStatus {
   active: boolean;
@@ -292,6 +294,8 @@ export interface Settings {
   quick_search_shortcut: string;
   extension_connected: boolean;
   extension_version?: string;
+  /** Missing in settings saved before the language setting existed. */
+  language?: LanguagePreference;
 }
 
 type View = 'vault' | 'devices' | 'sharing' | 'audit' | 'settings' | 'breachMonitor';
@@ -339,7 +343,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
     }
-    setToast({ message, type });
+    // Backend toasts and error text arrive in English from Rust.
+    setToast({ message: localizeBackendText(message), type });
     toastTimerRef.current = setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;

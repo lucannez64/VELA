@@ -25,6 +25,7 @@
       ],
       "js": [
         "shared/browser-polyfill.js",
+        "shared/i18n.js",
         "shared/autofill-utils.js",
         "shared/instrument-ui.js",
         "content/content-script.js",

@@ -1,6 +1,8 @@
 package com.vela.android.core
 
+import android.content.Context
 import android.util.Base64
+import com.vela.android.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -17,16 +19,18 @@ data class ImportReport(
     val unsupported: List<String>,
 ) {
     /** One line suitable for the settings row. */
-    fun summary(): String {
-        val builder = StringBuilder()
-        if (source.isNotEmpty()) builder.append(source).append(": ")
-        builder.append("imported ").append(added)
-        if (duplicates > 0) builder.append(", ").append(duplicates).append(" already in vault")
-        if (preserved > 0) builder.append(", ").append(preserved).append(" with folders/tags/fields")
-        if (converted > 0) builder.append(", ").append(converted).append(" converted to notes")
-        if (skipped > 0) builder.append(", ").append(skipped).append(" item types skipped")
-        if (unsupported.isNotEmpty()) builder.append(" · unsupported: ").append(unsupported.joinToString(", "))
-        return builder.toString()
+    fun summary(context: Context): String {
+        val res = context.resources
+        val counts = buildList {
+            add(res.getQuantityString(R.plurals.import_summary_added, added, added))
+            if (duplicates > 0) add(res.getQuantityString(R.plurals.import_summary_duplicates, duplicates, duplicates))
+            if (preserved > 0) add(res.getQuantityString(R.plurals.import_summary_preserved, preserved, preserved))
+            if (converted > 0) add(res.getQuantityString(R.plurals.import_summary_converted, converted, converted))
+            if (skipped > 0) add(res.getQuantityString(R.plurals.import_summary_skipped, skipped, skipped))
+        }.joinToString(", ")
+        val withSource = if (source.isNotEmpty()) context.getString(R.string.import_summary_with_source, source, counts) else counts
+        return if (unsupported.isEmpty()) withSource
+        else context.getString(R.string.import_summary_unsupported, withSource, unsupported.joinToString(", "))
     }
 }
 
@@ -43,7 +47,7 @@ object VaultImport {
 
     fun reportFrom(response: JSONObject, added: Int, duplicates: Int, preserved: Int, converted: Int): ImportReport {
         val unsupported = response.optJSONObject("unsupported")?.let { map ->
-            map.keys().asSequence().map { key -> "$key ×${map.optInt(key)}" }.toList()
+            map.keys().asSequence().map { key -> "${CoreMessages.localize(key)} ×${map.optInt(key)}" }.toList()
         } ?: emptyList()
         return ImportReport(
             source = response.optString("source"),

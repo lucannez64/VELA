@@ -79,6 +79,8 @@ impl EnrollDeviceModal {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         let mut this = Self {
             app_state,
             phase: Phase::Opening,

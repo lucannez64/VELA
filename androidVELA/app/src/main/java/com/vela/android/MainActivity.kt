@@ -1,5 +1,7 @@
 package com.vela.android
 
+import com.vela.android.core.AppLanguage
+import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
 import android.net.Uri
@@ -45,6 +47,10 @@ import javax.crypto.Cipher
 import kotlin.coroutines.resume
 
 class MainActivity : FragmentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
     private var pendingCreateRms: ByteArray? = null
     private var backgroundSyncJob: Job? = null
     private var vaultEventsJob: Job? = null

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import { useApp, VaultItem, toBackendItem } from '../context/AppContext';
 import PasswordGenerator from './PasswordGenerator';
 import RichFieldsEditor from './RichFieldsEditor';

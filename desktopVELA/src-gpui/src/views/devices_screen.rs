@@ -102,6 +102,8 @@ impl DevicesScreen {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         let demo = cx.has_global::<crate::demo::DemoMode>();
         if !demo {
             Self::load_devices(&app_state, cx);
@@ -217,7 +219,11 @@ impl DevicesScreen {
                     }
                     Ok(Err(e)) => {
                         this.web_access_error = Some(
-                            tf(Key::CouldNotGrantWebAccess, &[("error", &e.to_string())]).into(),
+                            tf(
+                                Key::CouldNotGrantWebAccess,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
                         )
                     }
                     Err(e) => {
@@ -298,7 +304,7 @@ impl DevicesScreen {
                 this.enrolling = false;
                 match session {
                     Ok(s) => this.enrollment = Some(s),
-                    Err(e) => this.enroll_error = Some(e.into()),
+                    Err(e) => this.enroll_error = Some(crate::core_messages::localize(&e).into()),
                 }
                 cx.notify();
             })
@@ -334,7 +340,9 @@ impl DevicesScreen {
                         let app_state = this.app_state.clone();
                         Self::load_devices(&app_state, cx);
                     }
-                    Ok(Err(e)) => this.revoke_error = Some(e.into()),
+                    Ok(Err(e)) => {
+                        this.revoke_error = Some(crate::core_messages::localize(&e).into())
+                    }
                     Err(e) => {
                         this.revoke_error =
                             Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
@@ -359,7 +367,7 @@ impl DevicesScreen {
             this.update(cx, |this, cx| {
                 match result {
                     Ok(Ok(devices)) => this.devices = Some(devices),
-                    Ok(Err(e)) => this.error = Some(e.into()),
+                    Ok(Err(e)) => this.error = Some(crate::core_messages::localize(&e).into()),
                     Err(e) => {
                         this.error = Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
                     }

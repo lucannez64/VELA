@@ -752,4 +752,28 @@
     <string name="breach_service_hibp_api_key">Les vérifications d’e-mail HaveIBeenPwned nécessitent une clé API sur ce point de terminaison</string>
     <string name="breach_service_hibp_http_error">Erreur de l’API HIBP\u00a0: HTTP %1$d</string>
     <string name="breach_service_pwned_http_error">Erreur de l’API Pwned Passwords\u00a0: HTTP %1$d</string>
+    <string name="settings_language">Langue</string>
+    <string name="settings_language_system">Système</string>
+    <string name="import_summary_with_source">%1$s : %2$s</string>
+    <string name="import_summary_unsupported">%1$s · non pris en charge : %2$s</string>
+    <plurals name="import_summary_added">
+        <item quantity="one">%1$d élément importé</item>
+        <item quantity="other">%1$d éléments importés</item>
+    </plurals>
+    <plurals name="import_summary_duplicates">
+        <item quantity="one">%1$d déjà dans le coffre-fort</item>
+        <item quantity="other">%1$d déjà dans le coffre-fort</item>
+    </plurals>
+    <plurals name="import_summary_preserved">
+        <item quantity="one">%1$d avec dossiers, étiquettes ou champs</item>
+        <item quantity="other">%1$d avec dossiers, étiquettes ou champs</item>
+    </plurals>
+    <plurals name="import_summary_converted">
+        <item quantity="one">%1$d converti en note</item>
+        <item quantity="other">%1$d convertis en notes</item>
+    </plurals>
+    <plurals name="import_summary_skipped">
+        <item quantity="one">%1$d type d’élément ignoré</item>
+        <item quantity="other">%1$d types d’éléments ignorés</item>
+    </plurals>
 </resources>

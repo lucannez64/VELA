@@ -1,6 +1,6 @@
 const { runtime, tabs } = browser;
 const { siteKey, hostRisk } = globalThis.VelaAutofill || {};
-const t = (key, substitutions) => browser.i18n.getMessage(key, substitutions) || key;
+const t = (key, substitutions) => globalThis.VelaI18n.t(key, substitutions);
 
 const mainContent = document.getElementById("mainContent");
 const statusIndicator = document.getElementById("statusIndicator");
@@ -127,6 +127,12 @@ function setupInstrument() {
   theme.value = document.documentElement.getAttribute("data-vela-theme") || "night";
   browser.storage.local.get("velaInstrumentTheme").then(data => { theme.value = data.velaInstrumentTheme || "night"; }).catch(() => {});
   theme.addEventListener("change", () => ui.setTheme(theme.value));
+  const languageSelect = document.getElementById("instrumentLanguage");
+  languageSelect.value = globalThis.VelaI18n.getLanguage();
+  // Reopen the popup in the new language.
+  languageSelect.addEventListener("change", () => {
+    globalThis.VelaI18n.setLanguage(languageSelect.value).then(() => location.reload(), () => {});
+  });
   for (const el of [genToggle, aliasToggle, siteToggle]) {
     el.setAttribute("role", "button"); el.tabIndex = 0;
     el.setAttribute("aria-expanded", String(!(el === genToggle ? genBody : el === aliasToggle ? aliasBody : siteBody).hidden));
@@ -1302,7 +1308,10 @@ function sendMessage(message) {
   return runtime.sendMessage(message);
 }
 
-document.addEventListener("DOMContentLoaded", init);
+// boot.js loads this script after the language is ready, which can be after
+// DOMContentLoaded.
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+else init();
 
 document.getElementById("manageVaultBtn")?.addEventListener("click", () => {
   const manifest = runtime.getManifest();

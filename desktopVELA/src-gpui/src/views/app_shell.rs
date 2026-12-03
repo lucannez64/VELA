@@ -31,6 +31,7 @@ use crate::views::vault_browser::{VaultBrowser, VaultBrowserEvent};
 
 pub enum AppShellEvent {
     ThemeChanged(ThemeId),
+    LanguageChanged(vela_desktop_core::settings::Language),
     Locked,
     /// The vault was actually, permanently deleted — go back to Welcome
     /// (first-launch), not BiometricGate.
@@ -79,6 +80,8 @@ pub struct AppShell {
 impl AppShell {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
+            .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
             .detach();
         let sidebar = cx.new(Sidebar::new);
         let organization_panel = cx.new(|cx| {
@@ -320,6 +323,9 @@ impl AppShell {
         let subscription = cx.subscribe(&settings, |_this, _settings, event, cx| match event {
             SettingsScreenEvent::ThemeChanged(theme_id) => {
                 cx.emit(AppShellEvent::ThemeChanged(*theme_id));
+            }
+            SettingsScreenEvent::LanguageChanged(language) => {
+                cx.emit(AppShellEvent::LanguageChanged(*language));
             }
             SettingsScreenEvent::SignedOut => cx.emit(AppShellEvent::Locked),
             SettingsScreenEvent::VaultDeleted => cx.emit(AppShellEvent::VaultDeleted),

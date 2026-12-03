@@ -5,6 +5,8 @@
 const en = {
   // HTML entry points
   'html.titleWeb': 'VELA — Temporary Web Access',
+  'lang.label': 'Language',
+  'lang.system': 'System',
   'html.titleSend': 'VELA — Shared secret',
 
   // Shared bits
@@ -107,6 +109,8 @@ export type TranslationKey = keyof typeof en;
 
 const fr: Record<TranslationKey, string> = {
   'html.titleWeb': 'VELA — Accès web temporaire',
+  'lang.label': 'Langue',
+  'lang.system': 'Système',
   'html.titleSend': 'VELA — Secret partagé',
 
   'common.copy': 'Copier',
@@ -203,10 +207,27 @@ const fr: Record<TranslationKey, string> = {
 
 export type Language = 'en' | 'fr';
 
-const navLanguage = typeof navigator !== 'undefined' ? navigator.language : 'en';
+/** The language picker's choice: follow the browser, or a fixed language. */
+export type LanguagePreference = 'system' | Language;
 
-/** French whenever the system/browser language starts with "fr"; English otherwise. */
-export const language: Language = navLanguage.toLowerCase().startsWith('fr') ? 'fr' : 'en';
+const STORAGE_KEY = 'vela.language';
+
+function storedPreference(): LanguagePreference {
+  try {
+    const value = localStorage.getItem(STORAGE_KEY);
+    if (value === 'en' || value === 'fr') return value;
+  } catch {
+    // Storage unavailable: follow the browser.
+  }
+  return 'system';
+}
+
+const navLanguage = typeof navigator !== 'undefined' ? navigator.language : 'en';
+const preference = typeof window !== 'undefined' ? storedPreference() : 'system';
+
+/** The chosen language, or French when the browser language starts with "fr". */
+export const language: Language =
+  preference !== 'system' ? preference : navLanguage.toLowerCase().startsWith('fr') ? 'fr' : 'en';
 
 const catalog: Record<TranslationKey, string> = language === 'fr' ? fr : en;
 
@@ -228,6 +249,46 @@ export function applyI18n(root: ParentNode = document): void {
     const key = node.dataset.i18n as TranslationKey | undefined;
     if (key && key in en) node.textContent = t(key);
   });
+}
+
+/**
+ * Show the language picker in the page corner. Changing it reloads the page,
+ * so only call this where a reload loses nothing (before vault access).
+ */
+export function mountLanguagePicker(): void {
+  if (typeof document === 'undefined' || document.getElementById('lang-picker')) return;
+  const select = document.createElement('select');
+  select.id = 'lang-picker';
+  select.className = 'lang-picker';
+  select.setAttribute('aria-label', t('lang.label'));
+  const options: [LanguagePreference, string, string][] = [
+    ['system', t('lang.system'), language],
+    ['en', 'English', 'en'],
+    ['fr', 'Français', 'fr'],
+  ];
+  for (const [value, label, lang] of options) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    option.lang = lang;
+    select.appendChild(option);
+  }
+  select.value = preference;
+  select.addEventListener('change', () => {
+    try {
+      if (select.value === 'system') localStorage.removeItem(STORAGE_KEY);
+      else localStorage.setItem(STORAGE_KEY, select.value);
+    } catch {
+      return;
+    }
+    location.reload();
+  });
+  document.body.appendChild(select);
+}
+
+/** Hide the picker once a reload would cost something (vault open). */
+export function unmountLanguagePicker(): void {
+  document.getElementById('lang-picker')?.remove();
 }
 
 // Module scripts run after the document is parsed, so the entry HTML can be

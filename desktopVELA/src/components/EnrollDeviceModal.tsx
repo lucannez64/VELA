@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import QRCode from 'qrcode';
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n';

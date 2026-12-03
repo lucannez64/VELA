@@ -20,7 +20,6 @@ pub static malloc_conf: &[u8] = b"background_thread:true,narenas:2,dirty_decay_m
 
 use std::sync::Arc;
 use tauri::{
-    menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, RunEvent, WindowEvent,
 };
@@ -41,17 +40,8 @@ fn setup_logging() {
         .init();
 }
 
-fn create_tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
-    let open = MenuItem::with_id(app, "open", "Open VELA", true, None::<&str>)?;
-    let lock = MenuItem::with_id(app, "lock", "Lock Now", true, None::<&str>)?;
-    let sync = MenuItem::with_id(app, "sync", "Sync Now", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-
-    Menu::with_items(app, &[&open, &lock, &sync, &quit])
-}
-
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
-    let menu = create_tray_menu(app)?;
+    let menu = vela_desktop::language::tray_menu(app)?;
 
     let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png"))
         .map_err(|e| tauri::Error::from(e))?;
@@ -59,7 +49,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let _tray = TrayIconBuilder::with_id("main-tray")
         .icon(icon)
         .menu(&menu)
-        .tooltip("VELA — Locked")
+        .tooltip(vela_desktop::language::tr("VELA — Locked"))
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => {
                 if let Some(window) = app.get_webview_window("main") {
@@ -244,6 +234,13 @@ fn main() {
         .setup(|app| {
             info!("Application setup starting");
 
+            let language = app
+                .state::<Arc<AppState>>()
+                .store
+                .load_settings()
+                .map(|settings| settings.language)
+                .unwrap_or_default();
+            vela_desktop::language::apply(language);
             setup_tray(app.handle())?;
             if let Err(e) = setup_global_shortcuts(app.handle()) {
                 error!("Failed to setup global shortcuts: {}", e);

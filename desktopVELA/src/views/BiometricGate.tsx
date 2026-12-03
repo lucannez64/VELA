@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import ConfirmResetModal from '../components/ConfirmResetModal';
 import { t } from '../i18n';
 
@@ -129,7 +129,7 @@ export default function BiometricGate({ onUnlock }: Props) {
 
   const refreshSession = async () => {
     try {
-      const { invoke: inv } = await import('@tauri-apps/api/core');
+      const inv = invoke;
       const status = await inv<{ active: boolean; session_time_remaining_secs: number; device_name: string | null; lock_state: string }>('get_session_status');
       if (status.active) {
         onUnlock();

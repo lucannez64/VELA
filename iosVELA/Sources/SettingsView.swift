@@ -243,6 +243,18 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             GroupLabel(text: String(localized: "05 / About"))
             InstrumentGroup {
+                // iOS owns the per-app language (Settings › VELA › Language);
+                // this row opens that page.
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
+                    InstrumentLinkLabel(icon: .globe, label: String(localized: "Language"), meta: currentLanguageName)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settingsLanguageLink")
+                GroupDivider()
                 InstrumentFactRow(label: String(localized: "App"), value: appVersion)
                 GroupDivider()
                 InstrumentFactRow(label: String(localized: "Core"), value: VelaCoreFFI.version())
@@ -255,6 +267,11 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    /// The language VELA is shown in, named in that language.
+    private var currentLanguageName: String {
+        Bundle.main.preferredLocalizations.first?.hasPrefix("fr") == true ? "Français" : "English"
     }
 
     private func stepInterval(_ delta: Int) {

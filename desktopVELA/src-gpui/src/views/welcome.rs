@@ -141,6 +141,8 @@ impl WelcomeScreen {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         cx.spawn(async move |this, cx| {
             let status = cx
                 .background_spawn_guarded("welcome enrollment check", async {
@@ -256,7 +258,7 @@ impl WelcomeScreen {
                         this.recover.selected_remote = remotes.first().cloned();
                         this.recover.remotes = Some(remotes);
                     }
-                    Err(e) => this.recover.error = Some(e.into()),
+                    Err(e) => this.recover.error = Some(crate::core_messages::localize(&e).into()),
                 }
                 cx.notify();
             })
@@ -300,8 +302,13 @@ impl WelcomeScreen {
                         this.recover.step = RecoverStep::Account;
                     }
                     Err(e) => {
-                        this.recover.error =
-                            Some(tf(Key::FailedDownloadShare1, &[("error", &e.to_string())]).into())
+                        this.recover.error = Some(
+                            tf(
+                                Key::FailedDownloadShare1,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                 }
                 cx.notify();
@@ -341,7 +348,9 @@ impl WelcomeScreen {
                         this.recover.recover_response = Some(resp);
                         this.recover.step = RecoverStep::Device;
                     }
-                    Ok(Err(e)) => this.recover.error = Some(e.into()),
+                    Ok(Err(e)) => {
+                        this.recover.error = Some(crate::core_messages::localize(&e).into())
+                    }
                     Err(e) => {
                         this.recover.error =
                             Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
@@ -420,7 +429,9 @@ impl WelcomeScreen {
                         );
                         cx.emit(WelcomeEvent::AccountRecovered);
                     }
-                    Ok(Err(e)) => this.recover.error = Some(e.into()),
+                    Ok(Err(e)) => {
+                        this.recover.error = Some(crate::core_messages::localize(&e).into())
+                    }
                     Err(e) => {
                         this.recover.error =
                             Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
@@ -496,7 +507,9 @@ impl WelcomeScreen {
                         });
                         this.spawn_join_poll(cx);
                     }
-                    Ok(Err(e)) => this.import_error = Some(e.into()),
+                    Ok(Err(e)) => {
+                        this.import_error = Some(crate::core_messages::localize(&e).into())
+                    }
                     Err(e) => {
                         this.import_error =
                             Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
@@ -546,7 +559,7 @@ impl WelcomeScreen {
                     Ok(Err(e)) => {
                         this.update(cx, |this, cx| {
                             this.join_v3 = None;
-                            this.import_error = Some(e.into());
+                            this.import_error = Some(crate::core_messages::localize(&e).into());
                             cx.notify();
                         })
                         .ok();
@@ -603,7 +616,7 @@ impl WelcomeScreen {
                     }
                     Ok(Err(e)) => {
                         this.join_v3 = None;
-                        this.import_error = Some(e.into());
+                        this.import_error = Some(crate::core_messages::localize(&e).into());
                     }
                     Err(e) => {
                         this.join_v3 = None;
@@ -682,7 +695,9 @@ impl WelcomeScreen {
                         );
                         cx.emit(WelcomeEvent::ImportComplete);
                     }
-                    Ok(Err(e)) => this.import_error = Some(e.into()),
+                    Ok(Err(e)) => {
+                        this.import_error = Some(crate::core_messages::localize(&e).into())
+                    }
                     Err(e) => {
                         this.import_error =
                             Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
@@ -747,8 +762,13 @@ impl WelcomeScreen {
                         cx.emit(WelcomeEvent::CreateVault);
                     }
                     Ok(Err(e)) => {
-                        this.reset_error =
-                            Some(tf(Key::FailedResetVault, &[("error", &e.to_string())]).into())
+                        this.reset_error = Some(
+                            tf(
+                                Key::FailedResetVault,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                     Err(e) => {
                         this.reset_error =

@@ -7,6 +7,7 @@
   const api = typeof browser !== "undefined" ? browser : typeof chrome !== "undefined" ? chrome : null;
   const escape = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const t = (key, substitutions) => {
+    if (globalThis.VelaI18n) return globalThis.VelaI18n.t(key, substitutions);
     try {
       return (api && api.i18n && api.i18n.getMessage(key, substitutions)) || key;
     } catch (_) {

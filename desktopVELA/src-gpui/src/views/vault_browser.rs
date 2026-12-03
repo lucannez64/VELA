@@ -222,6 +222,8 @@ impl VaultBrowser {
     ) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         let search_state = cx.new(|cx| EditableTextState::new(StringStorage::default(), cx));
 
         // Reload whenever items changed underneath us — an autofill save from
@@ -295,7 +297,7 @@ impl VaultBrowser {
                         this.items_version = this.items_version.wrapping_add(1);
                         this.error = None;
                     }
-                    Err(e) => this.error = Some(e.into()),
+                    Err(e) => this.error = Some(crate::core_messages::localize(&e).into()),
                 }
                 this.health = health.ok();
                 cx.notify();
@@ -349,7 +351,7 @@ impl VaultBrowser {
                         this.items = items;
                         this.items_version = this.items_version.wrapping_add(1);
                     }
-                    Err(e) => this.error = Some(e.into()),
+                    Err(e) => this.error = Some(crate::core_messages::localize(&e).into()),
                 }
                 this.health = health.ok();
                 cx.notify();
@@ -1129,7 +1131,7 @@ fn shared_badge(palette: &Palette, is_received: bool, compact: bool) -> impl Int
 
 fn health_panel(palette: &Palette, health: Option<&VaultHealth>) -> impl IntoElement {
     let status: SharedString = health
-        .map(|h| h.status.clone())
+        .map(|h| crate::core_messages::localize(&h.status))
         .unwrap_or_else(|| tr(Key::HealthLoading).to_string())
         .into();
     let score = health.map(|h| h.health_score.round() as i64).unwrap_or(0);

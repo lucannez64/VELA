@@ -11,6 +11,7 @@ pub mod breach;
 pub mod browser;
 pub mod clipboard;
 pub mod commands;
+pub mod core_messages;
 pub mod credential_key;
 pub mod crypto;
 pub mod device;

@@ -1,12 +1,12 @@
 import { useState, useEffect, useMemo, useRef, useCallback, memo } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, localizeBackendText } from '../lib/invoke';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useApp, VaultItem } from '../context/AppContext';
 import { useClipboard } from '../hooks/useClipboard';
 import FaviconIcon from '../components/FaviconIcon';
 import OrganizationPanel from '../components/OrganizationPanel';
 import { OrganizationStatus, matchesOrganization } from '../lib/organization';
-import { t, type TranslationKey } from '../i18n';
+import { t, useLanguage, type TranslationKey } from '../i18n';
 
 interface Props {
   items: VaultItem[];
@@ -60,6 +60,8 @@ interface ItemRowProps {
 }
 
 const VaultItemRow = memo(function VaultItemRow({ item, selected, onToggle, onSelect, onCopy, onOpenUrl }: ItemRowProps) {
+  // Memoized: subscribe directly so a language change still redraws the row.
+  useLanguage();
   return (
     <div
       onClick={() => onSelect(item)}
@@ -353,7 +355,7 @@ export default function VaultBrowser({ items: propItems, onRefresh, onAddItem }:
               vaultHealth?.status === 'FAIR' ? 'bg-amber-500/20 text-amber-400' :
               'bg-red-500/20 text-red-400'
             }`}>
-              {vaultHealth?.status || t('vault.loading')}
+              {vaultHealth?.status ? localizeBackendText(vaultHealth.status) : t('vault.loading')}
             </span>
           </div>
           <div className="space-y-6">

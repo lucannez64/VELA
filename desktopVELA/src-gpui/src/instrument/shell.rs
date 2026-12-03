@@ -138,6 +138,8 @@ impl InstrumentShell {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         cx.observe_global::<crate::host::VaultItemsVersion>(|this: &mut Self, cx| this.reload(cx))
             .detach();
         let search = cx.new(|cx| EditableTextState::new(StringStorage::default(), cx));
@@ -328,6 +330,9 @@ impl InstrumentShell {
                 let sub = cx.subscribe(&settings, |_, _, event, cx| match event {
                     SettingsScreenEvent::ThemeChanged(id) => {
                         cx.emit(AppShellEvent::ThemeChanged(*id))
+                    }
+                    SettingsScreenEvent::LanguageChanged(language) => {
+                        cx.emit(AppShellEvent::LanguageChanged(*language))
                     }
                     SettingsScreenEvent::SignedOut => cx.emit(AppShellEvent::Locked),
                     SettingsScreenEvent::VaultDeleted => cx.emit(AppShellEvent::VaultDeleted),

@@ -51,6 +51,7 @@ use crate::theme::{Palette, ThemeId};
 
 pub enum SettingsScreenEvent {
     ThemeChanged(ThemeId),
+    LanguageChanged(vela_desktop_core::settings::Language),
     SignedOut,
     /// The vault was actually, permanently deleted — the app should go back
     /// to the first-launch Welcome screen, not BiometricGate (there's no
@@ -212,7 +213,7 @@ impl SettingsScreen {
                 this.update(cx, |this, cx| {
                     match result {
                         Ok(settings) => this.settings = Some(settings),
-                        Err(e) => this.error = Some(e.into()),
+                        Err(e) => this.error = Some(crate::core_messages::localize(&e).into()),
                     }
                     cx.notify();
                 })
@@ -370,7 +371,9 @@ impl SettingsScreen {
                         let app_state = this.app_state.clone();
                         Self::load_recovery_status(&app_state, cx);
                     }
-                    Ok(Err(e)) => this.security_key_error = Some(e.into()),
+                    Ok(Err(e)) => {
+                        this.security_key_error = Some(crate::core_messages::localize(&e).into())
+                    }
                     Err(e) => {
                         this.security_key_error =
                             Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
@@ -407,7 +410,9 @@ impl SettingsScreen {
                         this.selected_cloud_remote = remotes.first().cloned();
                         this.cloud_remotes = Some(remotes);
                     }
-                    Err(e) => this.cloud_backup_error = Some(e.into()),
+                    Err(e) => {
+                        this.cloud_backup_error = Some(crate::core_messages::localize(&e).into())
+                    }
                 }
                 cx.notify();
             })
@@ -456,7 +461,9 @@ impl SettingsScreen {
                         let app_state = this.app_state.clone();
                         Self::load_recovery_status(&app_state, cx);
                     }
-                    Err(e) => this.cloud_backup_error = Some(e.into()),
+                    Err(e) => {
+                        this.cloud_backup_error = Some(crate::core_messages::localize(&e).into())
+                    }
                 }
                 cx.notify();
             })
@@ -511,7 +518,9 @@ impl SettingsScreen {
                                 .into(),
                         );
                     }
-                    Err(e) => this.trusted_contact_error = Some(e.into()),
+                    Err(e) => {
+                        this.trusted_contact_error = Some(crate::core_messages::localize(&e).into())
+                    }
                 }
                 cx.notify();
             })
@@ -675,15 +684,21 @@ impl SettingsScreen {
                     Ok(Err(e)) => {
                         show(
                             cx,
-                            tf(Key::TraySyncFailed, &[("error", &e.to_string())]),
+                            tf(
+                                Key::TraySyncFailed,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            ),
                             ToastKind::Error,
                         );
-                        this.sync_error = Some(e.into());
+                        this.sync_error = Some(crate::core_messages::localize(&e).into());
                     }
                     Err(e) => {
                         show(
                             cx,
-                            tf(Key::SyncFailedTask, &[("error", &e.to_string())]),
+                            tf(
+                                Key::SyncFailedTask,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            ),
                             ToastKind::Error,
                         );
                         this.sync_error =
@@ -807,7 +822,11 @@ impl SettingsScreen {
                     }
                     Err(e) => {
                         this.resolve_error = Some(
-                            tf(Key::FailedResolveConflict, &[("error", &e.to_string())]).into(),
+                            tf(
+                                Key::FailedResolveConflict,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
                         )
                     }
                 }
@@ -848,9 +867,12 @@ impl SettingsScreen {
                     .save_file()
                     .await;
                 let Some(file) = file else { return Ok(None) };
-                file.write(csv.as_bytes())
-                    .await
-                    .map_err(|e| tf(Key::FailedWriteExport, &[("error", &e.to_string())]))?;
+                file.write(csv.as_bytes()).await.map_err(|e| {
+                    tf(
+                        Key::FailedWriteExport,
+                        &[("error", &crate::core_messages::localize(&e.to_string()))],
+                    )
+                })?;
                 Ok(Some(()))
             }
             .await;
@@ -860,7 +882,13 @@ impl SettingsScreen {
                 this.export_import_status = match result {
                     Ok(Some(())) => Some(tr(Key::CsvExported).into()),
                     Ok(None) => None, // user cancelled the save dialog
-                    Err(e) => Some(tf(Key::ExportFailed, &[("error", &e)]).into()),
+                    Err(e) => Some(
+                        tf(
+                            Key::ExportFailed,
+                            &[("error", &crate::core_messages::localize(&e))],
+                        )
+                        .into(),
+                    ),
                 };
                 cx.notify();
             })
@@ -903,9 +931,12 @@ impl SettingsScreen {
                     .save_file()
                     .await;
                 let Some(file) = file else { return Ok(None) };
-                file.write(json.as_bytes())
-                    .await
-                    .map_err(|e| tf(Key::FailedWriteExport, &[("error", &e.to_string())]))?;
+                file.write(json.as_bytes()).await.map_err(|e| {
+                    tf(
+                        Key::FailedWriteExport,
+                        &[("error", &crate::core_messages::localize(&e.to_string()))],
+                    )
+                })?;
                 Ok(Some(()))
             }
             .await;
@@ -915,7 +946,13 @@ impl SettingsScreen {
                 this.export_import_status = match result {
                     Ok(Some(())) => Some(tr(Key::VaultExported).into()),
                     Ok(None) => None, // user cancelled the save dialog
-                    Err(e) => Some(tf(Key::ExportFailed, &[("error", &e)]).into()),
+                    Err(e) => Some(
+                        tf(
+                            Key::ExportFailed,
+                            &[("error", &crate::core_messages::localize(&e))],
+                        )
+                        .into(),
+                    ),
                 };
                 cx.notify();
             })
@@ -1007,13 +1044,26 @@ impl SettingsScreen {
                         if !r.unsupported.is_empty() {
                             status.push_str(&tf(
                                 Key::UnsupportedList,
-                                &[("list", &r.unsupported.join(", "))],
+                                &[(
+                                    "list",
+                                    &r.unsupported
+                                        .iter()
+                                        .map(|label| crate::core_messages::localize(label))
+                                        .collect::<Vec<_>>()
+                                        .join(", "),
+                                )],
                             ));
                         }
                         Some(status.into())
                     }
                     Ok(None) => None, // user cancelled the open dialog
-                    Err(e) => Some(tf(Key::ImportFailed, &[("error", &e)]).into()),
+                    Err(e) => Some(
+                        tf(
+                            Key::ImportFailed,
+                            &[("error", &crate::core_messages::localize(&e))],
+                        )
+                        .into(),
+                    ),
                 };
                 cx.notify();
             })
@@ -1131,7 +1181,10 @@ impl SettingsScreen {
                             .await;
                         let Some(file) = file else { return Ok(None) };
                         file.write(&blob).await.map_err(|e| {
-                            tf(Key::FailedWriteBackup, &[("error", &e.to_string())])
+                            tf(
+                                Key::FailedWriteBackup,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
                         })?;
                         Ok(Some(tr(Key::EncryptedBackupSaved).to_string()))
                     }
@@ -1181,7 +1234,13 @@ impl SettingsScreen {
                 this.export_import_status = match result {
                     Ok(Some(status)) => Some(status.into()),
                     Ok(None) => Some(tr(Key::BackupCancelled).into()), // path dialog cancelled
-                    Err(e) => Some(tf(Key::BackupFailed, &[("error", &e)]).into()),
+                    Err(e) => Some(
+                        tf(
+                            Key::BackupFailed,
+                            &[("error", &crate::core_messages::localize(&e))],
+                        )
+                        .into(),
+                    ),
                 };
                 cx.notify();
             })
@@ -1208,6 +1267,11 @@ impl SettingsScreen {
                         .as_ref()
                         .map(|s| s.theme != new_settings.theme)
                         .unwrap_or(true);
+                    let language_changed = this
+                        .settings
+                        .as_ref()
+                        .map(|s| s.language != new_settings.language)
+                        .unwrap_or(true);
                     this.settings = Some(new_settings.clone());
                     this.error = None;
                     // Keep the clipboard helper's cached delay in step with
@@ -1219,6 +1283,9 @@ impl SettingsScreen {
                         cx.emit(SettingsScreenEvent::ThemeChanged(ThemeId::from_setting(
                             &new_settings.theme,
                         )));
+                    }
+                    if language_changed {
+                        cx.emit(SettingsScreenEvent::LanguageChanged(new_settings.language));
                     }
                     // Every settings change goes through this one function
                     // in the original too (`handleUpdateSettings`), which
@@ -1234,10 +1301,13 @@ impl SettingsScreen {
                 Err(e) => {
                     crate::toast::show(
                         cx,
-                        tf(Key::FailedSaveSettings, &[("error", &e.to_string())]),
+                        tf(
+                            Key::FailedSaveSettings,
+                            &[("error", &crate::core_messages::localize(&e.to_string()))],
+                        ),
                         crate::toast::ToastKind::Error,
                     );
-                    this.error = Some(e.into());
+                    this.error = Some(crate::core_messages::localize(&e).into());
                     cx.notify();
                 }
             })
@@ -1297,8 +1367,13 @@ impl SettingsScreen {
                         }
                     }
                     Ok(Err(e)) => {
-                        this.rotate_status =
-                            Some(tf(Key::RotationFailed, &[("error", &e.to_string())]).into())
+                        this.rotate_status = Some(
+                            tf(
+                                Key::RotationFailed,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                     Err(e) => {
                         this.rotate_status =
@@ -1342,8 +1417,13 @@ impl SettingsScreen {
                         cx.emit(SettingsScreenEvent::VaultDeleted);
                     }
                     Ok(Err(e)) => {
-                        this.delete_error =
-                            Some(tf(Key::FailedDeleteVault, &[("error", &e.to_string())]).into())
+                        this.delete_error = Some(
+                            tf(
+                                Key::FailedDeleteVault,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                     Err(e) => {
                         this.delete_error =
@@ -1713,6 +1793,28 @@ fn appearance_section(
                                 theme_card(palette, settings, theme_id, current, cx)
                             }))
                         })),
+                )
+                .child(
+                    setting_row(window)
+                        .mt_4()
+                        .child(field_label(
+                            palette,
+                            tr(Key::LanguageTitle),
+                            tr(Key::LanguageHint),
+                        ))
+                        .child(pill_options(
+                            palette,
+                            LANGUAGE_OPTIONS,
+                            language_code(settings.language),
+                            |this, value, cx| {
+                                if let Some(settings) = this.settings.clone() {
+                                    let mut updated = settings;
+                                    updated.language = language_from_code(value);
+                                    this.save(updated, cx);
+                                }
+                            },
+                            cx,
+                        )),
                 ),
         )
 }
@@ -1817,6 +1919,31 @@ const SYNC_INTERVAL_OPTIONS: &[(u32, Key)] = &[
     (15, Key::FifteenMinutes),
     (30, Key::ThirtyMinutes),
 ];
+
+/// Pill values for the "Language" setting.
+pub(crate) const LANGUAGE_OPTIONS: &[(u32, Key)] = &[
+    (0, Key::LanguageSystem),
+    (1, Key::LanguageEnglish),
+    (2, Key::LanguageFrench),
+];
+
+pub(crate) fn language_code(language: vela_desktop_core::settings::Language) -> u32 {
+    use vela_desktop_core::settings::Language;
+    match language {
+        Language::System => 0,
+        Language::En => 1,
+        Language::Fr => 2,
+    }
+}
+
+pub(crate) fn language_from_code(code: u32) -> vela_desktop_core::settings::Language {
+    use vela_desktop_core::settings::Language;
+    match code {
+        1 => Language::En,
+        2 => Language::Fr,
+        _ => Language::System,
+    }
+}
 
 fn pill_options(
     palette: &Palette,
@@ -2654,11 +2781,16 @@ fn sync_section(
         .as_ref()
         .and_then(|s| s.last_synced)
         .map(|dt| {
-            dt.with_timezone(&chrono::Local)
-                .format("%b %-d, %Y %-I:%M %p")
+            let local = dt.with_timezone(&chrono::Local);
+            local
+                .format(&crate::i18n::date_pattern(
+                    &local,
+                    "%b %-d, %Y %-I:%M %p",
+                    "%-d %b %Y %H:%M",
+                ))
                 .to_string()
         })
-        .unwrap_or_else(|| "Never".to_string());
+        .unwrap_or_else(|| tr(Key::Never).to_string());
     let conflict_count = screen
         .sync_status
         .as_ref()
@@ -3725,18 +3857,32 @@ fn conflict_resolution_modal(
     let changed = conflict_changed_fields(&conflict.local_version, &conflict.server_version);
     let resolving = screen.resolving;
 
-    let local_updated = conflict
-        .local_version
-        .updated_at()
-        .with_timezone(&chrono::Local)
-        .format("%b %-d, %-I:%M %p")
-        .to_string();
-    let server_updated = conflict
-        .server_version
-        .updated_at()
-        .with_timezone(&chrono::Local)
-        .format("%b %-d, %-I:%M %p")
-        .to_string();
+    let local_updated = {
+        let updated = conflict
+            .local_version
+            .updated_at()
+            .with_timezone(&chrono::Local);
+        updated
+            .format(&crate::i18n::date_pattern(
+                &updated,
+                "%b %-d, %-I:%M %p",
+                "%-d %b %H:%M",
+            ))
+            .to_string()
+    };
+    let server_updated = {
+        let updated = conflict
+            .server_version
+            .updated_at()
+            .with_timezone(&chrono::Local);
+        updated
+            .format(&crate::i18n::date_pattern(
+                &updated,
+                "%b %-d, %-I:%M %p",
+                "%-d %b %H:%M",
+            ))
+            .to_string()
+    };
 
     let side_card =
         |label: &'static str,

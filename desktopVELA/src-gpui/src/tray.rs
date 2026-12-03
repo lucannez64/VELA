@@ -143,7 +143,7 @@ impl ksni::Tray for VelaTray {
                             }
                             Err(e) => {
                                 tracing::warn!("Manual sync via tray failed: {e}");
-                                (tf(Key::TraySyncFailed, &[("error", &e.to_string())]), ToastKind::Error)
+                                (tf(Key::TraySyncFailed, &[("error", &crate::core_messages::localize(&e.to_string()))]), ToastKind::Error)
                             }
                         };
                         let _ = cmd_tx.unbounded_send(TrayCommand::SyncFinished { message, kind });

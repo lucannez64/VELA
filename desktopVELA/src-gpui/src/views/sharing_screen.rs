@@ -76,6 +76,8 @@ impl SharingScreen {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         let demo = cx.has_global::<crate::demo::DemoMode>();
         if !demo {
             Self::load(&app_state, cx);
@@ -138,7 +140,7 @@ impl SharingScreen {
             this.update(cx, |this, cx| {
                 match result {
                     Ok(Ok(shares)) => this.shares = Some(shares),
-                    Ok(Err(e)) => this.error = Some(e.into()),
+                    Ok(Err(e)) => this.error = Some(crate::core_messages::localize(&e).into()),
                     Err(e) => {
                         this.error = Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
                     }
@@ -232,8 +234,13 @@ impl SharingScreen {
                         this.links = list_share_links(&this.app_state).ok();
                     }
                     Ok(Err(e)) => {
-                        this.action_error =
-                            Some(tf(Key::FailedCreateLink, &[("error", &e.to_string())]).into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedCreateLink,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                     Err(e) => {
                         this.action_error =
@@ -258,8 +265,13 @@ impl SharingScreen {
                 match result {
                     Ok(Ok(())) => this.links = list_share_links(&this.app_state).ok(),
                     Ok(Err(e)) => {
-                        this.action_error =
-                            Some(tf(Key::FailedRevokeLink, &[("error", &e.to_string())]).into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedRevokeLink,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                     Err(e) => {
                         this.action_error =
@@ -287,8 +299,13 @@ impl SharingScreen {
                         Self::load(&app_state, cx);
                     }
                     Ok(Err(e)) => {
-                        this.action_error =
-                            Some(tf(Key::FailedAcceptShare, &[("error", &e.to_string())]).into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedAcceptShare,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                     Err(e) => {
                         this.action_error =
@@ -316,8 +333,13 @@ impl SharingScreen {
                         Self::load(&app_state, cx);
                     }
                     Ok(Err(e)) => {
-                        this.action_error =
-                            Some(tf(Key::FailedDeclineShare, &[("error", &e.to_string())]).into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedDeclineShare,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                     Err(e) => {
                         this.action_error =
@@ -345,8 +367,13 @@ impl SharingScreen {
                         Self::load(&app_state, cx);
                     }
                     Ok(Err(e)) => {
-                        this.action_error =
-                            Some(tf(Key::FailedRemoveShare, &[("error", &e.to_string())]).into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedRemoveShare,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                     Err(e) => {
                         this.action_error =
@@ -394,8 +421,13 @@ impl SharingScreen {
                         Self::load(&app_state, cx);
                     }
                     Ok(Err(e)) => {
-                        this.action_error =
-                            Some(tf(Key::FailedSendShare, &[("error", &e.to_string())]).into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedSendShare,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                     Err(e) => {
                         this.action_error =

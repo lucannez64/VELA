@@ -752,4 +752,30 @@
     <string name="breach_service_hibp_api_key">HaveIBeenPwned email checks require an API key on this endpoint</string>
     <string name="breach_service_hibp_http_error">HIBP API error: HTTP %1$d</string>
     <string name="breach_service_pwned_http_error">Pwned Passwords API error: HTTP %1$d</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_english" translatable="false">English</string>
+    <string name="settings_language_french" translatable="false">Français</string>
+    <string name="import_summary_with_source">%1$s: %2$s</string>
+    <string name="import_summary_unsupported">%1$s · unsupported: %2$s</string>
+    <plurals name="import_summary_added">
+        <item quantity="one">%1$d item imported</item>
+        <item quantity="other">%1$d items imported</item>
+    </plurals>
+    <plurals name="import_summary_duplicates">
+        <item quantity="one">%1$d already in vault</item>
+        <item quantity="other">%1$d already in vault</item>
+    </plurals>
+    <plurals name="import_summary_preserved">
+        <item quantity="one">%1$d with folders/tags/fields</item>
+        <item quantity="other">%1$d with folders/tags/fields</item>
+    </plurals>
+    <plurals name="import_summary_converted">
+        <item quantity="one">%1$d converted to a note</item>
+        <item quantity="other">%1$d converted to notes</item>
+    </plurals>
+    <plurals name="import_summary_skipped">
+        <item quantity="one">%1$d item type skipped</item>
+        <item quantity="other">%1$d item types skipped</item>
+    </plurals>
 </resources>

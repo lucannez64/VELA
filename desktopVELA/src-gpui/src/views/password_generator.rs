@@ -42,6 +42,8 @@ impl PasswordGenerator {
     pub fn new(cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         let mut this = Self {
             options: PasswordGeneratorOptions::default(),
             password: "".into(),

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import { useApp, VaultItem } from '../context/AppContext';
 import { t, tp, locale } from '../i18n';
 

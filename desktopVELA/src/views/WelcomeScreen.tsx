@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import ConfirmResetModal from '../components/ConfirmResetModal';
 import RecoverAccountModal from '../components/RecoverAccountModal';
 import JoinAccountModal from '../components/JoinAccountModal';

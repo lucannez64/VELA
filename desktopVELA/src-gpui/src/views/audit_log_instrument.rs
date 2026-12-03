@@ -35,10 +35,13 @@ pub(super) fn filtered_rows(entries: &[AuditEntry], filter: Option<ActivityKind>
         .enumerate()
         .filter(|(_, e)| filter.is_none_or(|f| kind(&e.action) == f))
     {
-        let date = entry
-            .timestamp
-            .with_timezone(&Local)
-            .format("%A, %d %B %Y")
+        let local = entry.timestamp.with_timezone(&Local);
+        let date = local
+            .format(&crate::i18n::date_pattern(
+                &local,
+                "%A, %d %B %Y",
+                "%A %-d %B %Y",
+            ))
             .to_string();
         if date != day {
             rows.push(AuditRow::Date(date.clone().into()));

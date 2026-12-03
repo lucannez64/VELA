@@ -164,3 +164,6 @@ input[type='password']:focus { border-color: var(--primary); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .hidden { display: none !important; }
+
+/* Language picker, top-right corner (removed once the vault is open). */
+.lang-picker { position: fixed; top: 12px; right: 12px; z-index: 10; background: var(--surface-high); color: var(--text); border: 1px solid var(--outline); border-radius: 10px; padding: 6px 8px; font: inherit; font-size: 0.85rem; }

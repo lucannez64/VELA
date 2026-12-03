@@ -21,6 +21,7 @@ pub static malloc_conf: &[u8] =
 
 mod animation;
 mod background;
+mod core_messages;
 mod demo;
 mod i18n;
 mod clipboard;
@@ -91,6 +92,8 @@ struct RootView {
 impl RootView {
     fn new(app_state: Arc<AppState>, demo_mode: bool, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<ActiveTheme>(|_, cx| cx.notify())
+            .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
             .detach();
         cx.observe_global::<toast::ToastGlobal>(|_, cx| cx.notify())
             .detach();
@@ -232,6 +235,9 @@ impl RootView {
             AppShellEvent::ThemeChanged(theme_id) => {
                 cx.set_global(ActiveTheme(*theme_id));
             }
+            AppShellEvent::LanguageChanged(language) => {
+                cx.set_global(i18n::ActiveLanguage(i18n::set_preference(*language)));
+            }
             AppShellEvent::Locked => {
                 tracing::info!("Locked — showing BiometricGate");
                 this.show_biometric_gate(cx);
@@ -356,7 +362,7 @@ fn presence_modal(palette: &Palette, prompt: host::PresencePrompt) -> gpui::AnyE
             t(Key::PresenceConfirmAction).to_string()
         }
     } else {
-        prompt.title.clone()
+        core_messages::localize(&prompt.title)
     };
     let (site, requester) = parse_presence_prompt(&prompt.prompt);
     let details = if is_sign_in {
@@ -365,7 +371,7 @@ fn presence_modal(palette: &Palette, prompt: host::PresencePrompt) -> gpui::AnyE
             None => String::new(),
         }
     } else {
-        prompt.prompt.clone()
+        core_messages::localize(&prompt.prompt)
     };
 
     div()
@@ -564,6 +570,12 @@ fn main() {
         .as_ref()
         .map(|s| ThemeId::from_setting(&s.theme))
         .unwrap_or(ThemeId::Vela);
+    let initial_language = i18n::set_preference(
+        initial_settings
+            .as_ref()
+            .map(|s| s.language)
+            .unwrap_or_default(),
+    );
     let initial_clipboard_clear_seconds =
         initial_settings.as_ref().map(|s| s.clipboard_clear_seconds);
     #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -590,6 +602,7 @@ fn main() {
         let tray_runtime_handle = runtime_handle.clone();
         gpui_tokio::init_from_handle(cx, runtime_handle);
         cx.set_global(ActiveTheme(initial_theme));
+        cx.set_global(i18n::ActiveLanguage(initial_language));
         cx.set_global(instrument::ActiveInterface(initial_interface));
         if let Some(seconds) = initial_clipboard_clear_seconds {
             clipboard::set_clear_seconds(cx, seconds);

@@ -500,7 +500,7 @@ extension VaultViewModel {
         summary.skipped = (response["skippedUnsupported"] as? NSNumber)?.intValue ?? 0
         if let unsupported = response["unsupported"] as? [String: Any] {
             summary.unsupported = unsupported.compactMap { key, value in
-                (value as? NSNumber).map { "\(key) ×\($0.intValue)" }
+                (value as? NSNumber).map { "\(CoreMessages.localize(key)) ×\($0.intValue)" }
             }.sorted()
         }
         guard let entries = response["entries"] as? [[String: Any]] else { return summary }

@@ -5,7 +5,7 @@
 // opaque ciphertext, and decrypt locally in WASM. The server cannot read either
 // half.
 import { initVela, openLink } from './vela';
-import { t } from './i18n';
+import { mountLanguagePicker, t } from './i18n';
 import './send.css';
 
 interface SendPayload {
@@ -228,4 +228,5 @@ async function load(): Promise<void> {
   input.focus();
 }
 
+mountLanguagePicker();
 void load();

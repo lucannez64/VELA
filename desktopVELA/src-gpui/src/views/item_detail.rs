@@ -122,6 +122,8 @@ impl ItemDetail {
     pub fn new(app_state: Arc<AppState>, item: VaultItem, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         let totp_secret = if let VaultItem::Login {
             totp: Some(secret), ..
         } = &item
@@ -281,8 +283,13 @@ impl ItemDetail {
             if let Err(e) = result {
                 tracing::warn!("Failed to save favorite: {e}");
                 this.update(cx, |this, cx| {
-                    this.error =
-                        Some(tf(Key::ErrorSaveFavorite, &[("error", &e.to_string())]).into());
+                    this.error = Some(
+                        tf(
+                            Key::ErrorSaveFavorite,
+                            &[("error", &crate::core_messages::localize(&e.to_string()))],
+                        )
+                        .into(),
+                    );
                     cx.notify();
                 })
                 .ok();
@@ -310,8 +317,13 @@ impl ItemDetail {
                 match result {
                     Ok(()) => cx.emit(ItemDetailEvent::Deleted),
                     Err(e) => {
-                        this.error =
-                            Some(tf(Key::ErrorDeleteItemMsg, &[("error", &e.to_string())]).into())
+                        this.error = Some(
+                            tf(
+                                Key::ErrorDeleteItemMsg,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                 }
                 cx.notify();
@@ -1055,7 +1067,13 @@ fn footer(
     cx: &mut Context<ItemDetail>,
 ) -> impl IntoElement {
     let updated_local: DateTime<Local> = item.updated_at().with_timezone(&Local);
-    let updated_text = updated_local.format("%-m/%-d/%Y").to_string();
+    let updated_text = updated_local
+        .format(&crate::i18n::date_pattern(
+            &updated_local,
+            "%-m/%-d/%Y",
+            "%d/%m/%Y",
+        ))
+        .to_string();
 
     div()
         .mt_6()

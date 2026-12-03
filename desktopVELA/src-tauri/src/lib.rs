@@ -6,4 +6,5 @@
 pub use vela_desktop_core::*;
 
 pub mod commands;
+pub mod language;
 pub mod tauri_host;

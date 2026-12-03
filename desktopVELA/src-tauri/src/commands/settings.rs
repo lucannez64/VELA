@@ -111,7 +111,14 @@ pub async fn update_settings(
         }
     }
 
-    vela_desktop_core::commands::settings::update_settings(&state, settings)
+    let language_changed = previous_settings.language != settings.language;
+    let language = settings.language;
+    vela_desktop_core::commands::settings::update_settings(&state, settings)?;
+    if language_changed {
+        crate::language::apply(language);
+        crate::language::refresh_tray(&app);
+    }
+    Ok(())
 }
 
 #[command]

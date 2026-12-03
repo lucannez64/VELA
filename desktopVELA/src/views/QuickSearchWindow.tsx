@@ -1,15 +1,16 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import { listen } from '@tauri-apps/api/event';
 import { VaultItem, Settings } from '../context/AppContext';
 import { applyTheme } from '../themes';
-import { t } from '../i18n';
+import { setLanguagePreference, t, useLanguage } from '../i18n';
 
 // Standalone UI for the dedicated `quick-search` window (see
 // commands/window.rs). Runs in its own webview without AppProvider — the
 // main window owns all app state; this popup only searches via the backend
 // and hands the chosen item back through `quick_search_open_item`.
 export default function QuickSearchWindow() {
+  useLanguage();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<VaultItem[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -40,6 +41,7 @@ export default function QuickSearchWindow() {
       .then(s => {
         setting = s.theme;
         applyTheme(s.theme);
+        setLanguagePreference(s.language ?? 'system');
       })
       .catch(() => applyTheme('system'));
     const media = window.matchMedia('(prefers-color-scheme: light)');

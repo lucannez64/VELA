@@ -84,6 +84,8 @@ impl AddItemModal {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         let field = |cx: &mut Context<Self>| {
             cx.new(|cx| EditableTextState::new(StringStorage::default(), cx))
         };
@@ -363,8 +365,13 @@ impl AddItemModal {
                         AddItemModalEvent::Created
                     }),
                     Err(e) => {
-                        this.error =
-                            Some(tf(Key::ErrorSaveItemMsg, &[("error", &e.to_string())]).into())
+                        this.error = Some(
+                            tf(
+                                Key::ErrorSaveItemMsg,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                 }
                 cx.notify();

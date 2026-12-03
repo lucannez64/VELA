@@ -1,5 +1,6 @@
 package com.vela.android.autofill
 
+import com.vela.android.core.AppLanguage
 import android.app.PendingIntent
 import android.app.assist.AssistStructure
 import android.content.Context
@@ -31,6 +32,10 @@ import java.time.Instant
 import java.util.Locale
 
 class VelaAutofillService : AutofillService() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     override fun onFillRequest(
         request: FillRequest,

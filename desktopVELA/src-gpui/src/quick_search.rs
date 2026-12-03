@@ -111,6 +111,8 @@ impl QuickSearch {
     fn new(app_state: Arc<AppState>, _window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         let query_state = cx.new(|cx| EditableTextState::new(StringStorage::default(), cx));
         // The input owns the text; re-run the search whenever it changes.
         // `search_items` is a pure in-memory read over the already-decrypted

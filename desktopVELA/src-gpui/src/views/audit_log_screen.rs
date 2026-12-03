@@ -62,6 +62,8 @@ impl AuditLogScreen {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         cx.spawn(async move |this, cx| {
             let log = cx
                 .background_spawn_guarded("load audit log", async move {
@@ -207,7 +209,13 @@ fn device_name(entry: &AuditEntry) -> &str {
 /// `toLocaleDateString` with month/day/year).
 fn local_date(entry: &AuditEntry) -> String {
     let local: DateTime<Local> = entry.timestamp.with_timezone(&Local);
-    local.format("%B %-d, %Y").to_string()
+    local
+        .format(&crate::i18n::date_pattern(
+            &local,
+            "%B %-d, %Y",
+            "%-d %B %Y",
+        ))
+        .to_string()
 }
 
 /// Flattens already-sorted (descending) entries into day headers + entry rows.
@@ -383,7 +391,9 @@ fn audit_row(
     let color = action_color(&entry.action, palette);
     let details = action_details(&entry.action);
     let local_time: DateTime<Local> = entry.timestamp.with_timezone(&Local);
-    let time = local_time.format("%I:%M %p").to_string();
+    let time = local_time
+        .format(&crate::i18n::date_pattern(&local_time, "%I:%M %p", "%H:%M"))
+        .to_string();
     let device = device_name(entry).to_string();
     let row_id = SharedString::from(format!("audit-{}", entry.id));
 
