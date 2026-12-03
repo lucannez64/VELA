@@ -44,6 +44,9 @@
       return key;
     }
   };
+  // Escapes text for an HTML attribute value, including both quote kinds.
+  const escapeAttr = (text) =>
+    String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const AUTOFILL_ATTRIBUTES = {
     NAME: "name",
     CLASS: "class",
@@ -2292,7 +2295,7 @@
         <div class="vela-modal-header">
           <div class="vela-modal-logo">${velaShieldSvg(20)}</div>
           <h2 class="vela-modal-title">${t("content_chooseAccount")}</h2>
-          <button class="vela-modal-close" data-vela-action="close" title="${t("common_close")}">
+          <button class="vela-modal-close" data-vela-action="close" title="${escapeAttr(t("common_close"))}">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -2676,7 +2679,7 @@
           <button class="vela-save-bar-btn vela-save-bar-dismiss" data-vela-action="dismiss">${t("content_notNow")}</button>
           <button class="vela-save-bar-btn vela-save-bar-save" data-vela-action="save">${t("content_reviewSave")}</button>
         </div>
-        <button class="vela-save-bar-close" data-vela-action="close" title="${t("common_close")}">
+        <button class="vela-save-bar-close" data-vela-action="close" title="${escapeAttr(t("common_close"))}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>`;
@@ -2720,7 +2723,7 @@
           <button class="vela-save-bar-btn vela-save-bar-dismiss" data-vela-action="dismiss">${t("content_notNow")}</button>
           <button class="vela-save-bar-btn vela-save-bar-save" data-vela-action="update">${t("content_reviewUpdate")}</button>
         </div>
-        <button class="vela-save-bar-close" data-vela-action="close" title="${t("common_close")}">
+        <button class="vela-save-bar-close" data-vela-action="close" title="${escapeAttr(t("common_close"))}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>`;
@@ -2776,7 +2779,7 @@
         <div class="vela-modal-header">
           <div class="vela-modal-logo">${velaShieldSvg(20)}</div>
           <h2 class="vela-modal-title">${isUpdate ? t("content_updateInVela") : t("content_saveToVela")}</h2>
-          <button class="vela-modal-close" data-vela-action="close" title="${t("common_close")}">
+          <button class="vela-modal-close" data-vela-action="close" title="${escapeAttr(t("common_close"))}">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -2802,10 +2805,10 @@
             <label class="vela-save-label">${t("content_password")}</label>
             <div class="vela-save-pw-wrap">
               <input class="vela-save-input" id="vela-save-password" data-vela-ui="true" type="password" value="${velaEscapeHtml(password || "")}" placeholder="${t("content_enterPassword")}"/>
-              <button class="vela-save-pw-toggle" data-vela-action="toggle-pw" title="${t("content_showHidePassword")}">
+              <button class="vela-save-pw-toggle" data-vela-action="toggle-pw" title="${escapeAttr(t("content_showHidePassword"))}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
-              <button class="vela-save-pw-gen" data-vela-action="open-gen" title="${t("content_generatePassword")}">
+              <button class="vela-save-pw-gen" data-vela-action="open-gen" title="${escapeAttr(t("content_generatePassword"))}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>
               </button>
             </div>
@@ -2902,7 +2905,7 @@
           <div class="vela-modal-header">
             <div class="vela-modal-logo">${velaShieldSvg(20)}</div>
             <h2 class="vela-modal-title">${t("content_generatePasswordTitle")}</h2>
-            <button class="vela-modal-close" data-vela-action="close" title="${t("common_close")}">
+            <button class="vela-modal-close" data-vela-action="close" title="${escapeAttr(t("common_close"))}">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
@@ -2911,10 +2914,10 @@
           <div class="vela-gen-preview-wrap">
             <div class="vela-gen-preview" id="vela-gen-preview">${velaEscapeHtml(currentPassword)}</div>
             <div class="vela-gen-preview-actions">
-              <button class="vela-gen-icon-btn" data-vela-action="regenerate" title="${t("content_regenerate")}">
+              <button class="vela-gen-icon-btn" data-vela-action="regenerate" title="${escapeAttr(t("content_regenerate"))}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
               </button>
-              <button class="vela-gen-icon-btn" data-vela-action="copy" title="${t("content_copyToClipboard")}">
+              <button class="vela-gen-icon-btn" data-vela-action="copy" title="${escapeAttr(t("content_copyToClipboard"))}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               </button>
             </div>
@@ -3091,7 +3094,7 @@
     const showAlias = (alias) => {
       showResult(`
         <span class="vela-gen-alias-value">${velaEscapeHtml(alias)}</span>
-        <button class="vela-gen-icon-btn" data-vela-alias-copy title="${t("content_copyAlias")}">
+        <button class="vela-gen-icon-btn" data-vela-alias-copy title="${escapeAttr(t("content_copyAlias"))}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
         </button>`);
       const copy = result.querySelector("[data-vela-alias-copy]");
