@@ -5,6 +5,14 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use uuid::Uuid;
 
+/// The same instant as a `vela-core` timestamp. vela-core moved to jiff;
+/// the desktop's own items still use chrono, so folder and tag writes convert
+/// here to keep their timestamps identical to the items written with them.
+pub fn core_timestamp(at: DateTime<Utc>) -> jiff::Timestamp {
+    jiff::Timestamp::new(at.timestamp(), at.timestamp_subsec_nanos() as i32)
+        .expect("a wall-clock instant is within jiff's range")
+}
+
 fn default_created_at() -> DateTime<Utc> {
     Utc::now()
 }

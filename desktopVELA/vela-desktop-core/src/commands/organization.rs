@@ -175,10 +175,11 @@ pub fn mutate_organization(
             return Err("Enable folders and richer items first".into());
         }
         let now = Utc::now();
+        let org_now = crate::vault::core_timestamp(now);
         let org = &mut vault.organization;
         match action {
             OrganizationAction::CreateFolder { name, parent_id } => {
-                org.create_folder(&name, parent_id, &device, now)
+                org.create_folder(&name, parent_id, &device, org_now)
                     .map_err(|e| e.to_string())?;
             }
             OrganizationAction::UpdateFolder {
@@ -186,26 +187,26 @@ pub fn mutate_organization(
                 name,
                 parent_id,
             } => {
-                org.rename_folder(id, &name, &device, now)
+                org.rename_folder(id, &name, &device, org_now)
                     .map_err(|e| e.to_string())?;
-                org.move_folder(id, parent_id, &device, now)
+                org.move_folder(id, parent_id, &device, org_now)
                     .map_err(|e| e.to_string())?;
             }
             OrganizationAction::RenameFolder { id, name } => org
-                .rename_folder(id, &name, &device, now)
+                .rename_folder(id, &name, &device, org_now)
                 .map_err(|e| e.to_string())?,
             OrganizationAction::MoveFolder { id, parent_id } => org
-                .move_folder(id, parent_id, &device, now)
+                .move_folder(id, parent_id, &device, org_now)
                 .map_err(|e| e.to_string())?,
             OrganizationAction::DeleteFolder { id } => org
-                .delete_folder(id, &device, now)
+                .delete_folder(id, &device, org_now)
                 .map_err(|e| e.to_string())?,
             OrganizationAction::CreateTag { name } => {
-                org.create_tag(&name, &device, now)
+                org.create_tag(&name, &device, org_now)
                     .map_err(|e| e.to_string())?;
             }
             OrganizationAction::RenameTag { id, name } => org
-                .rename_tag(id, &name, &device, now)
+                .rename_tag(id, &name, &device, org_now)
                 .map_err(|e| e.to_string())?,
             OrganizationAction::DeleteTag { id } => {
                 org.delete_tag(id).map_err(|e| e.to_string())?

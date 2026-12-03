@@ -735,11 +735,11 @@ mod tests {
             vault.schema_version = Some(2);
             let folder = vault
                 .organization
-                .create_folder("Personal", None, "fixture", chrono::Utc::now())
+                .create_folder("Personal", None, "fixture", vela_desktop_core::vault::core_timestamp(chrono::Utc::now()))
                 .unwrap();
             let tag = vault
                 .organization
-                .create_tag("Important", "fixture", chrono::Utc::now())
+                .create_tag("Important", "fixture", vela_desktop_core::vault::core_timestamp(chrono::Utc::now()))
                 .unwrap();
             (folder, tag)
         };

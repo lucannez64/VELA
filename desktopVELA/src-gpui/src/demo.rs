@@ -36,26 +36,27 @@ impl DemoVault {
             let mut vault = state.vault.write();
             vault.schema_version = Some(2);
             let org = &mut vault.organization;
+            let org_now = vela_desktop_core::vault::core_timestamp(now);
             let personal = org
-                .create_folder("Personal", None, "demo", now)
+                .create_folder("Personal", None, "demo", org_now)
                 .map_err(|e| e.to_string())?;
             let work = org
-                .create_folder("Work", None, "demo", now)
+                .create_folder("Work", None, "demo", org_now)
                 .map_err(|e| e.to_string())?;
             let projects = org
-                .create_folder("Projects", Some(work), "demo", now)
+                .create_folder("Projects", Some(work), "demo", org_now)
                 .map_err(|e| e.to_string())?;
             let travel = org
-                .create_folder("Travel", Some(personal), "demo", now)
+                .create_folder("Travel", Some(personal), "demo", org_now)
                 .map_err(|e| e.to_string())?;
             let important = org
-                .create_tag("Important", "demo", now)
+                .create_tag("Important", "demo", org_now)
                 .map_err(|e| e.to_string())?;
             let family = org
-                .create_tag("Family", "demo", now)
+                .create_tag("Family", "demo", org_now)
                 .map_err(|e| e.to_string())?;
             let review = org
-                .create_tag("Review later", "demo", now)
+                .create_tag("Review later", "demo", org_now)
                 .map_err(|e| e.to_string())?;
             let mut records = vec![
                 serde_json::json!({"item_type":"login","name":"Personal email","url":"https://mail.example.test","username":"alex@example.test","password":"Demo-only-Password!42","totp":"JBSWY3DPEHPK3PXP","favorite":true,"updatedAt":ago(12),"folderId":personal,"tagIds":[important],"customFields":[{"id":Uuid::new_v4(),"label":"Recovery code","type":"concealed","value":"DEMO-1234-5678"},{"id":Uuid::new_v4(),"label":"Account number","type":"text","value":"DEMO-0001"},{"id":Uuid::new_v4(),"label":"Two-step verification","type":"boolean","value":true}],"additionalUrls":[{"id":Uuid::new_v4(),"url":"https://accounts.example.test","match":"origin"}]}),

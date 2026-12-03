@@ -9,7 +9,7 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine as _;
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use reqwest::Client;
 use std::collections::HashMap;
 use vela_core::vault::{Tombstone, VaultItem, VaultMeta, VaultStore};
@@ -78,7 +78,7 @@ fn vault_chunk_id(index: usize) -> String {
 
 /// `vela-core`'s `VaultItem` doesn't expose `updated_at()` (desktop's does);
 /// extract it from the shared `meta` struct instead.
-fn item_updated_at(item: &VaultItem) -> DateTime<Utc> {
+fn item_updated_at(item: &VaultItem) -> jiff::Timestamp {
     match item {
         VaultItem::Login { meta, .. }
         | VaultItem::CreditCard { meta, .. }
@@ -185,7 +185,7 @@ fn merge_tombstones(values: Vec<Tombstone>) -> Vec<Tombstone> {
 }
 
 fn prune_tombstones(values: Vec<Tombstone>) -> Vec<Tombstone> {
-    let cutoff = Utc::now() - Duration::days(30);
+    let cutoff = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(30 * 24);
     values.into_iter().filter(|t| t.deleted_at >= cutoff).collect()
 }
 
@@ -659,8 +659,8 @@ impl AndroidClient {
             id: id.to_string(),
             name: name.to_string(),
             notes: None,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: jiff::Timestamp::now(),
+            updated_at: jiff::Timestamp::now(),
             last_modified_device: Some(self.device_id.clone()),
             favorite: false,
             shared: false,
@@ -683,7 +683,7 @@ impl AndroidClient {
     pub fn delete_item(&mut self, id: &str) {
         let tombstone = Tombstone {
             id: id.to_string(),
-            deleted_at: Utc::now(),
+            deleted_at: jiff::Timestamp::now(),
             deleted_by: Some(self.device_id.clone()),
         };
         self.vault.tombstones.push(tombstone);
@@ -692,6 +692,9 @@ impl AndroidClient {
 
     /// Rewrite `updated_at` (used to stage a concurrent-edit scenario).
     pub fn set_item_updated_at(&mut self, id: &str, ts: DateTime<Utc>) {
+        // Tests stage times with chrono; vela-core stores jiff timestamps.
+        let ts = jiff::Timestamp::new(ts.timestamp(), ts.timestamp_subsec_nanos() as i32)
+            .expect("test timestamps are within jiff's range");
         let Some(item) = self.vault.items.iter_mut().find(|i| i.id() == id) else {
             return;
         };

@@ -865,7 +865,7 @@ fn import_parsed(
             let mut item_preserved = false;
             if collections {
                 if let Some(folder) = entry.folder.as_deref().filter(|f| !f.trim().is_empty()) {
-                    match ensure_folder_path(&mut vault.organization, folder, &device, now, &mut folder_cache) {
+                    match ensure_folder_path(&mut vault.organization, folder, &device, crate::vault::core_timestamp(now), &mut folder_cache) {
                         Ok(id) => {
                             rich.folder_id = Some(id.to_string());
                             item_preserved = true;
@@ -876,7 +876,7 @@ fn import_parsed(
                 if !entry.tags.is_empty() {
                     let mut ids = Vec::new();
                     for tag in &entry.tags {
-                        match ensure_tag(&mut vault.organization, tag, &device, now, &mut tag_cache) {
+                        match ensure_tag(&mut vault.organization, tag, &device, crate::vault::core_timestamp(now), &mut tag_cache) {
                             Ok(id) => ids.push(id),
                             Err(_) => converted_count += 1,
                         }
@@ -1100,7 +1100,7 @@ fn ensure_folder_path(
     organization: &mut vela_core::rich_items::OrganizationData,
     path: &str,
     device: &str,
-    now: DateTime<Utc>,
+    now: jiff::Timestamp,
     cache: &mut std::collections::HashMap<String, Uuid>,
 ) -> Result<Uuid, String> {
     let mut parent: Option<Uuid> = None;
@@ -1135,7 +1135,7 @@ fn ensure_tag(
     organization: &mut vela_core::rich_items::OrganizationData,
     name: &str,
     device: &str,
-    now: DateTime<Utc>,
+    now: jiff::Timestamp,
     cache: &mut std::collections::HashMap<String, Uuid>,
 ) -> Result<Uuid, String> {
     let key = name.trim().to_lowercase();
