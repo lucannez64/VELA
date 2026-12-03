@@ -40,7 +40,7 @@ pub enum TrayCommand {
 #[cfg(not(target_os = "macos"))]
 mod platform {
 use super::TrayCommand;
-use std::sync::mpsc::Sender;
+use futures::channel::mpsc::UnboundedSender as Sender;
 use std::sync::Arc;
 
 use ksni::menu::{MenuItem, StandardItem};
@@ -97,7 +97,7 @@ impl ksni::Tray for VelaTray {
     }
 
     fn activate(&mut self, _x: i32, _y: i32) {
-        let _ = self.cmd_tx.send(TrayCommand::Activate);
+        let _ = self.cmd_tx.unbounded_send(TrayCommand::Activate);
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
@@ -105,7 +105,7 @@ impl ksni::Tray for VelaTray {
             StandardItem {
                 label: "Open VELA".into(),
                 activate: Box::new(|this: &mut Self| {
-                    let _ = this.cmd_tx.send(TrayCommand::Activate);
+                    let _ = this.cmd_tx.unbounded_send(TrayCommand::Activate);
                 }),
                 ..Default::default()
             }
@@ -115,7 +115,7 @@ impl ksni::Tray for VelaTray {
                 activate: Box::new(|this: &mut Self| {
                     vela_desktop_core::commands::session::lock_session(&this.app_state);
                     tracing::info!("Session locked via tray");
-                    let _ = this.cmd_tx.send(TrayCommand::Locked);
+                    let _ = this.cmd_tx.unbounded_send(TrayCommand::Locked);
                 }),
                 ..Default::default()
             }
@@ -145,7 +145,7 @@ impl ksni::Tray for VelaTray {
                                 (format!("Sync failed: {e}"), ToastKind::Error)
                             }
                         };
-                        let _ = cmd_tx.send(TrayCommand::SyncFinished { message, kind });
+                        let _ = cmd_tx.unbounded_send(TrayCommand::SyncFinished { message, kind });
                     });
                     tracing::info!("Manual sync triggered via tray");
                 }),
@@ -157,7 +157,7 @@ impl ksni::Tray for VelaTray {
                 label: "Quit".into(),
                 activate: Box::new(|this: &mut Self| {
                     tracing::info!("Application quit requested via tray");
-                    let _ = this.cmd_tx.send(TrayCommand::Quit);
+                    let _ = this.cmd_tx.unbounded_send(TrayCommand::Quit);
                 }),
                 ..Default::default()
             }

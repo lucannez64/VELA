@@ -51,6 +51,7 @@ mod views;
 
 use std::sync::Arc;
 
+use futures::StreamExt;
 use gpui::{
     div, prelude::*, px, rgba, size, App, Bounds, Context, Entity, IntoElement, MouseButton,
     Render, Subscription, TitlebarOptions, Window, WindowBounds, WindowDecorations, WindowOptions,
@@ -662,7 +663,7 @@ fn main() {
         // service-loop task holds its own strong reference and keeps
         // running independently (confirmed via ksni's source: `Service::
         // run`'s future captures its own `Arc` clone, not tied to `Handle`).
-        let (tray_tx, tray_rx) = std::sync::mpsc::channel::<tray::TrayCommand>();
+        let (tray_tx, mut tray_rx) = futures::channel::mpsc::unbounded::<tray::TrayCommand>();
 
         // Enforce auto-lock on the clock, not on the next user action: an idle
         // app used to keep the RMS, crypto context, decrypted vault and last
@@ -675,7 +676,7 @@ fn main() {
                 app_state_for_auto_lock,
                 move || {
                     tracing::info!("Session expired — auto-locking");
-                    let _ = lock_tx.send(tray::TrayCommand::Locked);
+                    let _ = lock_tx.unbounded_send(tray::TrayCommand::Locked);
                 },
             );
         }
@@ -699,7 +700,7 @@ fn main() {
         // Both are written against `vela_desktop_core::host::Host` and run on
         // their own threads, so they reach the UI through the same
         // channel-plus-poll-loop hop the tray uses — see `host.rs`.
-        let (host_tx, host_rx) = std::sync::mpsc::channel::<host::HostCommand>();
+        let (host_tx, mut host_rx) = futures::channel::mpsc::unbounded::<host::HostCommand>();
         let ipc_host: Arc<dyn vela_desktop_core::host::Host> = Arc::new(host::GpuiHost::new(
             app_state_for_ipc.clone(),
             host_tx.clone(),
@@ -757,15 +758,16 @@ fn main() {
             hotkey::spawn(shortcut_host, quick_search_shortcut);
         }
 
-        // Polls for tray + host commands (plain `std::sync::mpsc::Receiver`s,
-        // since ksni's `Tray` impl and the IPC/portal threads all run on their
-        // own background threads and can't reach gpui's window/App state
-        // directly — gpui-ce has no public cross-thread "run this on the main
-        // thread" primitive to bridge that gap safely, so this reuses the same
-        // poll-loop idiom already proven throughout this codebase, e.g.
-        // TitleBar's 1s session poll).
-        cx.spawn(async move |cx| loop {
-            while let Ok(cmd) = tray_rx.try_recv() {
+        // Receives tray + host commands. ksni's `Tray` impl and the IPC/portal
+        // threads all run on their own background threads and can't reach
+        // gpui's window/App state directly — gpui-ce has no public
+        // cross-thread "run this on the main thread" primitive — so they send
+        // on unbounded `futures` channels and these tasks await them on gpui's
+        // executor. Awaiting wakes the task the moment a command is sent; the
+        // old 200 ms poll added up to 200 ms to the quick-search shortcut and
+        // every tray action.
+        cx.spawn(async move |cx| {
+            while let Some(cmd) = tray_rx.next().await {
                 match cmd {
                     tray::TrayCommand::Activate => {
                         window_handle
@@ -786,7 +788,10 @@ fn main() {
                     }
                 }
             }
-            while let Ok(cmd) = host_rx.try_recv() {
+        })
+        .detach();
+        cx.spawn(async move |cx| {
+            while let Some(cmd) = host_rx.next().await {
                 match cmd {
                     host::HostCommand::FocusMainWindow => {
                         window_handle
@@ -821,9 +826,6 @@ fn main() {
                     }
                 }
             }
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(200))
-                .await;
         })
         .detach();
     });

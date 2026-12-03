@@ -247,12 +247,17 @@ impl ItemDetail {
 
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = cx
-                .background_spawn_guarded("save favorite", async move {
-                    vela_desktop_core::commands::vault::update_item(&app_state, updated).await
-                })
-                .await
-                .unwrap_or_else(|| Err("Saving the item failed unexpectedly".to_string()));
+            // On tokio, not `background_spawn`: an edit of a shared item hands
+            // the share push to `tokio::spawn`, which needs the runtime. A
+            // panic still comes back as an error (`JoinError`), not a crash.
+            let result = gpui_tokio::Tokio::spawn(cx, async move {
+                vela_desktop_core::commands::vault::update_item(&app_state, updated).await
+            })
+            .await
+            .unwrap_or_else(|e| {
+                tracing::error!("save favorite task failed: {e}");
+                Err("Saving the item failed unexpectedly".to_string())
+            });
             if let Err(e) = result {
                 tracing::warn!("Failed to save favorite: {e}");
                 this.update(cx, |this, cx| {

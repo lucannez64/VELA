@@ -477,12 +477,15 @@ impl InstrumentShell {
         let updated = item.clone().with_favorite(!item.favorite());
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = cx
-                .background_spawn_guarded("save favorite", async move {
-                    vela_desktop_core::commands::vault::update_item(&app_state, updated).await
-                })
-                .await
-                .unwrap_or_else(|| Err("Saving the item failed unexpectedly".into()));
+            // On tokio for the share push — see `ItemDetail::toggle_favorite`.
+            let result = gpui_tokio::Tokio::spawn(cx, async move {
+                vela_desktop_core::commands::vault::update_item(&app_state, updated).await
+            })
+            .await
+            .unwrap_or_else(|e| {
+                tracing::error!("save favorite task failed: {e}");
+                Err("Saving the item failed unexpectedly".into())
+            });
             this.update(cx, |this, cx| match result {
                 Ok(_) => this.reload(cx),
                 Err(e) => crate::toast::show(cx, e, crate::toast::ToastKind::Error),
