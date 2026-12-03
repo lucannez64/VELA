@@ -11,7 +11,7 @@
         "security/formal/m19c_share_v1_baseline.spthy": "5e42bb07a3c6bfddeb4467736edbab9c8d89d12f8795907dbdefdcf82fed9b57",
         "desktopVELA/vela-desktop-core/src/lib.rs": "fc669ad646ca899e39cff2891e06d2f0d4d47d3332b610464ee9aecff7caa856",
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
-        "desktopVELA/Cargo.lock": "535e417ac699d0702e07ef55b99b6a8a9eaea01adc5bd8a33ebe44368d7ca7d4"
+        "desktopVELA/Cargo.lock": "2239987b693143ca1ee3d3ec6d03edd0dba7f3863e8ca1f6c4d0847b2ba02b98"
       }
     },
     {
@@ -26,7 +26,7 @@
     {
       "boundary": "device challenge authentication",
       "artifacts": {
-        "libVELA/vela-crypto/src/signing.rs": "82c9e2f3f9882d62cad5707cd8287b1299b373b10629eff912477f519249150b",
+        "libVELA/vela-crypto/src/signing.rs": "3b235d4eac8cd0d71e49fa725bfadddf8b79e5dd93124dc6e054953bcd958889",
         "serverVELA/vela-server/src/auth/challenge.rs": "9cae8f6f2f18cd96f296cde7714eded9c0b9085b6b4d74103cc6c2e79327badb",
         "serverVELA/vela-server/src/auth/verify.rs": "14921369ed53bafaa5b2408439f68a1e2822ab6b4ca53e14555b0c7f3d19197b",
         "security/formal/m27_device_authentication.spthy": "e935fe68bc6872ab11599af50f67ca96aee296139b02c4bb2b9ab76e91dbfcbc"
@@ -35,7 +35,7 @@
     {
       "boundary": "KEM idealization",
       "artifacts": {
-        "libVELA/vela-crypto/src/kem.rs": "828694f872a7b63cfbec1ab8810141c08368e9fe9674d59690145894d7bcc155",
+        "libVELA/vela-crypto/src/kem.rs": "745ad9fa88d14048fee7fcd73a8843be83984037b9d228bc0223da78e61749cd",
         "security/formal/m19c_share_sender_authentication.spthy": "7cb3e243ec013165a20fa9988ef65f5697cb71e564eb8853e8d6d0113f291935",
         "security/formal/m13b_enrollment_key_binding.spthy": "0a99ec7e4c091495bfd142d37fd58460ba5a653edb104488d0cd7b50b81a8a4b"
       }
@@ -53,7 +53,7 @@
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
         "desktopVELA/vela-desktop-core/src/lib.rs": "fc669ad646ca899e39cff2891e06d2f0d4d47d3332b610464ee9aecff7caa856",
         "desktopVELA/vela-desktop-core/Cargo.toml": "f213f083ac9a00e39509ebc999d6f122ad8990147e57b3d9a0c18b6dbae3224b",
-        "desktopVELA/Cargo.lock": "535e417ac699d0702e07ef55b99b6a8a9eaea01adc5bd8a33ebe44368d7ca7d4",
+        "desktopVELA/Cargo.lock": "2239987b693143ca1ee3d3ec6d03edd0dba7f3863e8ca1f6c4d0847b2ba02b98",
         "security/formal/m28-trace-equivalence/M28TraceEquivalence.fst": "2e049ca0404d910891e88f33a144b3367204cb4b4130214123d01e197ca7b7a1",
         "security/formal/m28-trace-equivalence/README.md": "82efbc8111e9b22088f08f41266e82cb04ca5e45c26294c568d517cac0cfe8cd",
         "security/formal/m28-trace-equivalence/verify.sh": "7a9ab7652daf691fa3fc7220f7da6f0f47b308620e3a56fc885f8df13b10e958",
@@ -79,7 +79,7 @@
         "libVELA/vela-client-share-policy/src/lib.rs": "97a94c6af11d40b6eafa4930940212d62d2cb5393d6940c7457bb9ce12e9a261",
         "libVELA/vela-client-share-policy/verify-fstar.sh": "4268a7d2c8db86028962f32b1ce9a9f9d93cd1ec302e9d1ab920f1ec68256d15",
         "libVELA/vela-crypto/src/share_envelope.rs": "e35e59660e2000e24047ce524e3cebd05b3b10e98e9c37a9389a22b4d11b8cc5",
-        "libVELA/vela-crypto/src/signing.rs": "82c9e2f3f9882d62cad5707cd8287b1299b373b10629eff912477f519249150b",
+        "libVELA/vela-crypto/src/signing.rs": "3b235d4eac8cd0d71e49fa725bfadddf8b79e5dd93124dc6e054953bcd958889",
         "libVELA/vela-crypto/verify-share-facts-fstar.sh": "3320e20074adbc981ae1594533cd1c210d4d708a95107438328aa71c3a78838a",
         "libVELA/vela-sync-policy/src/lib.rs": "66a983da454039bf18ca2b42c0134692055c7717118c0606cfb142b6a5d96c33",
         "security/formal/m29_signed_share_commit.spthy": "1b57cbec760120c4ac42267ab277a3d17db6439f425f0cddee65a22d32bdd08c",
@@ -111,7 +111,7 @@
     {
       "boundary": "hybrid KEM combiner",
       "artifacts": {
-        "libVELA/vela-crypto/src/kem.rs": "828694f872a7b63cfbec1ab8810141c08368e9fe9674d59690145894d7bcc155",
+        "libVELA/vela-crypto/src/kem.rs": "745ad9fa88d14048fee7fcd73a8843be83984037b9d228bc0223da78e61749cd",
         "security/formal/cryptoverif/kem_v2_x25519_gdh.ocv": "fc5f9fa9beb55117e6a4ff9a0496a8f5b5287f2d2b8724a7608f434848e96777",
         "security/formal/cryptoverif/kem_v2_mlkem_cca.ocv": "0aee82cc577eb7fa26b6525bbed79a1f08e2ce738edca8f2228b2ea946c01b5e",
         "security/formal/cryptoverif/kem_v1_x25519_baseline.ocv": "cf5b6b780c01cd8bca5749723f4f083b7deb29c09dac3ef6a3e94e30a06e39cb",
@@ -124,7 +124,7 @@
     {
       "boundary": "hybrid signature",
       "artifacts": {
-        "libVELA/vela-crypto/src/signing.rs": "82c9e2f3f9882d62cad5707cd8287b1299b373b10629eff912477f519249150b",
+        "libVELA/vela-crypto/src/signing.rs": "3b235d4eac8cd0d71e49fa725bfadddf8b79e5dd93124dc6e054953bcd958889",
         "security/formal/cryptoverif/hybrid_sig_mldsa_euf.ocv": "835dec5e6880fa6aa669ea65b55312b804a4787f0ad861fea05d4fd992970287",
         "security/formal/cryptoverif/hybrid_sig_ed25519_euf.ocv": "89fdf3ca41a6ac0638f5818f689a18d99835f58740c1f549194ce4a37c8ca03f",
         "security/assurance/10-signature-reduction.md": "ca201b11224ffcdc3dcb817d006244371b36d523062f8ae628cc295c5a4f8779"
@@ -153,8 +153,8 @@
         "security/formal/run-cryptoverif-proofs.sh": "978ac49b8e5d423e197fc5ba697103b4727d0e6d61400d366ad9da2e18684f49",
         "security/formal/check-cryptoverif-boundary.py": "3e79da3d7b3ecb9b88aa435ee6fd0c2cebd3d0b41fad322643193879915158cd",
         "security/formal/tests/test_cryptoverif_runner.py": "dcaccec52def47be3e913e2c106728633a8a65de1ce1cc91cdd32bf47fef406d",
-        "libVELA/vela-crypto/src/kem.rs": "828694f872a7b63cfbec1ab8810141c08368e9fe9674d59690145894d7bcc155",
-        "libVELA/vela-crypto/src/signing.rs": "82c9e2f3f9882d62cad5707cd8287b1299b373b10629eff912477f519249150b",
+        "libVELA/vela-crypto/src/kem.rs": "745ad9fa88d14048fee7fcd73a8843be83984037b9d228bc0223da78e61749cd",
+        "libVELA/vela-crypto/src/signing.rs": "3b235d4eac8cd0d71e49fa725bfadddf8b79e5dd93124dc6e054953bcd958889",
         "libVELA/vela-crypto/src/aead.rs": "9e48d9122dbe59d689a5432c9805edf56551a2f805ca48c736ec7fd6aa08c3ca",
         "security/formal/cryptoverif/kem_v2_x25519_gdh_nonuniform.ocv": "d85cef886c776209a68a430ad51007e3c1caa3a07e03bc5833eb9094370c5726",
         "security/formal/cryptoverif/HPKE-LICENSE.txt": "590b84bda61a1562c260501aac68769dd751ca077d61dd634797ea858981eeec",
@@ -260,10 +260,10 @@
         "iosVELA/Sources/AccountViewModel.swift": "a7cef9587b3ba9bc8b8c2623198f2aa398cfbb6ff51d4b7bc35c39403d8872e6",
         "iosVELA/Sources/VaultViewModel.swift": "52995eb00768e9a5f8e7e9b0d2dd3c5538926c3ec2da2409e82328b03b90ae6a",
         "iosVELA/Tests/Phase4Tests.swift": "01d4e994f04ef5500fda0859c5c9030079bae4d2a14d56b560e5a87ffac11d36",
-        "libVELA/vela-android-bridge/Cargo.lock": "ff4621463ce3f48511a54436dc36c9e311508cce84dc68ced1367c9cd600b17b",
+        "libVELA/vela-android-bridge/Cargo.lock": "c419683068f89c7c793b21d99dec0b87792040f7a5c1b0a9757094976effb6fe",
         "libVELA/vela-android-bridge/Cargo.toml": "8c6d0764f0e39b60587c905807fdb2b64ffb4f719449723b79013f6488904d4a",
         "libVELA/vela-android-bridge/src/lib.rs": "5b25f1dbbff3290234f57b0ca833e049e566ebdc0801884bb43831180cbec96b",
-        "libVELA/vela-apple-bridge/Cargo.lock": "6a62e4dba0a4f3683e5f665ce7c3ef65e8ef27c22930ac6c9480d265c674bddb",
+        "libVELA/vela-apple-bridge/Cargo.lock": "8325994d3fef68ebc6e0008a9c5ee93c36173141301c13fd0748fa7116169e49",
         "libVELA/vela-apple-bridge/Cargo.toml": "d46a41003468d361d6f42f6e987d020a59889fe40623adc6aa28ed53d9e9b316",
         "libVELA/vela-apple-bridge/include/vela_apple.h": "4af87996c92151504f2103ec989bd98d2568834bed52fdb3ea981863fdc9eacc",
         "libVELA/vela-apple-bridge/src/lib.rs": "b43f6aae46dd6dff59b0184d2d99ba719920edd468f2410e75f9144e89a5dbed",
@@ -384,7 +384,7 @@
         "serverVELA/vela-session-policy/proofs/fstar/login-raw-nonce-lemmas/Vela_session_policy_login_raw_nonce.fst": "41d223392eef947a168786177e4f9b6c7bfc44c623841cae742870edef38afa6",
         "serverVELA/vela-session-policy/proofs/fstar/login-raw-nonce-lemmas/README.md": "c59f1b048985cf68750b9c33c4ffe4699624cf47e8b5df8ef4c0387a3494adcc",
         "serverVELA/Cargo.toml": "77e23c5dddb56901a805f46b5432e15215ee5bf2e13bed26080459a04e3a2173",
-        "serverVELA/Cargo.lock": "6ca33c3c1794913f987285ab93bcf77c623054ec4da68d77e97b2842a4a512d5",
+        "serverVELA/Cargo.lock": "807e3b9b10a8e7e710e2e59dc3e20a5d718ee22124cee43944724f251b02a501",
         "serverVELA/vela-session-policy/Cargo.toml": "9891af2597c255e247172bade4aa01e6f979d198f4baa567fb4df5800fda8677",
         "serverVELA/vela-session-policy/proofs/fstar/challenge-take-adapter-lemmas/Vela_session_policy_challenge_take_adapter.fst": "55d6f8e91b56ded9db7f8e38cbd9de0e59bd7bf53d35630e05e6048b64a4ac31",
         "serverVELA/vela-session-policy/proofs/fstar/challenge-store-world-lemmas/Vela_session_policy_challenge_store_world.fst": "c4ac18f38ba8e136b7b1143d359f300d9c9b083f69d68a9b1f4012b9d7bf0d0c"

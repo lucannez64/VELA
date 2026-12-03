@@ -10,7 +10,7 @@ path = "src/main.rs"
 
 [dependencies]
 vela-desktop-core = { path = "../vela-desktop-core" }
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 rpassword = "7"
 base64 = "0.22"
 serde_json = "1.0"
