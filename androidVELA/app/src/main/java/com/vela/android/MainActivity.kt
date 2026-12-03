@@ -1,5 +1,7 @@
 package com.vela.android
 
+import com.vela.android.core.AppLanguage
+import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
 import android.net.Uri
@@ -45,6 +47,10 @@ import javax.crypto.Cipher
 import kotlin.coroutines.resume
 
 class MainActivity : FragmentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
     private var pendingCreateRms: ByteArray? = null
     private var backgroundSyncJob: Job? = null
     private var vaultEventsJob: Job? = null
@@ -95,7 +101,7 @@ class MainActivity : FragmentActivity() {
                     items = items,
                     onAddItem = { item ->
                         if (VelaRepositories.vault.richerVaultReadOnly) {
-                            android.widget.Toast.makeText(this@MainActivity, "Upgrade VELA to edit this vault.", android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(this@MainActivity, getString(R.string.main_upgrade_to_edit), android.widget.Toast.LENGTH_LONG).show()
                             false
                         } else {
                             // A rejected write (validation, storage) is shown, never a crash.
@@ -110,7 +116,7 @@ class MainActivity : FragmentActivity() {
                     },
                     onUpdateItem = { item ->
                         if (VelaRepositories.vault.richerVaultReadOnly) {
-                            android.widget.Toast.makeText(this@MainActivity, "Upgrade VELA to edit this vault.", android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(this@MainActivity, getString(R.string.main_upgrade_to_edit), android.widget.Toast.LENGTH_LONG).show()
                             false
                         } else {
                             runCatching { VelaRepositories.vault.updateItem(item) }
@@ -124,7 +130,7 @@ class MainActivity : FragmentActivity() {
                     },
                     onDeleteItem = { id ->
                         if (VelaRepositories.vault.richerVaultReadOnly) {
-                            android.widget.Toast.makeText(this@MainActivity, "Upgrade VELA to edit this vault.", android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(this@MainActivity, getString(R.string.main_upgrade_to_edit), android.widget.Toast.LENGTH_LONG).show()
                             false
                         } else {
                             runCatching { VelaRepositories.vault.deleteItem(id) }
@@ -159,14 +165,14 @@ class MainActivity : FragmentActivity() {
                             VelaRepositories.security.createPasswordVault(password.toCharArray())
                             VelaRepositories.vault.loadFromUnlockedSession()
                             startBackgroundSync()
-                        }.onFailure { VelaRepositories.security.setError(it.message ?: "Password vault creation failed") }
+                        }.onFailure { VelaRepositories.security.setError(it.message ?: getString(R.string.main_password_vault_creation_failed)) }
                     },
                     onUnlockPassword = { password ->
                         runCatching {
                             VelaRepositories.security.unlockWithPassword(password.toCharArray())
                             VelaRepositories.vault.loadFromUnlockedSession()
                             onVaultUnlocked()
-                        }.onFailure { VelaRepositories.security.setError("Invalid password or corrupted vault") }
+                        }.onFailure { VelaRepositories.security.setError(getString(R.string.main_invalid_password)) }
                     },
                     onOpenAutofillSettings = {
                         val primary = Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).apply {
@@ -491,7 +497,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun showWriteError(error: Throwable) {
-        android.widget.Toast.makeText(this, error.message ?: "Could not save this change.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(this, error.message ?: getString(R.string.main_could_not_save), android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** Push a local edit now instead of waiting for the next timer tick. */
@@ -605,15 +611,15 @@ class MainActivity : FragmentActivity() {
         val cipher = runCatching { VelaRepositories.security.beginBiometricVaultCreation() }
             .onFailure {
                 rms.fill(0)
-                VelaRepositories.security.setError(it.message ?: "Biometric vault creation failed")
+                VelaRepositories.security.setError(it.message ?: getString(R.string.main_biometric_vault_creation_failed))
             }
             .getOrNull() ?: return
 
         pendingCreateRms?.fill(0)
         pendingCreateRms = rms
         promptBiometric(
-            title = "Create VELA vault",
-            subtitle = "Authenticate to protect the vault key with Android Keystore",
+            title = getString(R.string.main_prompt_create_title),
+            subtitle = getString(R.string.main_prompt_create_subtitle),
             cipher = cipher,
             onCipher = { authenticatedCipher ->
                 val generated = pendingCreateRms ?: return@promptBiometric
@@ -634,31 +640,31 @@ class MainActivity : FragmentActivity() {
 
     private fun unlockBiometricVault() {
         val cipher = runCatching { VelaRepositories.security.beginBiometricUnlock() }
-            .onFailure { VelaRepositories.security.setError(it.message ?: "Biometric unlock failed") }
+            .onFailure { VelaRepositories.security.setError(it.message ?: getString(R.string.main_biometric_unlock_failed)) }
             .getOrNull() ?: return
 
         promptBiometric(
-            title = "Unlock VELA",
-            subtitle = "Authenticate to unlock the local vault key",
+            title = getString(R.string.main_prompt_unlock_title),
+            subtitle = getString(R.string.main_prompt_unlock_subtitle),
             cipher = cipher,
             onCipher = { authenticatedCipher ->
                 runCatching {
                     VelaRepositories.security.finishBiometricUnlock(authenticatedCipher)
                     VelaRepositories.vault.loadFromUnlockedSession()
                     onVaultUnlocked()
-                }.onFailure { VelaRepositories.security.setError(it.message ?: "Biometric unlock failed") }
+                }.onFailure { VelaRepositories.security.setError(it.message ?: getString(R.string.main_biometric_unlock_failed)) }
             }
         )
     }
 
     private fun protectEnrolledBiometric() {
         val cipher = runCatching { VelaRepositories.security.beginBiometricVaultCreation() }
-            .onFailure { VelaRepositories.security.setError(it.message ?: "Biometric protection failed") }
+            .onFailure { VelaRepositories.security.setError(it.message ?: getString(R.string.main_biometric_protection_failed)) }
             .getOrNull() ?: return
 
         promptBiometric(
-            title = "Secure VELA vault",
-            subtitle = "Authenticate to protect the vault on this device",
+            title = getString(R.string.main_prompt_secure_title),
+            subtitle = getString(R.string.main_prompt_secure_subtitle),
             cipher = cipher,
             onCipher = { authenticatedCipher ->
                 val rmsCopy = VelaRepositories.security.currentRmsCopy() ?: return@promptBiometric
@@ -705,15 +711,15 @@ class MainActivity : FragmentActivity() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     val authenticatedCipher = result.cryptoObject?.cipher
                     if (authenticatedCipher == null) {
-                        VelaRepositories.security.setError("Biometric prompt did not return a cipher")
+                        VelaRepositories.security.setError(getString(R.string.main_biometric_no_cipher))
                         return
                     }
                     runCatching { onCipher(authenticatedCipher) }
-                        .onFailure { VelaRepositories.security.setError(it.message ?: "Could not open the vault") }
+                        .onFailure { VelaRepositories.security.setError(it.message ?: getString(R.string.main_could_not_open_vault)) }
                 }
 
                 override fun onAuthenticationFailed() {
-                    VelaRepositories.security.setError("Biometric authentication failed")
+                    VelaRepositories.security.setError(getString(R.string.main_biometric_auth_failed))
                 }
             }
         )
@@ -722,7 +728,7 @@ class MainActivity : FragmentActivity() {
             .setTitle(title)
             .setSubtitle(subtitle)
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            .setNegativeButtonText("Cancel")
+            .setNegativeButtonText(getString(R.string.common_cancel))
             .build()
 
         prompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(cipher))

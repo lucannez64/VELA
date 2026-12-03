@@ -38,11 +38,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vela.android.MainActivity
+import com.vela.android.R
 import com.vela.android.core.NativeVelaCore
 import com.vela.android.sync.V3EnrollmentLocator
 import com.vela.android.ui.components.StatusBadge
@@ -68,7 +70,8 @@ fun EnrollDeviceScreen(
     onProtectPassword: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    val activity = LocalContext.current as? MainActivity
+    val context = LocalContext.current
+    val activity = context as? MainActivity
     var serverUrl by remember { mutableStateOf("") }
     var enrollmentCode by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -133,7 +136,7 @@ fun EnrollDeviceScreen(
             Spacer(Modifier.height(24.dp))
 
             Text(
-                "Enroll Device",
+                stringResource(R.string.enroll_title),
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -141,11 +144,11 @@ fun EnrollDeviceScreen(
             Spacer(Modifier.height(8.dp))
 
             val subtitle = when {
-                joinFingerprint != null && !isEnrolled -> "Confirm this device on your other one"
-                isEnrolling -> "Registering with server..."
-                isEnrolled && !showPasswordSetup -> "Vault downloaded. Secure it locally."
-                isEnrolled && showPasswordSetup -> "Create a strong fallback password"
-                else -> "Link this device to your existing vault"
+                joinFingerprint != null && !isEnrolled -> stringResource(R.string.enroll_subtitle_confirm)
+                isEnrolling -> stringResource(R.string.enroll_subtitle_registering)
+                isEnrolled && !showPasswordSetup -> stringResource(R.string.enroll_subtitle_downloaded)
+                isEnrolled && showPasswordSetup -> stringResource(R.string.enroll_subtitle_create_password)
+                else -> stringResource(R.string.enroll_subtitle_default)
             }
 
             Text(
@@ -172,7 +175,7 @@ fun EnrollDeviceScreen(
                 // Claimed, waiting on the other device's user. The form is gone
                 // — there is nothing left to type, and one thing to read.
                 Text(
-                    "Your other device is now showing several codes. Pick this one on it:",
+                    stringResource(R.string.enroll_pick_code),
                     color = VelaColors.TextSecondary,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center
@@ -196,9 +199,7 @@ fun EnrollDeviceScreen(
                 Spacer(Modifier.height(16.dp))
 
                 Text(
-                    "This code is computed on this device from the key it just generated for " +
-                        "itself. Nobody else can produce it, which is what makes picking it on " +
-                        "your other device mean something.",
+                    stringResource(R.string.enroll_join_explanation),
                     color = VelaColors.TextMuted,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center
@@ -207,7 +208,7 @@ fun EnrollDeviceScreen(
                 Spacer(Modifier.height(20.dp))
 
                 Text(
-                    "Waiting for confirmation...",
+                    stringResource(R.string.enroll_waiting),
                     color = VelaColors.TextSecondary,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
@@ -216,14 +217,14 @@ fun EnrollDeviceScreen(
                 Spacer(Modifier.height(20.dp))
 
                 VelaButton(
-                    text = "Cancel",
+                    text = stringResource(R.string.common_cancel),
                     onClick = onCancelJoin,
                     style = VelaButtonStyle.Surface
                 )
             } else if (isEnrolled) {
                 if (!showPasswordSetup) {
                     VelaButton(
-                        text = "Secure with Biometric",
+                        text = stringResource(R.string.enroll_secure_biometric),
                         onClick = onProtectBiometric,
                         style = VelaButtonStyle.Gradient,
                         icon = Icons.Filled.Fingerprint
@@ -232,7 +233,7 @@ fun EnrollDeviceScreen(
                     Spacer(Modifier.height(16.dp))
 
                     VelaButton(
-                        text = "Secure with Password",
+                        text = stringResource(R.string.enroll_secure_password),
                         onClick = { showPasswordSetup = true },
                         style = VelaButtonStyle.Surface,
                         icon = Icons.Filled.Key
@@ -241,7 +242,7 @@ fun EnrollDeviceScreen(
                     Spacer(Modifier.height(16.dp))
 
                     VelaButton(
-                        text = "Back",
+                        text = stringResource(R.string.common_back),
                         onClick = onBack,
                         style = VelaButtonStyle.TextOnly
                     )
@@ -249,15 +250,15 @@ fun EnrollDeviceScreen(
                     VelaTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = "Master Password",
+                        label = stringResource(R.string.enroll_master_password_label),
                         isPassword = true,
-                        placeholder = "8+ characters"
+                        placeholder = stringResource(R.string.enroll_master_password_placeholder)
                     )
 
                     Spacer(Modifier.height(20.dp))
 
                     VelaButton(
-                        text = "Create Password Vault",
+                        text = stringResource(R.string.enroll_create_password_vault),
                         onClick = {
                             if (password.length >= 8) onProtectPassword(password)
                         },
@@ -269,7 +270,7 @@ fun EnrollDeviceScreen(
                     Spacer(Modifier.height(12.dp))
 
                     VelaButton(
-                        text = "Back",
+                        text = stringResource(R.string.common_back),
                         onClick = { showPasswordSetup = false },
                         style = VelaButtonStyle.TextOnly
                     )
@@ -278,8 +279,8 @@ fun EnrollDeviceScreen(
                 VelaTextField(
                     value = serverUrl,
                     onValueChange = { serverUrl = it },
-                    label = "Server URL",
-                    placeholder = "https://your-server.com",
+                    label = stringResource(R.string.enroll_server_url_label),
+                    placeholder = stringResource(R.string.enroll_server_url_placeholder),
                     enabled = !isEnrolling
                 )
 
@@ -288,9 +289,9 @@ fun EnrollDeviceScreen(
                 VelaTextField(
                     value = enrollmentCode,
                     onValueChange = { enrollmentCode = it },
-                    label = "Enrollment Code",
+                    label = stringResource(R.string.enroll_enrollment_code_label),
                     isPassword = true,
-                    placeholder = "From your primary device",
+                    placeholder = stringResource(R.string.enroll_enrollment_code_placeholder),
                     enabled = !isEnrolling
                 )
 
@@ -303,30 +304,30 @@ fun EnrollDeviceScreen(
 
                 VelaButton(
                     text = scannedTotal?.let { total ->
-                        "Scan QR (${scannedParts.size}/$total)"
-                    } ?: "Scan QR Code",
+                        stringResource(R.string.enroll_scan_qr_progress, scannedParts.size, total)
+                    } ?: stringResource(R.string.enroll_scan_qr),
                     onClick = {
                         if (activity == null) {
-                            scanMessage = "Unable to open QR scanner"
+                            scanMessage = context.getString(R.string.enroll_error_scanner)
                         } else {
-                            activity.launchQrScanner("Scan VELA enrollment QR") { contents ->
+                            activity.launchQrScanner(context.getString(R.string.enroll_scan_qr_prompt)) { contents ->
                                 if (contents.isNullOrBlank()) {
-                                    scanMessage = "Scan cancelled"
+                                    scanMessage = context.getString(R.string.enroll_scan_cancelled)
                                 } else {
                                     val parsed = parseEnrollmentQr(contents)
                                     if (parsed == null) {
                                         enrollmentCode = contents.trim()
-                                        scanMessage = "Enrollment code scanned"
+                                        scanMessage = context.getString(R.string.enroll_code_scanned)
                                     } else {
                                         scannedTotal = parsed.total
                                         scannedParts = scannedParts + (parsed.index to parsed.payload)
                                         val count = (scannedParts + (parsed.index to parsed.payload)).size
-                                        scanMessage = "Scanned QR part $count of ${parsed.total}"
+                                        scanMessage = context.getString(R.string.enroll_qr_part_scanned, count, parsed.total)
                                         if (count == parsed.total) {
                                             enrollmentCode = (1..parsed.total).joinToString("") { part ->
                                                 (scannedParts + (parsed.index to parsed.payload))[part].orEmpty()
                                             }
-                                            scanMessage = "Enrollment QR complete"
+                                            scanMessage = context.getString(R.string.enroll_qr_complete)
                                         }
                                     }
                                 }
@@ -354,21 +355,17 @@ fun EnrollDeviceScreen(
                                 tint = VelaColors.ErrorRed
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Legacy enrollment code", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = VelaColors.ErrorRed)
+                            Text(stringResource(R.string.enroll_legacy_title), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = VelaColors.ErrorRed)
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "This is an older-style enrollment code, and it carries your vault's key material " +
-                                "inside the code itself. Anyone who captured it — a photo, clipboard history, a " +
-                                "message relay — can join your vault without your approval. The verification code " +
-                                "above proves the code wasn't swapped, not that nobody copied it.",
+                            stringResource(R.string.enroll_legacy_warning),
                             fontSize = 11.sp,
                             color = VelaColors.TextSecondary
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Only continue if you handed this code over directly, device to device, just now. " +
-                                "If it travelled by any other route, go back and generate a fresh code on your other device.",
+                            stringResource(R.string.enroll_legacy_warning_bold),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -391,12 +388,11 @@ fun EnrollDeviceScreen(
                                 tint = VelaColors.WarningAmber
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Verify this code", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = VelaColors.WarningAmber)
+                            Text(stringResource(R.string.enroll_verify_title), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = VelaColors.WarningAmber)
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Compare against the verification code shown on your other device's " +
-                                "\"Enrollment Code\" dialog. If it doesn't match, stop.",
+                            stringResource(R.string.enroll_verify_body),
                             fontSize = 11.sp,
                             color = VelaColors.TextSecondary
                         )
@@ -419,7 +415,7 @@ fun EnrollDeviceScreen(
                                 colors = CheckboxDefaults.colors(checkedColor = VelaColors.Violet)
                             )
                             Text(
-                                "It matches the code on my other device",
+                                stringResource(R.string.enroll_verify_checkbox),
                                 fontSize = 12.sp,
                                 color = VelaColors.TextSecondary
                             )
@@ -431,9 +427,9 @@ fun EnrollDeviceScreen(
 
                 VelaButton(
                     text = when {
-                        isEnrolling -> "Enrolling..."
-                        isV3Code -> "Continue"
-                        else -> "Enroll"
+                        isEnrolling -> stringResource(R.string.enroll_enrolling)
+                        isV3Code -> stringResource(R.string.enroll_continue)
+                        else -> stringResource(R.string.enroll_action)
                     },
                     onClick = {
                         if (enrollmentCode.isNotBlank()) {
@@ -448,7 +444,7 @@ fun EnrollDeviceScreen(
                 Spacer(Modifier.height(12.dp))
 
                 VelaButton(
-                    text = "Back",
+                    text = stringResource(R.string.common_back),
                     onClick = onBack,
                     style = VelaButtonStyle.TextOnly
                 )
@@ -464,7 +460,7 @@ fun EnrollDeviceScreen(
                 Icon(Icons.Outlined.Lock, null, modifier = Modifier.size(12.dp), tint = VelaColors.TextMuted)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "Encrypted locally · Optional server sync",
+                    stringResource(R.string.enroll_footer),
                     fontSize = 11.sp,
                     color = VelaColors.TextMuted
                 )

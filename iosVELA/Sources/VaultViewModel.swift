@@ -90,7 +90,7 @@ final class VaultViewModel: ObservableObject {
         errorMessage = nil
         Task { @MainActor in
             guard let context = await BiometricGate.authenticate(reason: "Unlock your VELA vault") else {
-                errorMessage = "Authentication failed."
+                errorMessage = String(localized: "Authentication failed.")
                 return
             }
             do {
@@ -102,7 +102,7 @@ final class VaultViewModel: ObservableObject {
                 lockState = .unlocked
                 AuditLog.shared.record("vault_unlocked", "biometric")
             } catch {
-                errorMessage = "Couldn't open the vault."
+                errorMessage = String(localized: "Couldn't open the vault.")
             }
         }
     }
@@ -160,7 +160,7 @@ final class VaultViewModel: ObservableObject {
             lockState = .unlocked
             AuditLog.shared.record("vault_unlocked", "password")
         } catch {
-            errorMessage = "Wrong password."
+            errorMessage = String(localized: "Wrong password.")
         }
     }
 
@@ -208,12 +208,12 @@ final class VaultViewModel: ObservableObject {
     private func checkWritable(_ item: VaultItem, old: VaultItem?) -> Bool {
         errorMessage = nil
         guard envelope.schemaVersion <= 2 else {
-            errorMessage = "Update VELA to edit this vault."
+            errorMessage = String(localized: "Update VELA to edit this vault.")
             return false
         }
         guard item.hasRichData || envelope.schemaVersion >= 2 else { return true }
         guard envelope.schemaVersion >= 2 else {
-            errorMessage = "Turn on folders and custom fields first."
+            errorMessage = String(localized: "Turn on folders and custom fields first.")
             return false
         }
         do {
@@ -237,7 +237,7 @@ final class VaultViewModel: ObservableObject {
         guard envelope.schemaVersion < 2 else { return }
         _ = try VelaCoreFFI.richItems(["operation": "capabilities"])
         guard let r = rms, lockState == .unlocked else {
-            throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unlock the vault first."])
+            throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Unlock the vault first.")])
         }
         // Keep an encrypted snapshot before the first schema-2 write.
         try repo.save(currentStore, rms: r)
@@ -282,7 +282,7 @@ final class VaultViewModel: ObservableObject {
     /// at a deleted folder or tag.
     func mutateOrganization(_ action: OrganizationAction) throws {
         guard envelope.schemaVersion == 2 else {
-            throw NSError(domain: "VELA", code: 2, userInfo: [NSLocalizedDescriptionKey: "Turn on folders and custom fields first."])
+            throw NSError(domain: "VELA", code: 2, userInfo: [NSLocalizedDescriptionKey: String(localized: "Turn on folders and custom fields first.")])
         }
         let result = try VelaCoreFFI.richItems([
             "operation": "mutate",
@@ -389,7 +389,7 @@ final class VaultViewModel: ObservableObject {
         } catch {
             // Never mark a failed reload as a loaded empty vault.
             lock()
-            errorMessage = "Couldn't reload the vault."
+            errorMessage = String(localized: "Couldn't reload the vault.")
         }
     }
 
@@ -434,7 +434,7 @@ final class VaultViewModel: ObservableObject {
     /// Publish only after encryption and atomic disk persistence succeed.
     private func commit(_ candidate: VaultStore, notifyLocalChange: Bool = true) throws {
         guard let r = rms, lockState == .unlocked else {
-            throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unlock the vault first."])
+            throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Unlock the vault first.")])
         }
         try repo.save(candidate, rms: r)
         envelope = candidate
@@ -449,7 +449,7 @@ final class VaultViewModel: ObservableObject {
             try repo.save(currentStore, rms: r)
             if notifyLocalChange { onLocalChange?() }
         } catch {
-            errorMessage = "Couldn't save the vault."
+            errorMessage = String(localized: "Couldn't save the vault.")
         }
     }
 }
@@ -466,14 +466,18 @@ struct VaultImportSummary {
     var failure: String?
 
     var summary: String {
-        if let failure { return "Import failed: \(failure)" }
+        if let failure { return String(localized: "Import failed: \(failure)") }
         var text = source.isEmpty ? "" : "\(source): "
-        text += "imported \(added)"
-        if duplicates > 0 { text += ", \(duplicates) already in vault" }
-        if preserved > 0 { text += ", \(preserved) with folders/tags/fields" }
-        if converted > 0 { text += ", \(converted) converted to notes" }
-        if skipped > 0 { text += ", \(skipped) item types skipped" }
-        if !unsupported.isEmpty { text += " · unsupported: \(unsupported.joined(separator: ", "))" }
+        var parts: [String] = []
+        parts.append(String(localized: "imported \(added)"))
+        if duplicates > 0 { parts.append(String(localized: "\(duplicates) already in vault")) }
+        if preserved > 0 { parts.append(String(localized: "\(preserved) with folders/tags/fields")) }
+        if converted > 0 { parts.append(String(localized: "\(converted) converted to notes")) }
+        if skipped > 0 { parts.append(String(localized: "\(skipped) item types skipped")) }
+        text += parts.joined(separator: ", ")
+        if !unsupported.isEmpty {
+            text += " · " + String(localized: "unsupported: \(unsupported.joined(separator: ", "))")
+        }
         return text
     }
 }
@@ -496,7 +500,7 @@ extension VaultViewModel {
         summary.skipped = (response["skippedUnsupported"] as? NSNumber)?.intValue ?? 0
         if let unsupported = response["unsupported"] as? [String: Any] {
             summary.unsupported = unsupported.compactMap { key, value in
-                (value as? NSNumber).map { "\(key) ×\($0.intValue)" }
+                (value as? NSNumber).map { "\(CoreMessages.localize(key)) ×\($0.intValue)" }
             }.sorted()
         }
         guard let entries = response["entries"] as? [[String: Any]] else { return summary }
@@ -573,7 +577,7 @@ extension VaultViewModel {
             let name = importNonEmpty(entry["name"] as? String)
                 ?? importNonEmpty(entry["url"] as? String)
                 ?? importNonEmpty(entry["username"] as? String)
-                ?? "Imported item"
+                ?? String(localized: "Imported item")
             let itemType: String
             switch kind {
             case "note": itemType = "secureNote"

@@ -24,44 +24,44 @@ struct MoreScreen: View {
                 InstrumentBrand(sync: sync, onLock: onLock).arrive(0)
                 profileCard.padding(.top, 3).padding(.bottom, 25).arrive(1)
 
-                GroupLabel(text: "01 / Vault").arrive(2)
+                GroupLabel(text: String(localized: "01 / Vault")).arrive(2)
                 InstrumentGroup {
-                    InstrumentMenuRow(icon: .star, label: "Favourites", meta: "\(favorites)") { onOpen(.favorites) }
+                    InstrumentMenuRow(icon: .star, label: String(localized: "Favourites"), meta: "\(favorites)") { onOpen(.favorites) }
                     GroupDivider()
-                    InstrumentMenuRow(icon: .shield, label: "Needs attention", meta: attention > 0 ? "\(attention)" : nil) { onOpen(.attention) }
+                    InstrumentMenuRow(icon: .shield, label: String(localized: "Needs attention"), meta: attention > 0 ? "\(attention)" : nil) { onOpen(.attention) }
                     GroupDivider()
-                    InstrumentMenuRow(icon: .grid, label: "Folders & tags", meta: collectionsMeta) { onOpen(.collections) }
+                    InstrumentMenuRow(icon: .grid, label: String(localized: "Folders & tags"), meta: collectionsMeta) { onOpen(.collections) }
                         .accessibilityIdentifier("collectionsLink")
                 }
                 .arrive(2)
 
-                GroupLabel(text: "02 / Security").arrive(3)
+                GroupLabel(text: String(localized: "02 / Security")).arrive(3)
                 InstrumentGroup {
-                    InstrumentMenuRow(icon: .share, label: "Sharing") { onOpen(.sharing) }
+                    InstrumentMenuRow(icon: .share, label: String(localized: "Sharing")) { onOpen(.sharing) }
                         .accessibilityIdentifier("sharingLink")
                     GroupDivider()
-                    InstrumentMenuRow(icon: .shield, label: "Breach watch") { onOpen(.breach) }
+                    InstrumentMenuRow(icon: .shield, label: String(localized: "Breach watch")) { onOpen(.breach) }
                         .accessibilityIdentifier("breachLink")
                 }
                 .arrive(3)
 
-                GroupLabel(text: "03 / This device").arrive(4)
+                GroupLabel(text: String(localized: "03 / This device")).arrive(4)
                 InstrumentGroup {
-                    InstrumentMenuRow(icon: .device, label: "Devices") { onOpen(.devices) }
+                    InstrumentMenuRow(icon: .device, label: String(localized: "Devices")) { onOpen(.devices) }
                         .accessibilityIdentifier("devicesLink")
                     GroupDivider()
-                    InstrumentMenuRow(icon: .pulse, label: "Activity") { onOpen(.activity) }
+                    InstrumentMenuRow(icon: .pulse, label: String(localized: "Activity")) { onOpen(.activity) }
                         .accessibilityIdentifier("auditLink")
                     GroupDivider()
-                    InstrumentMenuRow(icon: .palette, label: "Theme", meta: themeName) { onOpen(.theme) }
+                    InstrumentMenuRow(icon: .palette, label: String(localized: "Theme"), meta: themeName) { onOpen(.theme) }
                         .accessibilityIdentifier("themeLink")
                     GroupDivider()
-                    InstrumentMenuRow(icon: .gear, label: "Settings") { onOpen(.settings) }
+                    InstrumentMenuRow(icon: .gear, label: String(localized: "Settings")) { onOpen(.settings) }
                         .accessibilityIdentifier("settingsButton")
                 }
                 .arrive(4)
 
-                InstrumentPill(text: "Lock vault", icon: .lock, style: .primary, fullWidth: true, action: onLock)
+                InstrumentPill(text: String(localized: "Lock vault"), icon: .lock, style: .primary, fullWidth: true, action: onLock)
                     .accessibilityIdentifier("moreLockButton")
                     .padding(.top, 12)
                     .arrive(5)
@@ -86,7 +86,7 @@ struct MoreScreen: View {
                         .foregroundColor(ink.muted)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    MonoLabel("This phone · Personal vault", color: ink.faint, size: 8)
+                    MonoLabel(String(localized: "This phone · Personal vault"), color: ink.faint, size: 8)
                 }
                 Spacer(minLength: 0)
                 InstrumentIcon(name: .chev, size: 15, color: ink.muted)
@@ -124,10 +124,10 @@ struct ThemeSheet: View {
                     .tracking(-0.6)
                     .foregroundColor(ink.text)
                 Spacer()
-                InstrumentIconButton(icon: .x, label: "Close", iconSize: 17, action: onClose)
+                InstrumentIconButton(icon: .x, label: String(localized: "Close"), iconSize: 17, action: onClose)
             }
             .padding(.bottom, 8)
-            FineText("Every theme keeps the same calm layout. Pick the one that suits the light around you.")
+            FineText(String(localized: "Every theme keeps the same calm layout. Pick the one that suits the light around you."))
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)], spacing: 9) {
                 ForEach(InstrumentThemeID.allCases) { theme in
                     let on = theme.rawValue == selection

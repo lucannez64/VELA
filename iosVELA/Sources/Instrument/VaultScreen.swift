@@ -30,9 +30,9 @@ struct VaultScreen: View {
     }
 
     private static let types: [TypeChip] = [
-        TypeChip(type: nil, label: "All"), TypeChip(type: "login", label: "Logins"),
-        TypeChip(type: "creditCard", label: "Cards"), TypeChip(type: "secureNote", label: "Notes"),
-        TypeChip(type: "passkey", label: "Passkeys"), TypeChip(type: "identity", label: "Identities"),
+        TypeChip(type: nil, label: String(localized: "All")), TypeChip(type: "login", label: String(localized: "Logins")),
+        TypeChip(type: "creditCard", label: String(localized: "Cards")), TypeChip(type: "secureNote", label: String(localized: "Notes")),
+        TypeChip(type: "passkey", label: String(localized: "Passkeys")), TypeChip(type: "identity", label: String(localized: "Identities")),
     ]
 
     private var attention: Set<String> { items.accountsNeedingAttention }
@@ -72,9 +72,9 @@ struct VaultScreen: View {
 
     private var title: String {
         switch scope {
-        case .attention: return "A little attention."
-        case .favorites: return "Favourites."
-        case .all: return "All the essentials."
+        case .attention: return String(localized: "A little attention.")
+        case .favorites: return String(localized: "Favourites.")
+        case .all: return String(localized: "All the essentials.")
         }
     }
 
@@ -85,8 +85,8 @@ struct VaultScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 InstrumentBrand(sync: sync, onLock: onLock).arrive(0)
                 HStack(alignment: .center) {
-                    InstrumentHeading(eyebrow: "01 / Your vault", title: title)
-                    InstrumentIconButton(icon: .plus, label: "Add item", action: onAdd)
+                    InstrumentHeading(eyebrow: String(localized: "01 / Your vault"), title: title)
+                    InstrumentIconButton(icon: .plus, label: String(localized: "Add item"), action: onAdd)
                         .accessibilityIdentifier("addItemButton")
                 }
                 .arrive(1)
@@ -103,15 +103,15 @@ struct VaultScreen: View {
                                     scope = .all
                                 }
                             }
-                            .accessibilityIdentifier("chip-\(entry.label)")
+                            .accessibilityIdentifier("chip-\(entry.type ?? "all")")
                         }
                         if scope == .favorites {
-                            InstrumentChip(text: "Favourites ×", selected: true) {
+                            InstrumentChip(text: String(localized: "Favourites ×"), selected: true) {
                                 withAnimation(.instrument(0.3)) { scope = .all }
                             }
                         }
                         if scope == .attention {
-                            InstrumentChip(text: "Attention ×", selected: true) {
+                            InstrumentChip(text: String(localized: "Attention ×"), selected: true) {
                                 withAnimation(.instrument(0.3)) { scope = .all }
                             }
                         }
@@ -126,7 +126,7 @@ struct VaultScreen: View {
                 if organization.enabled && (!organization.folders.isEmpty || !organization.tags.isEmpty) {
                     collectionFilter.padding(.top, 6).arrive(3)
                 }
-                SectionHead(label: "Saved items") {
+                SectionHead(label: String(localized: "Saved items")) {
                     Text(rows.count < 10 ? "0\(rows.count)" : "\(rows.count)")
                         .font(InstrumentFont.mono(11))
                         .foregroundColor(ink.violet)
@@ -159,9 +159,9 @@ struct VaultScreen: View {
 
     private var filterLabel: String {
         var parts: [String] = []
-        if let folderFilter { parts.append(folderFilter.isEmpty ? "Unfiled" : organization.path(of: folderFilter)) }
+        if let folderFilter { parts.append(folderFilter.isEmpty ? String(localized: "Unfiled") : organization.path(of: folderFilter)) }
         if let tagFilter, let name = organization.tagName(tagFilter) { parts.append("# " + name) }
-        return parts.isEmpty ? "All folders & tags" : parts.joined(separator: " · ")
+        return parts.isEmpty ? String(localized: "All folders & tags") : parts.joined(separator: " · ")
     }
 
     private var collectionFilter: some View {
@@ -194,7 +194,7 @@ struct VaultScreen: View {
             }
             .accessibilityIdentifier("collectionFilter")
             if folderFilter != nil || tagFilter != nil {
-                InstrumentIconButton(icon: .x, label: "Clear filter", size: 36, iconSize: 13) {
+                InstrumentIconButton(icon: .x, label: String(localized: "Clear filter"), size: 36, iconSize: 13) {
                     setFilter(folder: nil, tag: nil)
                 }
             }
@@ -211,14 +211,14 @@ struct VaultScreen: View {
 
     private var emptyState: some View {
         VStack(spacing: 0) {
-            Text(items.isEmpty ? "A place for your essentials." : "No matches.")
+            Text(items.isEmpty ? String(localized: "A place for your essentials.") : String(localized: "No matches."))
                 .font(InstrumentFont.body(14))
                 .foregroundColor(ink.text)
-            FineText(items.isEmpty ? "Save your first login, card or private note." : "Try another name or item type.",
+            FineText(items.isEmpty ? String(localized: "Save your first login, card or private note.") : String(localized: "Try another name or item type."),
                      alignment: .center)
                 .padding(.top, 12)
             if items.isEmpty {
-                InstrumentPill(text: "Add an item", icon: .plus, action: onAdd).padding(.top, 18)
+                InstrumentPill(text: String(localized: "Add an item"), icon: .plus, action: onAdd).padding(.top, 18)
             }
         }
         .frame(maxWidth: .infinity)

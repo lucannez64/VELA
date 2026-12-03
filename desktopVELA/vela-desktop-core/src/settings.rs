@@ -17,6 +17,9 @@ pub struct Settings {
     pub quick_search_shortcut: String,
     pub extension_connected: bool,
     pub extension_version: Option<String>,
+    /// Interface language. Missing in files saved before it existed.
+    #[serde(default)]
+    pub language: Language,
 }
 
 fn default_quick_search_shortcut() -> String {
@@ -43,6 +46,17 @@ pub enum Theme {
     Light,
 }
 
+/// Interface language chosen in Settings.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    /// Follow the operating system's language.
+    #[default]
+    System,
+    En,
+    Fr,
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -58,6 +72,7 @@ impl Default for Settings {
             quick_search_shortcut: default_quick_search_shortcut(),
             extension_connected: false,
             extension_version: None,
+            language: Language::System,
         }
     }
 }
@@ -77,15 +92,30 @@ mod tests {
 
     #[test]
     fn normalize_shortcut_falls_back_to_default_on_empty() {
-        assert_eq!(normalize_quick_search_shortcut(""), DEFAULT_QUICK_SEARCH_SHORTCUT);
-        assert_eq!(normalize_quick_search_shortcut("   "), DEFAULT_QUICK_SEARCH_SHORTCUT);
-        assert_eq!(normalize_quick_search_shortcut("\t\n "), DEFAULT_QUICK_SEARCH_SHORTCUT);
+        assert_eq!(
+            normalize_quick_search_shortcut(""),
+            DEFAULT_QUICK_SEARCH_SHORTCUT
+        );
+        assert_eq!(
+            normalize_quick_search_shortcut("   "),
+            DEFAULT_QUICK_SEARCH_SHORTCUT
+        );
+        assert_eq!(
+            normalize_quick_search_shortcut("\t\n "),
+            DEFAULT_QUICK_SEARCH_SHORTCUT
+        );
     }
 
     #[test]
     fn normalize_shortcut_trims_and_keeps_valid() {
-        assert_eq!(normalize_quick_search_shortcut(" Ctrl+Alt+Q "), "Ctrl+Alt+Q");
-        assert_eq!(normalize_quick_search_shortcut("Ctrl+Shift+F"), "Ctrl+Shift+F");
+        assert_eq!(
+            normalize_quick_search_shortcut(" Ctrl+Alt+Q "),
+            "Ctrl+Alt+Q"
+        );
+        assert_eq!(
+            normalize_quick_search_shortcut("Ctrl+Shift+F"),
+            "Ctrl+Shift+F"
+        );
     }
 
     #[test]
@@ -107,7 +137,10 @@ mod tests {
 
     #[test]
     fn theme_serializes_lowercase() {
-        assert_eq!(serde_json::to_string(&Theme::Macchiato).unwrap(), "\"macchiato\"");
+        assert_eq!(
+            serde_json::to_string(&Theme::Macchiato).unwrap(),
+            "\"macchiato\""
+        );
         assert_eq!(serde_json::to_string(&Theme::Dark).unwrap(), "\"dark\"");
     }
 

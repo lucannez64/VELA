@@ -16,6 +16,7 @@ use vela_desktop_core::AppState;
 
 use crate::background::GuardedSpawn;
 use crate::fonts;
+use crate::i18n::{t, tf, Key};
 use crate::icon::icon;
 use crate::sidebar::{NavView, Sidebar, SidebarEvent};
 use crate::theme::{Palette, ThemeId};
@@ -30,6 +31,7 @@ use crate::views::vault_browser::{VaultBrowser, VaultBrowserEvent};
 
 pub enum AppShellEvent {
     ThemeChanged(ThemeId),
+    LanguageChanged(vela_desktop_core::settings::Language),
     Locked,
     /// The vault was actually, permanently deleted — go back to Welcome
     /// (first-launch), not BiometricGate.
@@ -78,6 +80,8 @@ pub struct AppShell {
 impl AppShell {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
+            .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
             .detach();
         let sidebar = cx.new(Sidebar::new);
         let organization_panel = cx.new(|cx| {
@@ -213,7 +217,7 @@ impl AppShell {
                 // A copied secret must not outlive the unlocked session —
                 // same reason the original calls `clearClipboard()` here.
                 crate::clipboard::clear(cx);
-                crate::toast::show(cx, "Session locked", crate::toast::ToastKind::Info);
+                crate::toast::show(cx, t(Key::SessionLocked), crate::toast::ToastKind::Info);
                 cx.emit(AppShellEvent::Locked);
             }
         });
@@ -319,6 +323,9 @@ impl AppShell {
         let subscription = cx.subscribe(&settings, |_this, _settings, event, cx| match event {
             SettingsScreenEvent::ThemeChanged(theme_id) => {
                 cx.emit(AppShellEvent::ThemeChanged(*theme_id));
+            }
+            SettingsScreenEvent::LanguageChanged(language) => {
+                cx.emit(AppShellEvent::LanguageChanged(*language));
             }
             SettingsScreenEvent::SignedOut => cx.emit(AppShellEvent::Locked),
             SettingsScreenEvent::VaultDeleted => cx.emit(AppShellEvent::VaultDeleted),
@@ -473,9 +480,9 @@ impl AppShell {
         }
 
         let subtitle = if methods == 0 {
-            "No recovery methods are set up. Nobody can restore it for you — not support, not us."
+            t(Key::RecoveryNone)
         } else {
-            "1 of the 2 recovery methods is set up. Nobody can restore it for you — not support, not us."
+            t(Key::RecoveryOneOfTwo)
         };
 
         div()
@@ -498,7 +505,7 @@ impl AppShell {
                     .child(
                         div()
                             .text_color(palette.on_surface)
-                            .child("This vault has no way back if you forget your master password"),
+                            .child(t(Key::RecoveryNoWayBack)),
                     )
                     .child(
                         div()
@@ -525,7 +532,7 @@ impl AppShell {
                             cx.notify();
                         }),
                     )
-                    .child("Set up recovery"),
+                    .child(t(Key::RecoverySetUp)),
             )
             .into_any_element()
     }
@@ -545,7 +552,7 @@ fn placeholder(palette: &Palette, name: &'static str) -> impl IntoElement {
             div()
                 .font_family(fonts::BODY)
                 .text_color(palette.on_surface_variant)
-                .child(format!("{name} isn't ported yet")),
+                .child(tf(Key::PlaceholderNotPorted, &[("name", name)])),
         )
 }
 
@@ -636,7 +643,10 @@ mod organization_tests {
         };
         shell.update(cx, |shell, cx| shell.show_item_detail(note_id, cx));
         cx.run_until_parked();
-        assert!(shell.read_with(cx, |shell, _| matches!(shell.content, Content::ItemDetail(_))));
+        assert!(shell.read_with(cx, |shell, _| matches!(
+            shell.content,
+            Content::ItemDetail(_)
+        )));
         let all = ui::bounds(cx, "org-filter-all");
         cx.simulate_mouse_move(all.center(), None, Modifiers::default());
         cx.simulate_click(all.center(), Modifiers::default());

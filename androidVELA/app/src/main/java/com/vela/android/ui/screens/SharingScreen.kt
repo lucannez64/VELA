@@ -32,11 +32,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.vela.android.R
 import com.vela.android.core.ShareDirection
 import com.vela.android.core.VaultItem
 import com.vela.android.core.VaultShare
@@ -55,6 +58,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SharingScreen(items: List<VaultItem>, onBack: () -> Unit, preselectedItemId: String? = null) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var shares by remember { mutableStateOf<List<VaultShare>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var sentTab by remember { mutableStateOf(false) }
@@ -66,6 +70,8 @@ fun SharingScreen(items: List<VaultItem>, onBack: () -> Unit, preselectedItemId:
     var showShare by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var sendError by remember { mutableStateOf<String?>(null) }
+    val loadErrorFallback = stringResource(R.string.sharing_error_load)
+    val sendErrorFallback = stringResource(R.string.sharing_error_send)
 
     // Auto-select preselected item
     LaunchedEffect(preselectedItemId, shareableItems) {
@@ -80,7 +86,7 @@ fun SharingScreen(items: List<VaultItem>, onBack: () -> Unit, preselectedItemId:
         scope.launch(Dispatchers.IO) {
             runCatching { VelaRepositories.sharing.listShares() }
                 .onSuccess { result -> withContext(Dispatchers.Main) { shares = result } }
-                .onFailure { e -> withContext(Dispatchers.Main) { error = e.message ?: "Failed to load shares" } }
+                .onFailure { e -> withContext(Dispatchers.Main) { error = e.message ?: loadErrorFallback } }
         }
     }
 
@@ -88,11 +94,11 @@ fun SharingScreen(items: List<VaultItem>, onBack: () -> Unit, preselectedItemId:
 
     Box(Modifier.fillMaxSize().background(VelaColors.SurfaceBase)) {
     Column(Modifier.fillMaxSize().padding(20.dp)) {
-        ScreenHeader("Sharing", onBack)
+        ScreenHeader(stringResource(R.string.sharing_title), onBack)
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VelaButton("Received", { sentTab = false }, style = if (!sentTab) VelaButtonStyle.Tonal else VelaButtonStyle.Surface, icon = Icons.Filled.Inbox, fullWidth = false)
-            VelaButton("Sent", { sentTab = true }, style = if (sentTab) VelaButtonStyle.Tonal else VelaButtonStyle.Surface, icon = Icons.Filled.Send, fullWidth = false)
+            VelaButton(stringResource(R.string.sharing_tab_received), { sentTab = false }, style = if (!sentTab) VelaButtonStyle.Tonal else VelaButtonStyle.Surface, icon = Icons.Filled.Inbox, fullWidth = false)
+            VelaButton(stringResource(R.string.sharing_tab_sent), { sentTab = true }, style = if (sentTab) VelaButtonStyle.Tonal else VelaButtonStyle.Surface, icon = Icons.Filled.Send, fullWidth = false)
         }
         error?.let {
             Spacer(Modifier.height(10.dp))
@@ -100,9 +106,9 @@ fun SharingScreen(items: List<VaultItem>, onBack: () -> Unit, preselectedItemId:
         }
 
         Spacer(Modifier.height(16.dp))
-        InstrumentPill("Share an item", { showPicker = true }, Modifier.fillMaxWidth(),
+        InstrumentPill(stringResource(R.string.sharing_share_item), { showPicker = true }, Modifier.fillMaxWidth(),
             icon = InstrumentIcons.Share, style = PillStyle.Primary, enabled = shareableItems.isNotEmpty())
-        if (shareableItems.isEmpty()) InstrumentFine("Add an item to your vault before sharing.")
+        if (shareableItems.isEmpty()) InstrumentFine(stringResource(R.string.sharing_add_item_hint))
 
         Spacer(Modifier.height(16.dp))
         val filtered = shares.filter { it.direction == if (sentTab) ShareDirection.Sent else ShareDirection.Received }
@@ -111,7 +117,7 @@ fun SharingScreen(items: List<VaultItem>, onBack: () -> Unit, preselectedItemId:
                 VelaCard {
                     Text(share.itemName, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (share.direction == ShareDirection.Sent) "To: ${share.to}" else "From: ${share.from}",
+                        if (share.direction == ShareDirection.Sent) stringResource(R.string.sharing_to, share.to.toString()) else stringResource(R.string.sharing_from, share.from.toString()),
                         color = VelaColors.TextSecondary,
                         fontSize = 13.sp
                     )
@@ -119,20 +125,20 @@ fun SharingScreen(items: List<VaultItem>, onBack: () -> Unit, preselectedItemId:
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (share.direction == ShareDirection.Received) {
-                            VelaButton("Accept", {
+                            VelaButton(stringResource(R.string.sharing_accept), {
                                 scope.launch(Dispatchers.IO) {
                                     runCatching { VelaRepositories.sharing.acceptShare(share.id) }
                                     withContext(Dispatchers.Main) { load() }
                                 }
                             }, style = VelaButtonStyle.Tonal, fullWidth = false, modifier = Modifier.weight(1f))
-                            VelaButton("Decline", {
+                            VelaButton(stringResource(R.string.sharing_decline), {
                                 scope.launch(Dispatchers.IO) {
                                     runCatching { VelaRepositories.sharing.declineShare(share.id) }
                                     withContext(Dispatchers.Main) { load() }
                                 }
                             }, style = VelaButtonStyle.Surface, fullWidth = false, modifier = Modifier.weight(1f))
                         } else {
-                            VelaButton("Revoke access", {
+                            VelaButton(stringResource(R.string.sharing_revoke_access), {
                                 scope.launch(Dispatchers.IO) {
                                     runCatching { VelaRepositories.sharing.revokeShare(share.id) }
                                     withContext(Dispatchers.Main) { load() }
@@ -157,7 +163,7 @@ fun SharingScreen(items: List<VaultItem>, onBack: () -> Unit, preselectedItemId:
             onDismiss = { showPicker = false }
         )
     }
-    ShareItemSheet(showShare, selectedItem?.name ?: "item", { if (!sending) showShare = false },
+    ShareItemSheet(showShare, selectedItem?.name ?: stringResource(R.string.sharing_item_fallback), { if (!sending) showShare = false },
         directOnly = true, busy = sending, error = sendError) { draft ->
         val itemId = selectedItem?.id ?: return@ShareItemSheet
         sending = true; sendError = null
@@ -168,7 +174,7 @@ fun SharingScreen(items: List<VaultItem>, onBack: () -> Unit, preselectedItemId:
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                sendError = e.message ?: "Share failed"
+                sendError = e.message ?: sendErrorFallback
             } finally { sending = false }
         }
     }
@@ -191,7 +197,7 @@ private fun ItemPickerDialog(
         }
         .sortedBy { it.name.lowercase() }
 
-    InstrumentSheet(true, "Choose an item", onDismiss) {
+    InstrumentSheet(true, stringResource(R.string.sharing_choose_item), onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -222,7 +228,7 @@ private fun ItemPickerDialog(
                             tint = VelaColors.TextMuted
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text("No items found", color = VelaColors.TextSecondary)
+                        Text(stringResource(R.string.sharing_no_items_found), color = VelaColors.TextSecondary)
                     }
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -254,11 +260,11 @@ private fun ItemPickerDialog(
                                     }
                                 }
                                 val typeLabel = when (item) {
-                                    is VaultItem.Login -> "Login"
-                                    is VaultItem.CreditCard -> "Card"
-                                    is VaultItem.SecureNote -> "Note"
-                                    is VaultItem.Passkey -> "Passkey"
-                                    else -> "Item"
+                                    is VaultItem.Login -> stringResource(R.string.sharing_type_login)
+                                    is VaultItem.CreditCard -> stringResource(R.string.sharing_type_card)
+                                    is VaultItem.SecureNote -> stringResource(R.string.sharing_type_note)
+                                    is VaultItem.Passkey -> stringResource(R.string.sharing_type_passkey)
+                                    else -> stringResource(R.string.sharing_type_item)
                                 }
                                 Text(
                                     typeLabel,
@@ -273,7 +279,7 @@ private fun ItemPickerDialog(
 
             Spacer(Modifier.height(12.dp))
             VelaButton(
-                text = "Cancel",
+                text = stringResource(R.string.common_cancel),
                 onClick = onDismiss,
                 style = VelaButtonStyle.Surface
             )

@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import QRCode from 'qrcode';
 import { useApp } from '../context/AppContext';
 import WebAccessModal from '../components/WebAccessModal';
 import EnrollDeviceModal from '../components/EnrollDeviceModal';
+import { t, tp, locale } from '../i18n';
 
 interface Device {
   id: string;
@@ -71,7 +72,7 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
       const result = await invoke<Device[]>('get_devices');
       setDevices(result);
     } catch (e) {
-      showToast('Failed to load devices', 'error');
+      showToast(t('devices.loadFailed'), 'error');
     }
   };
 
@@ -88,10 +89,10 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
     setRevokingSessionId(session.id);
     try {
       await invoke('revoke_web_session', { sessionId: session.id });
-      showToast('Web session revoked', 'success');
+      showToast(t('devices.webSessionRevoked'), 'success');
       await loadWebSessions();
     } catch (e) {
-      showToast('Failed to revoke web session', 'error');
+      showToast(t('devices.webSessionRevokeFailed'), 'error');
     } finally {
       setRevokingSessionId(null);
     }
@@ -108,12 +109,12 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
           confirm: true 
         } 
       });
-      showToast('Device revoked', 'success');
+      showToast(t('devices.revokedToast'), 'success');
       setShowRevokeModal(null);
       loadDevices();
       onItemsChanged?.();
     } catch (e) {
-      showToast('Failed to revoke device', 'error');
+      showToast(t('devices.revokeFailed'), 'error');
     } finally {
       setRevokingId(null);
     }
@@ -138,7 +139,7 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
       loadDevices();
       onItemsChanged?.();
     } catch (e: any) {
-      showToast(typeof e === 'string' ? e : 'Enrollment failed', 'error');
+      showToast(typeof e === 'string' ? e : t('devices.enrollmentFailed'), 'error');
     } finally {
       setEnrolling(false);
     }
@@ -153,27 +154,27 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
       setCodeCopied(true);
       setTimeout(() => setCodeCopied(false), 3000);
     } catch {
-      showToast('Failed to copy to clipboard', 'error');
+      showToast(t('devices.copyFailed'), 'error');
     }
   };
 
   const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return 'Never';
+    if (!dateStr) return t('common.never');
     const date = new Date(dateStr);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
   const formatLastActive = (dateStr: string | null) => {
-    if (!dateStr) return 'Never';
+    if (!dateStr) return t('common.never');
     const date = new Date(dateStr);
     const now = new Date();
     const diff = now.getTime() - date.getTime();
     const hours = Math.floor(diff / (1000 * 60 * 60));
     
-    if (hours < 1) return 'Just now';
-    if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''} ago`;
+    if (hours < 1) return t('devices.justNow');
+    if (hours < 24) return tp(hours, 'devices.hoursAgoOne', 'devices.hoursAgoOther');
     const days = Math.floor(hours / 24);
-    if (days < 7) return `${days} day${days > 1 ? 's' : ''} ago`;
+    if (days < 7) return tp(days, 'devices.daysAgoOne', 'devices.daysAgoOther');
     return formatDate(dateStr);
   };
 
@@ -181,15 +182,15 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
   // unlike formatLastActive above which assumes a past timestamp.
   const formatTimeUntil = (dateStr: string) => {
     const diff = new Date(dateStr).getTime() - Date.now();
-    if (diff <= 0) return 'Expired';
+    if (diff <= 0) return t('common.expired');
     const hours = Math.floor(diff / (1000 * 60 * 60));
     if (hours < 1) {
       const minutes = Math.max(1, Math.floor(diff / (1000 * 60)));
-      return `in ${minutes} minute${minutes > 1 ? 's' : ''}`;
+      return tp(minutes, 'devices.inMinutesOne', 'devices.inMinutesOther');
     }
-    if (hours < 24) return `in ${hours} hour${hours > 1 ? 's' : ''}`;
+    if (hours < 24) return tp(hours, 'devices.inHoursOne', 'devices.inHoursOther');
     const days = Math.floor(hours / 24);
-    return `in ${days} day${days > 1 ? 's' : ''}`;
+    return tp(days, 'devices.inDaysOne', 'devices.inDaysOther');
   };
 
   const getDeviceIcon = (type: string) => {
@@ -200,8 +201,8 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
     <div className="flex-1 min-w-0 min-h-0 p-4 sm:p-6 lg:p-8 overflow-y-auto">
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
         <div>
-          <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface mb-2">My Devices</h1>
-          <p className="text-on-surface-variant">Manage devices that have access to your vault</p>
+          <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface mb-2">{t('devices.title')}</h1>
+          <p className="text-on-surface-variant">{t('devices.subtitle')}</p>
           {/* The old enrollment code is kept reachable, not offered: it carries
               the new device's private key and the vault key, so anyone who reads
               it holds the vault (audit P-1). Only a device running a build too
@@ -210,7 +211,7 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
             onClick={() => setShowLegacyEnroll(true)}
             className="mt-2 text-xs text-on-surface-variant underline hover:text-on-surface transition-colors"
           >
-            Enrolling a device on an older version of VELA?
+            {t('devices.olderVersion')}
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -219,14 +220,14 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
             className="flex items-center gap-2 bg-surface text-on-surface border border-outline-variant/20 px-4 sm:px-6 py-3 rounded-xl font-bold hover:bg-surface-container-high transition-colors"
           >
             <span className="material-symbols-outlined">public</span>
-            Web access
+            {t('devices.webAccess')}
           </button>
           <button
             onClick={() => setShowEnroll(true)}
             className="flex items-center gap-2 bg-primary text-on-primary px-4 sm:px-6 py-3 rounded-xl font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
             <span className="material-symbols-outlined">add</span>
-            Enroll new device
+            {t('devices.enrollNew')}
           </button>
         </div>
       </div>
@@ -244,7 +245,7 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
 
       <div className="flex items-center justify-between mb-4">
         <span className="text-sm text-on-surface-variant">
-          {displayDevices.length} device{displayDevices.length !== 1 ? 's' : ''}
+          {tp(displayDevices.length, 'devices.countOne', 'devices.countOther')}
         </span>
         <label className="flex items-center gap-2 text-sm text-on-surface-variant cursor-pointer select-none">
           <input
@@ -253,7 +254,7 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
             onChange={e => setHideRevoked(e.target.checked)}
             className="w-4 h-4 rounded border-outline-variant bg-surface-container text-primary accent-primary"
           />
-          Hide revoked
+          {t('devices.hideRevoked')}
         </label>
       </div>
 
@@ -273,18 +274,18 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
                     <h3 className="font-body font-bold text-on-surface break-words">
                       {device.name}
                       {device.this_device && (
-                        <span className="ml-2 text-xs text-primary">(this device)</span>
+                        <span className="ml-2 text-xs text-primary">{t('devices.thisDevice')}</span>
                       )}
                     </h3>
                     {device.revoked && (
-                      <span className="px-2 py-0.5 bg-red-500/20 text-red-400 rounded text-xs font-label">Revoked</span>
+                      <span className="px-2 py-0.5 bg-red-500/20 text-red-400 rounded text-xs font-label">{t('devices.revoked')}</span>
                     )}
                     {device.pending && !device.revoked && (
-                      <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 rounded text-xs font-label">Pending</span>
+                      <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 rounded text-xs font-label">{t('devices.pending')}</span>
                     )}
                   </div>
                   <p className="text-sm text-on-surface-variant">
-                    {device.pending ? 'Enrollment code generated' : `Enrolled: ${formatDate(device.enrolled_at)}`} · Last active: {formatLastActive(device.last_active)}
+                    {device.pending ? t('devices.codeGenerated') : t('devices.enrolled', { date: formatDate(device.enrolled_at) })} · {t('devices.lastActive', { date: formatLastActive(device.last_active) })}
                   </p>
                 </div>
               </div>
@@ -294,7 +295,7 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
                   onClick={() => setShowRevokeModal(device)}
                   className="self-start sm:self-center shrink-0 px-4 py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors text-red-400 hover:text-red-300"
                 >
-                  {device.pending ? 'Cancel enrollment' : device.this_device ? 'Revoke (signs out everywhere)' : 'Revoke'}
+                  {device.pending ? t('devices.cancelEnrollment') : device.this_device ? t('devices.revokeEverywhere') : t('devices.revoke')}
                 </button>
               )}
             </div>
@@ -306,20 +307,20 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
       <div className="mt-10">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div>
-            <h2 className="font-headline text-xl font-bold text-on-surface">Temporary Web Sessions</h2>
-            <p className="text-sm text-on-surface-variant">Active browser sessions approved from this account</p>
+            <h2 className="font-headline text-xl font-bold text-on-surface">{t('devices.webSessionsTitle')}</h2>
+            <p className="text-sm text-on-surface-variant">{t('devices.webSessionsSubtitle')}</p>
           </div>
           <button
             onClick={loadWebSessions}
             className="flex items-center gap-2 bg-surface text-on-surface border border-outline-variant/20 px-4 py-2 rounded-xl text-sm hover:bg-surface-container-high transition-colors"
           >
             <span className="material-symbols-outlined text-sm">refresh</span>
-            Refresh
+            {t('devices.refresh')}
           </button>
         </div>
         {webSessions.length === 0 ? (
           <div className="p-6 rounded-xl bg-surface-container border border-outline-variant/5 text-on-surface-variant text-sm">
-            No active web sessions.
+            {t('devices.noWebSessions')}
           </div>
         ) : (
           <div className="space-y-3">
@@ -331,14 +332,14 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-on-surface">Web Browser</span>
+                      <span className="font-medium text-on-surface">{t('devices.webBrowser')}</span>
                       <span className={`px-2 py-0.5 rounded text-xs font-label ${ws.mode === 'rw' ? 'bg-violet-500/20 text-violet-300' : 'bg-primary/20 text-primary'}`}>
-                        {ws.mode === 'rw' ? 'Read-Write' : 'Read-Only'}
+                        {ws.mode === 'rw' ? t('devices.readWrite') : t('devices.readOnly')}
                       </span>
                     </div>
                     <p className="text-sm text-on-surface-variant">
-                      Started {formatDate(ws.created_at)}
-                      {ws.expires_at && ` · Expires ${formatTimeUntil(ws.expires_at)}`}
+                      {t('devices.started', { date: formatDate(ws.created_at) })}
+                      {ws.expires_at && ` · ${t('devices.expires', { time: formatTimeUntil(ws.expires_at) })}`}
                     </p>
                   </div>
                 </div>
@@ -347,7 +348,7 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
                   disabled={revokingSessionId === ws.id}
                   className="self-start sm:self-center shrink-0 px-4 py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors text-red-400 hover:text-red-300 disabled:opacity-50"
                 >
-                  {revokingSessionId === ws.id ? 'Revoking…' : 'Revoke'}
+                  {revokingSessionId === ws.id ? t('devices.revoking') : t('devices.revoke')}
                 </button>
               </div>
             ))}
@@ -363,22 +364,19 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
           >
             <div className="flex items-center gap-3 mb-4">
               <span className="material-symbols-outlined text-2xl text-primary">key</span>
-              <h2 className="font-headline text-2xl font-bold text-on-surface">Enrollment Code</h2>
+              <h2 className="font-headline text-2xl font-bold text-on-surface">{t('devices.enrollTitle')}</h2>
             </div>
             <p className="text-on-surface-variant text-sm mb-4">
-              Scan the QR code from the Android app or copy this code and paste it on the new device under <strong>Join existing account</strong>.
-              The code is valid for one use and contains sensitive key material — do not share it over unencrypted channels.
-              Closing this dialog keeps the device pending until it is used or cancelled from the Devices list.
+              {t('devices.enrollBefore')}<strong>{t('devices.enrollStrong')}</strong>{t('devices.enrollAfter')}
             </p>
             {verificationCode && (
               <div className="mb-4 p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="material-symbols-outlined text-amber-400 text-lg">verified_user</span>
-                  <span className="font-label text-sm font-bold text-amber-300">Verify on the new device</span>
+                  <span className="font-label text-sm font-bold text-amber-300">{t('devices.verifyTitle')}</span>
                 </div>
                 <p className="text-on-surface-variant text-xs mb-2">
-                  After scanning, the new device will show its own verification code. Confirm it matches the one below before approving —
-                  if it doesn't match, someone may have tampered with the code. Never approve a mismatch.
+                  {t('devices.verifyBody')}
                 </p>
                 <div className="font-mono text-xl font-bold tracking-widest text-on-surface text-center py-1">
                   {verificationCode}
@@ -387,9 +385,9 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
             )}
             {qrImages.length > 0 && (
               <div className="mb-4 p-4 bg-white rounded-xl flex flex-col items-center">
-                <img src={qrImages[qrIndex]} alt={`Enrollment QR ${qrIndex + 1} of ${qrImages.length}`} className="w-full max-w-[280px] h-auto" />
+                <img src={qrImages[qrIndex]} alt={t('devices.qrAlt', { index: qrIndex + 1, total: qrImages.length })} className="w-full max-w-[280px] h-auto" />
                 <div className="mt-3 text-slate-900 font-label text-sm">
-                  {qrImages.length === 1 ? 'Enrollment QR' : `QR part ${qrIndex + 1} of ${qrImages.length}`}
+                  {qrImages.length === 1 ? t('devices.qrLabel') : t('devices.qrPart', { index: qrIndex + 1, total: qrImages.length })}
                 </div>
                 {qrImages.length > 1 && <div className="mt-3 flex gap-2">
                   <button
@@ -397,14 +395,14 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
                     disabled={qrIndex === 0}
                     className="px-3 py-2 rounded-lg bg-slate-200 disabled:opacity-40 text-slate-900 text-sm"
                   >
-                    Previous
+                    {t('devices.previous')}
                   </button>
                   <button
                     onClick={() => setQrIndex(i => Math.min(qrImages.length - 1, i + 1))}
                     disabled={qrIndex === qrImages.length - 1}
                     className="px-3 py-2 rounded-lg bg-slate-900 disabled:opacity-40 text-white text-sm"
                   >
-                    Next
+                    {t('devices.next')}
                   </button>
                 </div>}
               </div>
@@ -420,13 +418,13 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
                 <span className="material-symbols-outlined text-sm">
                   {codeCopied ? 'check' : 'content_copy'}
                 </span>
-                {codeCopied ? 'Copied!' : 'Copy code'}
+                {codeCopied ? t('devices.copied') : t('devices.copyCode')}
               </button>
               <button
                 onClick={() => { setEnrollmentCode(null); setVerificationCode(null); }}
                 className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
               >
-                Done
+                {t('common.done')}
               </button>
             </div>
           </div>
@@ -441,30 +439,27 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
           >
             <div className="flex items-center gap-3 mb-4">
               <span className="material-symbols-outlined text-2xl text-amber-400">warning</span>
-              <h2 className="font-headline text-2xl font-bold text-on-surface">Use an old-style code?</h2>
+              <h2 className="font-headline text-2xl font-bold text-on-surface">{t('devices.legacyTitle')}</h2>
             </div>
             <p className="text-on-surface-variant mb-4 text-sm">
-              An old-style code carries the new device's private key and the key to your whole
-              vault. Anyone who reads it — over someone's shoulder, in a screenshot, on a shared
-              screen — has your vault permanently, and revoking the device does not take it back.
+              {t('devices.legacyBody1')}
             </p>
             <p className="text-on-surface-variant mb-6 text-sm">
-              Only use this if the other device is running a version of VELA too old to scan the
-              normal code. Otherwise update it and use <strong>Enroll new device</strong>.
+              {t('devices.legacyBody2Before')}<strong>{t('devices.legacyBody2Strong')}</strong>{t('devices.legacyBody2After')}
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setShowLegacyEnroll(false)}
                 className="flex-1 py-3 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors"
               >
-                Go back
+                {t('devices.goBack')}
               </button>
               <button
                 onClick={() => { setShowLegacyEnroll(false); handleEnrollDevice(); }}
                 disabled={enrolling}
                 className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors disabled:opacity-50"
               >
-                {enrolling ? 'Generating…' : 'Generate anyway'}
+                {enrolling ? t('devices.generating') : t('devices.generateAnyway')}
               </button>
             </div>
           </div>
@@ -478,26 +473,26 @@ export default function DevicesScreen({ onItemsChanged }: Props) {
             onClick={e => e.stopPropagation()}
           >
             <h2 className="font-headline text-2xl font-bold text-on-surface mb-4">
-              {showRevokeModal.pending ? 'Cancel pending enrollment?' : `Revoke ${showRevokeModal.name}?`}
+              {showRevokeModal.pending ? t('devices.cancelPendingTitle') : t('devices.revokeTitle', { name: showRevokeModal.name })}
             </h2>
             <p className="text-on-surface-variant mb-6">
               {showRevokeModal.pending
-                ? 'This deletes the unused enrollment slot. The code will no longer work.'
-                : 'This will immediately sign out that device and prevent it from accessing your vault. It cannot be undone — the device must be re-enrolled to regain access.'}
+                ? t('devices.cancelPendingBody')
+                : t('devices.revokeBody')}
             </p>
             <div className="flex gap-4">
               <button 
                 onClick={() => setShowRevokeModal(null)}
                 className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button 
                 onClick={handleRevoke}
                 disabled={revokingId === showRevokeModal.id}
                 className="flex-1 py-3 bg-red-500 text-white rounded-xl font-medium hover:bg-red-600 transition-colors disabled:opacity-50"
               >
-                {revokingId === showRevokeModal.id ? 'Revoking...' : showRevokeModal.pending ? 'Cancel enrollment' : 'Revoke device'}
+                {revokingId === showRevokeModal.id ? t('devices.revokingDots') : showRevokeModal.pending ? t('devices.cancelEnrollment') : t('devices.revokeDevice')}
               </button>
             </div>
           </div>

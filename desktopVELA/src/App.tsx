@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from './lib/invoke';
 import { listen } from '@tauri-apps/api/event';
 import { AppProvider, useApp, SessionStatus, VaultItem, fromBackendItem, Settings } from './context/AppContext';
 import { applyTheme } from './themes';
@@ -21,6 +21,7 @@ import Toast from './components/Toast';
 import AddItemModal from './components/AddItemModal';
 import ConflictResolution from './components/ConflictResolution';
 import { useClipboard } from './hooks/useClipboard';
+import { setLanguagePreference, t, useLanguage } from './i18n';
 
 type SetupStep = 'welcome' | 'biometric' | 'password' | 'recovery' | 'complete';
 
@@ -32,6 +33,8 @@ interface SyncConflict {
 }
 
 function AppContent() {
+  // Redraw everything when the language setting changes.
+  useLanguage();
   const [setupComplete, setSetupComplete] = useState(false);
   const [setupStep, setSetupStep] = useState<SetupStep>('welcome');
   const [isFirstLaunch, setIsFirstLaunch] = useState(true);
@@ -89,13 +92,13 @@ function AppContent() {
         showToast(result.error, 'info');
       } else if (result.conflicts.length > 0) {
         setConflicts(result.conflicts);
-        showToast(`${result.conflicts.length} conflict(s) detected`, 'error');
+        showToast(t('app.conflictsDetected', { count: result.conflicts.length }), 'error');
       } else {
         setConflicts([]);
-        showToast('Vault synced', 'success');
+        showToast(t('app.vaultSynced'), 'success');
       }
     } catch (e) {
-      showToast('Sync failed: ' + String(e), 'error');
+      showToast(t('app.syncFailed', { error: String(e) }), 'error');
     } finally {
       syncingRef.current = false;
     }
@@ -139,6 +142,7 @@ function AppContent() {
 
         try {
           const loadedSettings = await invoke<Settings>('get_settings');
+          setLanguagePreference(loadedSettings.language ?? 'system');
           setSettings(loadedSettings);
         } catch (e) {
           console.error('Failed to load settings:', e);

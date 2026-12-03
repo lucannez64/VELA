@@ -18,12 +18,12 @@
 
 pub mod analysis;
 pub mod dot_matrix;
-pub mod paint;
 mod generator;
-pub mod page;
 pub mod icons;
 mod navigation;
 mod overview;
+pub mod page;
+pub mod paint;
 pub mod shell;
 mod vault;
 
@@ -36,8 +36,21 @@ use gpui::{div, prelude::*, px, rgb, Animation, App, Div, ElementId, Global, Hsl
 use crate::fonts;
 use crate::theme::{ActiveTheme, ThemeId};
 
-pub const THEMES: [ThemeId;4] = [ThemeId::Vela,ThemeId::Paper,ThemeId::Macchiato,ThemeId::Latte];
-pub fn theme_name(id: ThemeId) -> &'static str { match id {ThemeId::Vela=>"Night",ThemeId::Paper=>"Paper",ThemeId::Macchiato=>"Catppuccin Macchiato",ThemeId::Latte=>"Catppuccin Latte",ThemeId::Gruvbox=>"Gruvbox"} }
+pub const THEMES: [ThemeId; 4] = [
+    ThemeId::Vela,
+    ThemeId::Paper,
+    ThemeId::Macchiato,
+    ThemeId::Latte,
+];
+pub fn theme_name(id: ThemeId) -> &'static str {
+    match id {
+        ThemeId::Vela => "Night",
+        ThemeId::Paper => "Paper",
+        ThemeId::Macchiato => "Catppuccin Macchiato",
+        ThemeId::Latte => "Catppuccin Latte",
+        ThemeId::Gruvbox => "Gruvbox",
+    }
+}
 
 // ── mode switch ─────────────────────────────────────────────────────────
 
@@ -82,9 +95,13 @@ fn pref_path(store_path: &Path) -> PathBuf {
 
 /// Command line beats environment beats the remembered choice.
 pub fn initial_mode(store_path: Option<&Path>) -> InterfaceMode {
-    let from_args = std::env::args()
-        .find_map(|a| a.strip_prefix("--ui=").and_then(InterfaceMode::parse));
-    let from_env = || std::env::var("VELA_UI").ok().and_then(|v| InterfaceMode::parse(&v));
+    let from_args =
+        std::env::args().find_map(|a| a.strip_prefix("--ui=").and_then(InterfaceMode::parse));
+    let from_env = || {
+        std::env::var("VELA_UI")
+            .ok()
+            .and_then(|v| InterfaceMode::parse(&v))
+    };
     let from_file = || {
         store_path
             .and_then(|p| std::fs::read_to_string(pref_path(p)).ok())
@@ -111,7 +128,11 @@ pub fn remember(store_path: &Path, mode: InterfaceMode) {
 
 /// Switch at runtime. `RootView` observes the global and rebuilds the shell;
 /// the classic palette override in `theme.rs` follows the same global.
-pub fn switch_interface(app_state: &vela_desktop_core::AppState, mode: InterfaceMode, cx: &mut App) {
+pub fn switch_interface(
+    app_state: &vela_desktop_core::AppState,
+    mode: InterfaceMode,
+    cx: &mut App,
+) {
     cx.set_global(ActiveInterface(mode));
     if !cx.has_global::<crate::demo::DemoMode>() {
         remember(app_state.store.store_path(), mode);
@@ -139,7 +160,11 @@ pub fn ease_out(t: f32) -> f32 {
 /// gpui animations have no delay, so a staggered entrance is one longer
 /// animation whose easing holds at 0 for the first `index * step` ms.
 pub fn stagger(index: usize, step_ms: u64, duration_ms: u64) -> Animation {
-    let delay = if reduced_motion() { 0 } else { index as u64 * step_ms };
+    let delay = if reduced_motion() {
+        0
+    } else {
+        index as u64 * step_ms
+    };
     let total = delay + duration_ms;
     let start = delay as f32 / total.max(1) as f32;
     Animation::new(ms(total)).with_easing(move |t| {
@@ -247,14 +272,35 @@ pub fn tokens_for(theme: ThemeId) -> Tok {
             dark: true,
         },
         ThemeId::Paper => Tok {
-            bg: hex(0xe8e6df), panel: hex(0xf7f6f2), panel2: hex(0xefeee9), panel3: hex(0xe1e0d9),
-            line: alpha(hex(0x24232b),0.10), line2: alpha(hex(0x24232b),0.18),
-            text: hex(0x24232b),muted:hex(0x706f78),faint:hex(0x99979e),
-            signal:hex(0x657a16),on_signal:hex(0xffffff),risk:hex(0xcb493b),warn:hex(0xa76a12),
-            violet:hex(0x6950c6),violet_bg:alpha(hex(0x6950c6),0.08),violet_line:alpha(hex(0x6950c6),0.25),
-            primary_bg:hex(0x24232b),primary_fg:hex(0xf7f6f2),hero_base:hex(0x09090f),hero_fg:hex(0xf5f3ff),
-            glow:[hex(0xffe7c2),hex(0xff8a4c),hex(0xff6b3d),hex(0xc35bea),hex(0x5a3bf0)],
-            grad:[hex(0x5b4bff),hex(0xa274ff),hex(0xff7a45),hex(0xffc28a)],dark:false,
+            bg: hex(0xe8e6df),
+            panel: hex(0xf7f6f2),
+            panel2: hex(0xefeee9),
+            panel3: hex(0xe1e0d9),
+            line: alpha(hex(0x24232b), 0.10),
+            line2: alpha(hex(0x24232b), 0.18),
+            text: hex(0x24232b),
+            muted: hex(0x706f78),
+            faint: hex(0x99979e),
+            signal: hex(0x657a16),
+            on_signal: hex(0xffffff),
+            risk: hex(0xcb493b),
+            warn: hex(0xa76a12),
+            violet: hex(0x6950c6),
+            violet_bg: alpha(hex(0x6950c6), 0.08),
+            violet_line: alpha(hex(0x6950c6), 0.25),
+            primary_bg: hex(0x24232b),
+            primary_fg: hex(0xf7f6f2),
+            hero_base: hex(0x09090f),
+            hero_fg: hex(0xf5f3ff),
+            glow: [
+                hex(0xffe7c2),
+                hex(0xff8a4c),
+                hex(0xff6b3d),
+                hex(0xc35bea),
+                hex(0x5a3bf0),
+            ],
+            grad: [hex(0x5b4bff), hex(0xa274ff), hex(0xff7a45), hex(0xffc28a)],
+            dark: false,
         },
         ThemeId::Macchiato => Tok {
             bg: hex(0x181926),
@@ -487,8 +533,14 @@ mod tests {
 
     #[test]
     fn parse_accepts_documented_values() {
-        assert_eq!(InterfaceMode::parse("instrument"), Some(InterfaceMode::Instrument));
-        assert_eq!(InterfaceMode::parse(" Classic\n"), Some(InterfaceMode::Classic));
+        assert_eq!(
+            InterfaceMode::parse("instrument"),
+            Some(InterfaceMode::Instrument)
+        );
+        assert_eq!(
+            InterfaceMode::parse(" Classic\n"),
+            Some(InterfaceMode::Classic)
+        );
         assert_eq!(InterfaceMode::parse("bogus"), None);
     }
 

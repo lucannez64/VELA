@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import ConfirmResetModal from '../components/ConfirmResetModal';
 import RecoverAccountModal from '../components/RecoverAccountModal';
 import JoinAccountModal from '../components/JoinAccountModal';
+import { t } from '../i18n';
 
 interface Props {
   onCreateVault: () => void;
@@ -55,7 +56,7 @@ export default function WelcomeScreen({ onCreateVault, onAddExisting, onImportCo
             <div 
               className="text-primary font-headline font-bold text-2xl tracking-[0.2em] mb-8 cursor-pointer hover:text-primary/80"
               onClick={handleResetAndCreate}
-              title="Click to reset everything"
+              title={t('welcome.resetTitle')}
             >VELA</div>
             {showResetModal && (
               <ConfirmResetModal
@@ -66,10 +67,10 @@ export default function WelcomeScreen({ onCreateVault, onAddExisting, onImportCo
             <div className="space-y-4">
               <div className="flex items-center gap-3 text-secondary">
                 <span className="material-symbols-outlined text-sm">verified_user</span>
-                <span className="font-label text-xs uppercase tracking-widest font-semibold">Post-Quantum Ready</span>
+                <span className="font-label text-xs uppercase tracking-widest font-semibold">{t('welcome.postQuantumReady')}</span>
               </div>
               <h2 className="font-headline text-3xl font-light leading-tight text-on-surface">
-                Secure your identity in the void.
+                {t('welcome.secureIdentity')}
               </h2>
             </div>
           </div>
@@ -79,8 +80,8 @@ export default function WelcomeScreen({ onCreateVault, onAddExisting, onImportCo
               <div className="flex items-center gap-3">
                 <span className="material-symbols-outlined text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>security</span>
                 <div>
-                  <div className="font-headline font-bold text-sm text-primary">Active Protection</div>
-                  <div className="font-label text-[10px] text-on-surface-variant uppercase tracking-wider">Zero-Knowledge Protocol Engaged</div>
+                  <div className="font-headline font-bold text-sm text-primary">{t('welcome.activeProtection')}</div>
+                  <div className="font-label text-[10px] text-on-surface-variant uppercase tracking-wider">{t('welcome.zeroKnowledgeEngaged')}</div>
                 </div>
               </div>
             </div>
@@ -91,10 +92,10 @@ export default function WelcomeScreen({ onCreateVault, onAddExisting, onImportCo
           <div className="max-w-md mx-auto w-full">
             <header className="mb-8 sm:mb-12">
               <h1 className="font-headline text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-on-surface mb-4">
-                Your vault.<br />No passwords.
+                {t('welcome.headline1')}<br />{t('welcome.headline2')}
               </h1>
               <p className="text-on-surface-variant font-body text-lg leading-relaxed">
-                Access your secrets through device-native biometrics and post-quantum encryption.
+                {t('welcome.intro')}
               </p>
             </header>
 
@@ -106,7 +107,7 @@ export default function WelcomeScreen({ onCreateVault, onAddExisting, onImportCo
               >
                 <div className="w-full bg-surface-container-lowest group-hover:bg-transparent transition-colors py-4 px-6 rounded-[calc(0.75rem-1px)] flex items-center justify-between">
                   <span className="font-headline font-bold text-on-surface tracking-wide">
-                    {biometricAvailable === null ? 'Checking...' : 'Create new vault'}
+                    {biometricAvailable === null ? t('welcome.checking') : t('welcome.createVault')}
                   </span>
                   <span className="material-symbols-outlined text-primary group-hover:text-on-primary transition-colors" style={{ fontVariationSettings: "'FILL' 1" }}>add_circle</span>
                 </div>
@@ -117,7 +118,7 @@ export default function WelcomeScreen({ onCreateVault, onAddExisting, onImportCo
                 disabled={biometricAvailable === null}
                 className="w-full flex items-center justify-between bg-surface-container-highest hover:bg-surface-bright py-4 px-6 rounded-xl transition-all active:scale-95 duration-200 disabled:opacity-50"
               >
-                <span className="font-headline font-medium text-on-surface tracking-wide">Add existing device</span>
+                <span className="font-headline font-medium text-on-surface tracking-wide">{t('welcome.addExisting')}</span>
                 <span className="material-symbols-outlined text-on-surface-variant">devices</span>
               </button>
 
@@ -125,7 +126,7 @@ export default function WelcomeScreen({ onCreateVault, onAddExisting, onImportCo
                 onClick={() => setShowImportModal(true)}
                 className="w-full flex items-center justify-between bg-surface-container-highest hover:bg-surface-bright py-4 px-6 rounded-xl transition-all active:scale-95 duration-200"
               >
-                <span className="font-headline font-medium text-on-surface tracking-wide">Join existing account</span>
+                <span className="font-headline font-medium text-on-surface tracking-wide">{t('welcome.joinAccount')}</span>
                 <span className="material-symbols-outlined text-on-surface-variant">vpn_key</span>
               </button>
 
@@ -133,7 +134,7 @@ export default function WelcomeScreen({ onCreateVault, onAddExisting, onImportCo
                 onClick={() => setShowRecoverModal(true)}
                 className="w-full flex items-center justify-between bg-surface-container-highest hover:bg-surface-bright py-4 px-6 rounded-xl transition-all active:scale-95 duration-200"
               >
-                <span className="font-headline font-medium text-on-surface tracking-wide">Recover my account</span>
+                <span className="font-headline font-medium text-on-surface tracking-wide">{t('welcome.recoverAccount')}</span>
                 <span className="material-symbols-outlined text-on-surface-variant">restore</span>
               </button>
             </div>
@@ -152,8 +153,8 @@ export default function WelcomeScreen({ onCreateVault, onAddExisting, onImportCo
                   </div>
                 </div>
                 <p className="font-label text-xs text-on-surface-variant leading-tight">
-                  Trusted by individuals requiring<br />
-                  <span className="text-secondary">sovereign data control.</span>
+                  {t('welcome.trustedBy')}<br />
+                  <span className="text-secondary">{t('welcome.sovereign')}</span>
                 </p>
               </div>
             </footer>

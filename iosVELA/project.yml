@@ -4,6 +4,7 @@ options:
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
+  developmentLanguage: en
 
 settings:
   base:
@@ -22,10 +23,17 @@ targets:
       - path: Sources
       - path: Shared
       - path: Resources
+      # Shared translations for text produced by the Rust core.
+      - path: ../i18n/catalogue/core-messages.json
+        buildPhase: resources
     info:
       path: Generated/Info.plist
       properties:
         CFBundleDisplayName: VELA
+        # Lists VELA in Settings › VELA › Language (per-app language).
+        CFBundleLocalizations:
+          - en
+          - fr
         # Instrument typefaces (same files as Android's res/font).
         UIAppFonts:
           - Inter-Regular.ttf
@@ -67,10 +75,18 @@ targets:
     sources:
       - path: AutoFill
       - path: Shared
+      # Localized UI strings for the AutoFill interface.
+      - path: Resources/en.lproj
+      - path: Resources/fr.lproj
+      - path: ../i18n/catalogue/core-messages.json
+        buildPhase: resources
     info:
       path: Generated/AutoFillInfo.plist
       properties:
         CFBundleDisplayName: VELA AutoFill
+        CFBundleLocalizations:
+          - en
+          - fr
         NSExtension:
           NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController

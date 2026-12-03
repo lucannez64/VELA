@@ -32,6 +32,7 @@ use vela_desktop_core::AppState;
 use crate::animation;
 use crate::background::GuardedSpawn;
 use crate::fonts;
+use crate::i18n::{t, tf, Key};
 use crate::icon::icon;
 use crate::theme::Palette;
 
@@ -76,7 +77,10 @@ impl BiometricGate {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
-        cx.observe_global::<crate::instrument::ActiveInterface>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
+        cx.observe_global::<crate::instrument::ActiveInterface>(|_, cx| cx.notify())
+            .detach();
         let password_state = cx.new(|cx| EditableTextState::new(StringStorage::default(), cx));
 
         cx.spawn(async move |this, cx| {
@@ -119,7 +123,11 @@ impl BiometricGate {
             resetting: false,
             reset_error: None,
             _lockout_task: None,
-            _pulse_task: if crate::instrument::is_instrument(cx) { Task::ready(()) } else { animation::spawn_pulse_ticker(cx) },
+            _pulse_task: if crate::instrument::is_instrument(cx) {
+                Task::ready(())
+            } else {
+                animation::spawn_pulse_ticker(cx)
+            },
         }
     }
 
@@ -166,9 +174,18 @@ impl BiometricGate {
                         cx.emit(BiometricGateEvent::VaultReset);
                     }
                     Ok(Err(e)) => {
-                        this.reset_error = Some(format!("Failed to reset vault: {e}").into())
+                        this.reset_error = Some(
+                            tf(
+                                Key::FailedResetVault,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
-                    Err(e) => this.reset_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.reset_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -232,7 +249,7 @@ impl BiometricGate {
                 // lands in the retry/lockout path instead of unwinding.
                 .unwrap_or_else(|| vela_desktop_core::biometric::BiometricAuthResult {
                     success: false,
-                    error_message: Some("Biometric authentication failed unexpectedly".to_string()),
+                    error_message: Some(t(Key::BiometricAuthFailedUnexpected).to_string()),
                     retry_count: None,
                     uses_password: false,
                 });
@@ -240,7 +257,7 @@ impl BiometricGate {
             if !auth_result.success {
                 let message = auth_result
                     .error_message
-                    .unwrap_or_else(|| "Authentication failed".to_string());
+                    .unwrap_or_else(|| t(Key::AuthenticationFailed).to_string());
                 this.update(cx, |this, cx| this.record_failure(message, cx))
                     .ok();
                 return;
@@ -263,7 +280,7 @@ impl BiometricGate {
     fn trigger_password_auth(&mut self, cx: &mut Context<Self>) {
         let password = self.password_state.read(cx).as_str().to_string();
         if password.trim().is_empty() {
-            self.error = Some("Please enter your password".into());
+            self.error = Some(t(Key::PleaseEnterPassword).into());
             cx.notify();
             return;
         }
@@ -296,8 +313,7 @@ impl Render for BiometricGate {
 
         let content: gpui::AnyElement = if crate::instrument::is_instrument(cx) {
             self.render_instrument(window, cx)
-        } else if self.mode == Mode::Password || !self.biometric_available
-        {
+        } else if self.mode == Mode::Password || !self.biometric_available {
             password_view(self, &palette, locked, window, cx)
         } else {
             biometric_view(self, &palette, locked, window, cx)
@@ -345,7 +361,7 @@ fn header(palette: &Palette) -> impl IntoElement {
                 ),
         )
         .child(
-            fonts::tracked_text("ZERO-KNOWLEDGE VAULT", px(12.), 0.4)
+            fonts::tracked_text(t(Key::ZeroKnowledgeVault), px(12.), 0.4)
                 .font_family(fonts::LABEL)
                 .text_xs()
                 .text_color(gpui::Hsla {
@@ -374,7 +390,7 @@ fn alt_access_divider(palette: &Palette) -> impl IntoElement {
                 .font_family(fonts::LABEL)
                 .text_size(px(10.))
                 .text_color(palette.on_surface_variant)
-                .child("ALTERNATIVE ACCESS"),
+                .child(t(Key::AlternativeAccess)),
         )
         .child(div().flex_1().h(px(1.)).bg(line_color))
 }
@@ -467,7 +483,7 @@ fn secure_session_badge(palette: &Palette, ping: f32) -> impl IntoElement {
                 .font_weight(gpui::FontWeight::BOLD)
                 .text_size(px(10.))
                 .text_color(palette.secondary)
-                .child("SECURE SESSION ACTIVE"),
+                .child(t(Key::SecureSessionActive)),
         )
 }
 
@@ -632,7 +648,7 @@ fn reset_link(palette: &Palette, cx: &mut Context<BiometricGate>) -> impl IntoEl
             ..palette.on_surface_variant
         })
         .cursor_pointer()
-        .child("Can't access your vault? Reset")
+        .child(t(Key::CantAccessReset))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|this, _, _, cx| {
@@ -649,9 +665,13 @@ fn biometric_view(
     cx: &mut Context<BiometricGate>,
 ) -> gpui::AnyElement {
     let status_text: SharedString = if locked {
-        format!("Too many attempts — wait {}s", gate.lockout_seconds_left).into()
+        tf(
+            Key::TooManyAttempts,
+            &[("seconds", &gate.lockout_seconds_left.to_string())],
+        )
+        .into()
     } else {
-        "Touch sensor to unlock".into()
+        t(Key::TouchSensorUnlock).into()
     };
     let remaining = MAX_ATTEMPTS.saturating_sub(gate.retry_count);
     let error = gate.error.clone();
@@ -812,9 +832,12 @@ fn biometric_view(
                                 .text_sm()
                                 .text_color(palette.on_surface_variant)
                                 .child(if locked {
-                                    format!("RETRY IN {}S", gate.lockout_seconds_left)
+                                    tf(
+                                        Key::RetryInCaps,
+                                        &[("seconds", &gate.lockout_seconds_left.to_string())],
+                                    )
                                 } else {
-                                    "AUTHENTICATION READY".to_string()
+                                    t(Key::AuthReady).to_string()
                                 }),
                         ),
                 )
@@ -824,8 +847,12 @@ fn biometric_view(
                             .font_family(fonts::LABEL)
                             .text_sm()
                             .text_color(palette.error)
-                            .child(format!(
-                                "{error} — try again ({remaining} attempts remaining)"
+                            .child(tf(
+                                Key::ErrorAttemptsRemaining,
+                                &[
+                                    ("error", &crate::core_messages::localize(&error)),
+                                    ("remaining", &remaining.to_string()),
+                                ],
                             )),
                     )
                 }),
@@ -852,7 +879,11 @@ fn biometric_view(
                         .text_color(palette.on_surface)
                         .cursor_pointer()
                         .child(icon("password", px(18.), palette.on_surface))
-                        .child(div().font_family(fonts::BODY).child("Master Password"))
+                        .child(
+                            div()
+                                .font_family(fonts::BODY)
+                                .child(t(Key::MasterPasswordButton)),
+                        )
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
@@ -870,7 +901,7 @@ fn biometric_view(
                             a: 0.4,
                             ..palette.on_surface_variant
                         })
-                        .child("Securely encrypted with Post-Quantum AES-256"),
+                        .child(t(Key::PostQuantumNote)),
                 )
                 .child(reset_link(palette, cx)),
         )
@@ -887,9 +918,9 @@ fn password_view(
     let disabled = gate.is_authenticating || locked;
     let error = gate.error.clone();
     let subtitle: SharedString = if gate.biometric_available {
-        "Biometric authentication failed".into()
+        t(Key::BiometricFailed).into()
     } else {
-        "Biometric not available on this device".into()
+        t(Key::BiometricNotAvailable).into()
     };
 
     div()
@@ -916,7 +947,7 @@ fn password_view(
                         .font_weight(gpui::FontWeight::LIGHT)
                         .text_2xl()
                         .text_color(palette.on_surface)
-                        .child("Enter Master Password"),
+                        .child(t(Key::EnterMasterPassword)),
                 )
                 .child(
                     div()
@@ -974,7 +1005,7 @@ fn password_view(
                                 .child(
                                     text_input("password-field")
                                         .state(gate.password_state.downgrade())
-                                        .placeholder("Enter your master password")
+                                        .placeholder(crate::i18n::t(Key::EnterMasterPlaceholder))
                                         .caret_blink_interval_500ms()
                                         // A single-byte ASCII mask char (not '•',
                                         // which is 3 bytes in UTF-8): the underlying
@@ -1056,9 +1087,9 @@ fn password_view(
                         .items_center()
                         .justify_center()
                         .child(if gate.is_authenticating {
-                            "Unlocking…"
+                            t(Key::Unlocking)
                         } else {
-                            "Unlock"
+                            t(Key::Unlock)
                         });
                     if !disabled {
                         btn = btn.cursor_pointer().on_mouse_down(
@@ -1085,7 +1116,7 @@ fn password_view(
                             .text_color(palette.primary)
                             .cursor_pointer()
                             .child(icon("fingerprint", px(16.), palette.primary))
-                            .child("Use biometric instead")
+                            .child(t(Key::UseBiometricInstead))
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, _, cx| {
@@ -1185,17 +1216,14 @@ fn reset_confirm_modal(
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .text_xl()
                                 .text_color(palette.on_surface)
-                                .child("Reset vault?"),
+                                .child(t(Key::ResetVaultTitle)),
                         ),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child(
-                            "This action is irreversible. All vault data and credentials on \
-                             this device will be permanently deleted. Type DELETE to confirm.",
-                        ),
+                        .child(t(Key::ResetVaultWarning)),
                 )
                 .when_some(gate.reset_error.clone(), |el, error| {
                     el.child(div().text_sm().text_color(palette.error).child(error))
@@ -1203,7 +1231,7 @@ fn reset_confirm_modal(
                 .child(
                     text_input("reset-confirm-input")
                         .state(gate.reset_confirm_state.downgrade())
-                        .placeholder("Type DELETE")
+                        .placeholder(t(Key::TypeDeletePlaceholder))
                         .caret_blink_interval_500ms()
                         .bg(palette.surface_container_highest)
                         .text_color(palette.on_surface)
@@ -1231,7 +1259,7 @@ fn reset_confirm_modal(
                                 .text_color(palette.on_surface)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child("Cancel")
+                                .child(t(Key::Cancel))
                                 .on_hover(move |is_hovered, _, cx| {
                                     cancel_hover.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
@@ -1266,9 +1294,9 @@ fn reset_confirm_modal(
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .when(can_reset, |el| el.cursor_pointer())
                                 .child(if resetting {
-                                    "Resetting…"
+                                    t(Key::Resetting)
                                 } else {
-                                    "Reset forever"
+                                    t(Key::ResetForever)
                                 })
                                 .when(can_reset, |el| {
                                     el.on_mouse_down(

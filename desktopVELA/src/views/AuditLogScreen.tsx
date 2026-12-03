@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import { useApp } from '../context/AppContext';
+import { t, locale } from '../i18n';
 
 interface AuditAction {
   action_type: string;
@@ -30,28 +31,28 @@ interface AuditEntry {
 }
 
 const actionLabels: Record<string, { label: string; icon: string; color: string }> = {
-  vault_sync: { label: 'Vault synced', icon: 'sync', color: 'text-primary' },
-  vault_created: { label: 'Vault created', icon: 'add_circle', color: 'text-secondary' },
-  vault_unlocked: { label: 'Vault unlocked', icon: 'lock_open', color: 'text-primary' },
-  vault_locked: { label: 'Vault locked', icon: 'lock', color: 'text-on-surface-variant' },
-  device_enrolled: { label: 'Device enrolled', icon: 'devices', color: 'text-secondary' },
-  device_revoked: { label: 'Device revoked', icon: 'device_unknown', color: 'text-red-400' },
-  share_sent: { label: 'Share sent', icon: 'send', color: 'text-primary' },
-  share_received: { label: 'Share received', icon: 'inbox', color: 'text-secondary' },
-  share_link_created: { label: 'Share link created', icon: 'link', color: 'text-primary' },
-  share_link_revoked: { label: 'Share link revoked', icon: 'link_off', color: 'text-on-surface-variant' },
-  item_added: { label: 'Item added', icon: 'add', color: 'text-primary' },
-  item_updated: { label: 'Item updated', icon: 'edit', color: 'text-secondary' },
-  item_deleted: { label: 'Item deleted', icon: 'delete', color: 'text-red-400' },
-  password_generated: { label: 'Password generated', icon: 'password', color: 'text-primary' },
-  settings_changed: { label: 'Settings changed', icon: 'settings', color: 'text-on-surface-variant' },
+  vault_sync: { label: t('audit.action.vaultSync'), icon: 'sync', color: 'text-primary' },
+  vault_created: { label: t('audit.action.vaultCreated'), icon: 'add_circle', color: 'text-secondary' },
+  vault_unlocked: { label: t('audit.action.vaultUnlocked'), icon: 'lock_open', color: 'text-primary' },
+  vault_locked: { label: t('audit.action.vaultLocked'), icon: 'lock', color: 'text-on-surface-variant' },
+  device_enrolled: { label: t('audit.action.deviceEnrolled'), icon: 'devices', color: 'text-secondary' },
+  device_revoked: { label: t('audit.action.deviceRevoked'), icon: 'device_unknown', color: 'text-red-400' },
+  share_sent: { label: t('audit.action.shareSent'), icon: 'send', color: 'text-primary' },
+  share_received: { label: t('audit.action.shareReceived'), icon: 'inbox', color: 'text-secondary' },
+  share_link_created: { label: t('audit.action.shareLinkCreated'), icon: 'link', color: 'text-primary' },
+  share_link_revoked: { label: t('audit.action.shareLinkRevoked'), icon: 'link_off', color: 'text-on-surface-variant' },
+  item_added: { label: t('audit.action.itemAdded'), icon: 'add', color: 'text-primary' },
+  item_updated: { label: t('audit.action.itemUpdated'), icon: 'edit', color: 'text-secondary' },
+  item_deleted: { label: t('audit.action.itemDeleted'), icon: 'delete', color: 'text-red-400' },
+  password_generated: { label: t('audit.action.passwordGenerated'), icon: 'password', color: 'text-primary' },
+  settings_changed: { label: t('audit.action.settingsChanged'), icon: 'settings', color: 'text-on-surface-variant' },
   // A plaintext credential was handed to a browser over IPC — the visible
   // counterpart of the audit entry, so a drain reads as a list of fills.
-  credential_released: { label: 'Credential filled', icon: 'key', color: 'text-primary' },
+  credential_released: { label: t('audit.action.credentialReleased'), icon: 'key', color: 'text-primary' },
   // Red on purpose: this one reports that something already went wrong, not a
   // routine action.
   plaintext_identity_keys_migrated: {
-    label: 'Device keys were stored unencrypted',
+    label: t('audit.action.plaintextMigrated'),
     icon: 'warning',
     color: 'text-red-400',
   },
@@ -60,18 +61,16 @@ const actionLabels: Record<string, { label: string; icon: string; color: string 
 function getActionDetails(action: AuditAction): string | null {
   switch (action.action_type) {
     case 'plaintext_identity_keys_migrated':
-      return "This device's signing keys were found in cleartext and have been encrypted. "
-        + 'Anything that could read the data directory before now had them — consider '
-        + 're-enrolling this device.';
-    case 'vault_sync': return action.chunk_count != null ? `${action.chunk_count} chunk(s)` : null;
-    case 'device_enrolled': return action.device_id ? `Device ${action.device_id.slice(0, 8)}…` : null;
-    case 'device_revoked': return action.device_id ? `Device ${action.device_id.slice(0, 8)}…` : null;
-    case 'share_sent': return action.recipient_user_id ? `To ${action.recipient_user_id.slice(0, 8)}…` : null;
-    case 'share_received': return action.sender_user_id ? `From ${action.sender_user_id.slice(0, 8)}…` : null;
+      return t('audit.plaintextMigration');
+    case 'vault_sync': return action.chunk_count != null ? t('audit.chunks', { count: action.chunk_count }) : null;
+    case 'device_enrolled': return action.device_id ? t('audit.device', { id: action.device_id.slice(0, 8) }) : null;
+    case 'device_revoked': return action.device_id ? t('audit.device', { id: action.device_id.slice(0, 8) }) : null;
+    case 'share_sent': return action.recipient_user_id ? t('audit.to', { id: action.recipient_user_id.slice(0, 8) }) : null;
+    case 'share_received': return action.sender_user_id ? t('audit.from', { id: action.sender_user_id.slice(0, 8) }) : null;
     case 'item_added':
     case 'item_updated':
     case 'item_deleted': return action.item_type ?? null;
-    case 'password_generated': return action.length != null ? `${action.length} characters` : null;
+    case 'password_generated': return action.length != null ? t('audit.characters', { count: action.length }) : null;
     case 'credential_released': return [action.domain, action.caller].filter(Boolean).join(' → ') || null;
     default: return null;
   }
@@ -94,7 +93,7 @@ export default function AuditLogScreen() {
       const result = await invoke<AuditEntry[]>('get_audit_log');
       setEntries(result.slice().reverse());
     } catch (e) {
-      showToast('Failed to load audit log', 'error');
+      showToast(t('audit.loadFailed'), 'error');
     } finally {
       setLoading(false);
     }
@@ -107,7 +106,7 @@ export default function AuditLogScreen() {
   const groupByDate = (entries: AuditEntry[]) => {
     const groups: Record<string, AuditEntry[]> = {};
     entries.forEach(entry => {
-      const date = new Date(entry.timestamp).toLocaleDateString('en-US', { 
+      const date = new Date(entry.timestamp).toLocaleDateString(locale, { 
         month: 'long', 
         day: 'numeric', 
         year: 'numeric' 
@@ -124,15 +123,15 @@ export default function AuditLogScreen() {
     <div className="flex-1 min-w-0 min-h-0 p-4 sm:p-6 lg:p-8 overflow-y-auto">
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
         <div>
-          <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface mb-2">Activity Log</h1>
+          <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface mb-2">{t('audit.title')}</h1>
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-secondary text-lg">lock</span>
-            <p className="text-on-surface-variant text-sm">Encrypted end-to-end. Only your enrolled devices can read this.</p>
+            <p className="text-on-surface-variant text-sm">{t('audit.subtitle')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 px-4 py-2 bg-secondary/10 rounded-full self-start sm:self-center">
           <span className="w-2 h-2 bg-secondary rounded-full"></span>
-          <span className="font-label text-xs text-secondary uppercase tracking-widest">Encrypted</span>
+          <span className="font-label text-xs text-secondary uppercase tracking-widest">{t('audit.encrypted')}</span>
         </div>
       </div>
 
@@ -167,7 +166,7 @@ export default function AuditLogScreen() {
                           )}
                         </div>
                         <span className="text-sm text-on-surface-variant font-mono shrink-0">
-                          {new Date(entry.timestamp).toLocaleTimeString('en-US', { 
+                          {new Date(entry.timestamp).toLocaleTimeString(locale, { 
                             hour: '2-digit', 
                             minute: '2-digit' 
                           })}

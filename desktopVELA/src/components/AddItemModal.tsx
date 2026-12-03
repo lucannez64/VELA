@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import { useApp, VaultItem, toBackendItem } from '../context/AppContext';
 import PasswordGenerator from './PasswordGenerator';
 import RichFieldsEditor from './RichFieldsEditor';
+import { t } from '../i18n';
 
 interface Props {
   editItem?: VaultItem | null;
@@ -55,7 +56,7 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
   const handleSubmit = async () => {
     if (savingRef.current) return;
     if (!form.name.trim()) {
-      showToast('Name is required', 'error');
+      showToast(t('addItem.nameRequired'), 'error');
       return;
     }
 
@@ -99,10 +100,10 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
 
       if (editItem) {
         await invoke('update_item', { item: backendItem });
-        showToast('Item updated', 'success');
+        showToast(t('addItem.updated'), 'success');
       } else {
         await invoke('add_item', { item: backendItem });
-        showToast('Item created', 'success');
+        showToast(t('addItem.created'), 'success');
       }
       await onSave();
       onClose();
@@ -149,9 +150,9 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
       >
         <div className="flex shrink-0 items-center justify-between gap-2 p-4 sm:p-6 border-b border-outline-variant/10">
           <h2 id="item-editor-title" className="font-headline text-2xl font-bold text-on-surface">
-            {editItem ? 'Edit Item' : 'Add New Item'}
+            {editItem ? t('addItem.editTitle') : t('addItem.addTitle')}
           </h2>
-          <button disabled={saving} aria-label="Close item editor" onClick={handleClose} className="shrink-0 p-2 hover:bg-surface-container-high rounded-lg">
+          <button disabled={saving} aria-label={t('addItem.closeEditorAria')} onClick={handleClose} className="shrink-0 p-2 hover:bg-surface-container-high rounded-lg">
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>
@@ -168,7 +169,7 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
                     : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high'
                 }`}
               >
-                {type === 'creditCard' ? 'Card' : type === 'secureNote' ? 'Secure Note' : type === 'identity' ? 'Identity' : 'Login'}
+                {type === 'creditCard' ? t('addItem.type.card') : type === 'secureNote' ? t('addItem.type.secureNote') : type === 'identity' ? t('addItem.type.identity') : t('addItem.type.login')}
               </button>
             ))}
           </div>
@@ -177,20 +178,20 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">Name *</label>
+              <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('addItem.nameLabel')}</label>
               <input
                 type="text"
                 value={form.name}
                 onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
                 className="w-full px-4 py-3 bg-surface-container-highest rounded-xl text-on-surface placeholder:text-on-surface-variant/50 outline-none focus:ring-2 focus:ring-primary/40"
-                placeholder="Item name"
+                placeholder={t('addItem.namePlaceholder')}
               />
             </div>
 
             {itemType === 'login' && (
               <>
                 <div>
-                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">Username</label>
+                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('common.username')}</label>
                   <input
                     type="text"
                     value={form.username}
@@ -201,7 +202,7 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">Password</label>
+                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('common.password')}</label>
                   <div className="relative">
                     <input
                       type="password"
@@ -210,14 +211,14 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
                       spellCheck={false}
                       autoComplete="off"
                       className="w-full px-4 py-3 pr-24 bg-surface-container-highest rounded-xl text-on-surface placeholder:text-on-surface-variant/50 outline-none focus:ring-2 focus:ring-primary/40 font-mono"
-                      placeholder="Password"
+                      placeholder={t('common.password')}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPasswordGenerator(!showPasswordGenerator)}
                       className="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1 bg-primary/20 text-primary text-xs font-label rounded-lg hover:bg-primary/30 transition-colors"
                     >
-                      Generate
+                      {t('addItem.generate')}
                     </button>
                     {showPasswordGenerator && (
                       <PasswordGenerator
@@ -229,7 +230,7 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">Website URL</label>
+                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('addItem.websiteUrl')}</label>
                   <input
                     type="url"
                     value={form.url}
@@ -242,7 +243,7 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">TOTP Secret</label>
+                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('addItem.totpSecret')}</label>
                   <input
                     type="text"
                     value={form.totp}
@@ -250,18 +251,18 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
                     spellCheck={false}
                     autoComplete="off"
                     className="w-full px-4 py-3 bg-surface-container-highest rounded-xl text-on-surface placeholder:text-on-surface-variant/50 outline-none focus:ring-2 focus:ring-primary/40 font-mono"
-                    placeholder="Base32 secret or paste OTPAUTH URL"
+                    placeholder={t('addItem.totpPlaceholder')}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">Notes</label>
+                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('common.notes')}</label>
                   <textarea
                     value={form.notes}
                     onChange={e => setForm(prev => ({ ...prev, notes: e.target.value }))}
                     rows={3}
                     className="w-full px-4 py-3 bg-surface-container-highest rounded-xl text-on-surface placeholder:text-on-surface-variant/50 outline-none focus:ring-2 focus:ring-primary/40 resize-none"
-                    placeholder="Additional notes..."
+                    placeholder={t('addItem.notesPlaceholder')}
                   />
                 </div>
 
@@ -273,7 +274,7 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
                 */}
                 <div className="pt-2 border-t border-outline-variant/40">
                   <div className="text-xs font-label uppercase tracking-widest text-outline mb-3">
-                    Sign-in behaviour
+                    {t('addItem.signInBehaviour')}
                   </div>
 
                   <label className="flex gap-3 items-start cursor-pointer mb-4">
@@ -286,11 +287,9 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
                       className="mt-1 accent-primary w-4 h-4 shrink-0"
                     />
                     <span className="text-sm text-on-surface">
-                      This site asks for my current password before changing it
+                      {t('addItem.asksCurrentPassword')}
                       <span className="block text-xs text-on-surface-variant mt-0.5">
-                        If it does, signing out ends a stolen session's power. If it
-                        does not, whoever holds a session can change the password and
-                        keep the account.
+                        {t('addItem.asksCurrentPasswordHint')}
                       </span>
                     </span>
                   </label>
@@ -310,13 +309,9 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
                         className="mt-1 accent-error w-4 h-4 shrink-0"
                       />
                       <span className="text-sm text-on-surface">
-                        Use my authenticator code even when this site asks for a
-                        security key
+                        {t('addItem.useAuthenticator')}
                         <span className="block text-xs text-on-surface-variant mt-0.5">
-                          Lets VELA finish signing in on its own, by deliberately
-                          taking the weaker of the two factors the site offered. A
-                          security key cannot be phished; a code can. Leave this off
-                          unless you would rather finish those sign-ins yourself.
+                          {t('addItem.useAuthenticatorHint')}
                         </span>
                       </span>
                     </label>
@@ -328,7 +323,7 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
             {itemType === 'creditCard' && (
               <>
                 <div>
-                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">Card Number</label>
+                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('addItem.cardNumber')}</label>
                   <input
                     type="text"
                     value={form.cardNumber}
@@ -341,18 +336,18 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">Expiry</label>
+                    <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('common.expiry')}</label>
                     <input
                       type="text"
                       value={form.cardExp}
                       onChange={e => setForm(prev => ({ ...prev, cardExp: e.target.value }))}
                       className="w-full px-4 py-3 bg-surface-container-highest rounded-xl text-on-surface outline-none focus:ring-2 focus:ring-primary/40 font-mono"
-                      placeholder="MM/YY"
+                      placeholder={t('addItem.expiryPlaceholder')}
                       maxLength={5}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">CVV</label>
+                    <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('common.cvv')}</label>
                     <input
                       type="text"
                       value={form.cardCvv}
@@ -363,7 +358,7 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">PIN</label>
+                    <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('common.pin')}</label>
                     <input
                       type="text"
                       value={form.cardPin}
@@ -376,29 +371,29 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">Cardholder Name</label>
+                  <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('addItem.cardholderName')}</label>
                   <input
                     type="text"
                     value={form.cardholderName}
                     onChange={e => setForm(prev => ({ ...prev, cardholderName: e.target.value }))}
                     className="w-full px-4 py-3 bg-surface-container-highest rounded-xl text-on-surface placeholder:text-on-surface-variant/50 outline-none focus:ring-2 focus:ring-primary/40"
-                    placeholder="JOHN DOE"
+                    placeholder={t('addItem.cardholderPlaceholder')}
                   />
                 </div>
               </>
             )}
 
-            {itemType === 'identity' && <div className="space-y-3">{(['firstName','lastName','ssn'] as const).map(key => <label key={key} className="block">{key === 'ssn' ? 'Identity number / SSN' : key === 'firstName' ? 'First name' : 'Last name'}<input className="w-full rounded-xl p-3 bg-surface-container-highest" type={key === 'ssn' ? 'password' : 'text'} value={form[key]} onChange={e => setForm(prev => ({...prev,[key]:e.target.value}))}/></label>)}</div>}
+            {itemType === 'identity' && <div className="space-y-3">{(['firstName','lastName','ssn'] as const).map(key => <label key={key} className="block">{key === 'ssn' ? t('addItem.identityNumber') : key === 'firstName' ? t('addItem.firstName') : t('addItem.lastName')}<input className="w-full rounded-xl p-3 bg-surface-container-highest" type={key === 'ssn' ? 'password' : 'text'} value={form[key]} onChange={e => setForm(prev => ({...prev,[key]:e.target.value}))}/></label>)}</div>}
             <RichFieldsEditor value={{...rich,item_type:itemType}} onChange={patch => setRich(prev => ({...prev,...patch}))}/>
             {itemType === 'secureNote' && (
               <div>
-                <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">Content</label>
+                <label className="block text-xs font-label uppercase tracking-widest text-outline mb-2">{t('addItem.content')}</label>
                 <textarea
                   value={form.secureNote}
                   onChange={e => setForm(prev => ({ ...prev, secureNote: e.target.value }))}
                   rows={10}
                   className="w-full px-4 py-3 bg-surface-container-highest rounded-xl text-on-surface placeholder:text-on-surface-variant/50 outline-none focus:ring-2 focus:ring-primary/40 resize-none font-mono"
-                  placeholder="Your secure note content..."
+                  placeholder={t('addItem.contentPlaceholder')}
                 />
               </div>
             )}
@@ -411,14 +406,14 @@ export default function AddItemModal({ editItem, onClose, onSave }: Props) {
             onClick={handleClose}
             className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             disabled={saving}
             onClick={handleSubmit}
             className="flex-1 py-3 bg-primary text-on-primary rounded-xl font-bold hover:bg-primary/90 transition-colors disabled:opacity-60 disabled:cursor-wait"
           >
-            {saving ? 'Saving…' : editItem ? 'Save Changes' : 'Create Item'}
+            {saving ? t('addItem.saving') : editItem ? t('addItem.saveChanges') : t('addItem.createItem')}
           </button>
         </div>
       </div>

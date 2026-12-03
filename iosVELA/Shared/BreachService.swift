@@ -39,7 +39,7 @@ enum BreachService {
         req.setValue("VELA-iOS-App", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: req)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw ServiceError(message: "Pwned Passwords API error")
+            throw ServiceError(message: String(localized: "Pwned Passwords API error"))
         }
         for line in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline) {
             let parts = line.split(separator: ":")
@@ -56,13 +56,13 @@ enum BreachService {
         req.setValue("VELA-iOS-App", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: req)
         guard let http = response as? HTTPURLResponse else {
-            throw ServiceError(message: "No response")
+            throw ServiceError(message: String(localized: "No response"))
         }
         switch http.statusCode {
         case 404: return []
-        case 401, 403: throw ServiceError(message: "Email checks require an HIBP API key")
+        case 401, 403: throw ServiceError(message: String(localized: "Email checks require an HIBP API key"))
         case 200..<300: break
-        default: throw ServiceError(message: "HIBP API error: HTTP \(http.statusCode)")
+        default: throw ServiceError(message: String(localized: "HIBP API error: HTTP \(http.statusCode)"))
         }
 
         let array = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []

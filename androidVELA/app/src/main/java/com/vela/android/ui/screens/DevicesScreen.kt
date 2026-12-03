@@ -30,10 +30,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vela.android.R
 import com.vela.android.core.VelaRepositories
 import com.vela.android.sync.AndroidVelaApiClient
 import com.vela.android.sync.DeviceInfo
@@ -50,6 +54,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun DevicesScreen(onBack: () -> Unit, onWebAccess: () -> Unit = {}) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var devices by remember { mutableStateOf<List<DeviceInfo>>(emptyList()) }
     var webSessions by remember { mutableStateOf<List<AndroidVelaApiClient.WebSessionInfo>>(emptyList()) }
@@ -90,7 +95,7 @@ fun DevicesScreen(onBack: () -> Unit, onWebAccess: () -> Unit = {}) {
                     webSessions = sessionList
                 }
             }.onFailure { e ->
-                withContext(Dispatchers.Main) { error = e.message ?: "Failed to load devices" }
+                withContext(Dispatchers.Main) { error = e.message ?: context.getString(R.string.devices_error_load) }
             }
             withContext(Dispatchers.Main) { loading = false }
         }
@@ -107,14 +112,14 @@ fun DevicesScreen(onBack: () -> Unit, onWebAccess: () -> Unit = {}) {
 
     Column(Modifier.fillMaxSize().background(VelaColors.SurfaceBase)) {
         VelaTopBar(
-            title = "My Devices",
+            title = stringResource(R.string.devices_title),
             onBack = onBack,
             actions = {
                 IconButton(onClick = onWebAccess) {
-                    Icon(Icons.Filled.Public, "Web access", tint = VelaColors.TextSecondary)
+                    Icon(Icons.Filled.Public, stringResource(R.string.devices_web_access), tint = VelaColors.TextSecondary)
                 }
                 IconButton(onClick = { load() }, enabled = !loading) {
-                    Icon(Icons.Filled.Refresh, "Refresh", tint = VelaColors.TextSecondary)
+                    Icon(Icons.Filled.Refresh, stringResource(R.string.devices_refresh), tint = VelaColors.TextSecondary)
                 }
             }
         )
@@ -131,12 +136,12 @@ fun DevicesScreen(onBack: () -> Unit, onWebAccess: () -> Unit = {}) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "${displayDevices.size} device${if (displayDevices.size != 1) "s" else ""}",
+                    pluralStringResource(R.plurals.devices_count, displayDevices.size, displayDevices.size),
                     color = VelaColors.TextMuted,
                     fontSize = 13.sp
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Hide revoked", color = VelaColors.TextMuted, fontSize = 13.sp)
+                    Text(stringResource(R.string.devices_hide_revoked), color = VelaColors.TextMuted, fontSize = 13.sp)
                     Spacer(Modifier.width(8.dp))
                     VelaSwitch(checked = hideRevoked, onCheckedChange = { hideRevoked = it })
                 }
@@ -171,21 +176,21 @@ fun DevicesScreen(onBack: () -> Unit, onWebAccess: () -> Unit = {}) {
                                     )
                                     if (device.pending) {
                                         Spacer(Modifier.width(6.dp))
-                                        StatusBadge("pending")
+                                        StatusBadge(stringResource(R.string.devices_badge_pending))
                                     }
                                     if (device.revoked) {
                                         Spacer(Modifier.width(6.dp))
-                                        StatusBadge("revoked")
+                                        StatusBadge(stringResource(R.string.devices_badge_revoked))
                                     }
                                 }
                                 Spacer(Modifier.height(2.dp))
-                                Text("Last active: ${device.lastActive ?: "Never"}", color = VelaColors.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Enrolled: ${device.createdAt}", color = VelaColors.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(R.string.devices_last_active, device.lastActive ?: stringResource(R.string.devices_never)), color = VelaColors.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(R.string.devices_enrolled, device.createdAt), color = VelaColors.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (!device.revoked) {
                                 Spacer(Modifier.width(12.dp))
                                 VelaButton(
-                                    text = "Revoke",
+                                    text = stringResource(R.string.devices_revoke),
                                     onClick = {
                                         scope.launch(Dispatchers.IO) {
                                             runCatching {
@@ -208,16 +213,16 @@ fun DevicesScreen(onBack: () -> Unit, onWebAccess: () -> Unit = {}) {
                 // Web Sessions section header
                 item {
                     Spacer(Modifier.height(14.dp))
-                    Text("Temporary Web Sessions", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.devices_web_sessions_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(2.dp))
-                    Text("Active browser sessions approved from this account", color = VelaColors.TextMuted, fontSize = 13.sp)
+                    Text(stringResource(R.string.devices_web_sessions_subtitle), color = VelaColors.TextMuted, fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
                 }
 
                 if (webSessions.isEmpty()) {
                     item {
                         VelaCard {
-                            Text("No active web sessions.", color = VelaColors.TextSecondary)
+                            Text(stringResource(R.string.devices_web_sessions_empty), color = VelaColors.TextSecondary)
                         }
                     }
                 } else {
@@ -232,17 +237,17 @@ fun DevicesScreen(onBack: () -> Unit, onWebAccess: () -> Unit = {}) {
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Web Browser", fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.devices_web_browser), fontWeight = FontWeight.SemiBold)
                                         Spacer(Modifier.width(6.dp))
                                         StatusBadge(if (ws.mode == "rw") "RW" else "RO")
                                     }
                                     Spacer(Modifier.height(2.dp))
                                     ws.expiresAt?.let {
-                                        Text("Expires: ${it.take(16).replace('T', ' ')}", color = VelaColors.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(stringResource(R.string.devices_expires, it.take(16).replace('T', ' ')), color = VelaColors.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                                 VelaButton(
-                                    text = "Revoke",
+                                    text = stringResource(R.string.devices_revoke),
                                     onClick = {
                                         scope.launch(Dispatchers.IO) {
                                             runCatching {
@@ -272,11 +277,11 @@ fun DevicesScreen(onBack: () -> Unit, onWebAccess: () -> Unit = {}) {
 internal fun ScreenHeader(title: String, onBack: () -> Unit, trailing: @Composable (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            VelaButton("Back", onBack, style = VelaButtonStyle.TextOnly, fullWidth = false)
+            VelaButton(stringResource(R.string.common_back), onBack, style = VelaButtonStyle.TextOnly, fullWidth = false)
             trailing?.invoke()
         }
         Spacer(Modifier.height(12.dp))
-        com.vela.android.ui.components.InstrumentHeading("THIS DEVICE / ${title.uppercase()}", title)
+        com.vela.android.ui.components.InstrumentHeading(stringResource(R.string.devices_this_device_heading, title.uppercase()), title)
         Spacer(Modifier.height(10.dp))
     }
 }

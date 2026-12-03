@@ -30,6 +30,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // The shared translations for text produced by the Rust core.
+    sourceSets.getByName("main").assets.srcDir("../../i18n/catalogue")
+
     buildFeatures {
         compose = true
     }

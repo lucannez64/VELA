@@ -1,6 +1,7 @@
 use super::icons::icon;
 use super::shell::{icon_btn, pill, InstrumentShell, ListKind, View};
 use super::{alpha, mono, Tok};
+use crate::i18n::{t as tr, Key};
 use gpui::{div, prelude::*, px, Context, IntoElement};
 
 impl InstrumentShell {
@@ -29,7 +30,7 @@ impl InstrumentShell {
                     .child(
                         text_input("instrument-search")
                             .state(self.search.downgrade())
-                            .placeholder("Search vault…")
+                            .placeholder(tr(Key::QuickSearchPlaceholder))
                             .placeholder_color(t.muted)
                             .text_color(t.text)
                             .caret_color(t.text)
@@ -68,20 +69,25 @@ impl InstrumentShell {
         for (id, label, glyph, active) in [
             (
                 "dock-overview",
-                "Overview",
+                tr(Key::DockOverview),
                 "dashboard",
                 self.view == View::Overview,
             ),
-            ("dock-vault", "Vault", "lock", self.view == View::Vault),
+            (
+                "dock-vault",
+                tr(Key::NavVault),
+                "lock",
+                self.view == View::Vault,
+            ),
             (
                 "dock-generate",
-                "Generate",
+                tr(Key::NavGenerate),
                 "casino",
                 self.generator.is_some(),
             ),
             (
                 "dock-more",
-                "More",
+                tr(Key::NavMore),
                 "more_horiz",
                 self.more_menu || !matches!(self.view, View::Overview | View::Vault),
             ),
@@ -239,18 +245,18 @@ impl InstrumentShell {
                                         .truncate()
                                         .child(self.profile_id.clone()),
                                 )
-                                .child(mono("This device", t.faint).mt(px(6.))),
+                                .child(mono(tr(Key::ThisDevice), t.faint).mt(px(6.))),
                         )
-                        .child(pill("more-profile", "Profile", false, t).on_click(
+                        .child(pill("more-profile", tr(Key::Profile), false, t).on_click(
                             cx.listener(|this, _, _, cx| this.set_view(View::Profile, cx)),
                         )),
                 )
-                .child(group("01 / Vault"))
+                .child(group(tr(Key::NavGroupVault)))
                 .child(
                     list()
                         .child(row(
                             "more-favorites",
-                            "Favourites",
+                            tr(Key::Favourites),
                             "star",
                             self.analysis.favorites.len().to_string(),
                             0,
@@ -259,7 +265,7 @@ impl InstrumentShell {
                         ))
                         .child(row(
                             "more-attention",
-                            "Needs attention",
+                            tr(Key::NeedsAttention),
                             "shield",
                             self.analysis.at_risk.to_string(),
                             1,
@@ -267,12 +273,12 @@ impl InstrumentShell {
                             cx,
                         )),
                 )
-                .child(group("02 / Security"))
+                .child(group(tr(Key::NavGroupSecurity)))
                 .child(
                     list()
                         .child(row(
                             "more-generator",
-                            "Generator",
+                            tr(Key::GenTitle),
                             "casino",
                             String::new(),
                             2,
@@ -281,7 +287,7 @@ impl InstrumentShell {
                         ))
                         .child(row(
                             "more-sharing",
-                            "Sharing",
+                            tr(Key::NavSharing),
                             "share",
                             String::new(),
                             3,
@@ -290,7 +296,7 @@ impl InstrumentShell {
                         ))
                         .child(row(
                             "more-breach",
-                            "Breach watch",
+                            tr(Key::NavBreachWatch),
                             "shield",
                             String::new(),
                             7,
@@ -298,12 +304,12 @@ impl InstrumentShell {
                             cx,
                         )),
                 )
-                .child(group("03 / This device"))
+                .child(group(tr(Key::NavGroupDevice)))
                 .child(
                     list()
                         .child(row(
                             "more-devices",
-                            "Devices",
+                            tr(Key::NavDevices),
                             "devices",
                             String::new(),
                             4,
@@ -312,7 +318,7 @@ impl InstrumentShell {
                         ))
                         .child(row(
                             "more-activity",
-                            "Activity",
+                            tr(Key::NavActivity),
                             "history",
                             String::new(),
                             5,
@@ -321,7 +327,7 @@ impl InstrumentShell {
                         ))
                         .child(row(
                             "more-settings",
-                            "Settings",
+                            tr(Key::NavSettings),
                             "settings",
                             String::new(),
                             6,
@@ -355,7 +361,7 @@ impl InstrumentShell {
                             })),
                         )
                         .child(
-                            pill("more-lock", "Lock vault", true, t)
+                            pill("more-lock", tr(Key::LockVault), true, t)
                                 .flex_1()
                                 .justify_center()
                                 .child(icon("lock", px(16.), t.primary_fg))
@@ -369,7 +375,7 @@ impl InstrumentShell {
                             .text_size(px(11.))
                             .text_color(t.faint)
                             .cursor_pointer()
-                            .child("Classic interface · Ctrl Alt U")
+                            .child(tr(Key::ClassicInterface))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 super::switch_interface(
                                     &this.app_state,
@@ -407,9 +413,9 @@ impl InstrumentShell {
             .overflow_y_scroll()
             .child(
                 super::page::heading(
-                    "Account / Profile",
-                    "Profile",
-                    "Your identity on this device.",
+                    tr(Key::AccountProfileCrumb),
+                    tr(Key::Profile),
+                    tr(Key::ProfileIdentity),
                     t,
                 )
                 .mb(px(20.)),
@@ -426,7 +432,7 @@ impl InstrumentShell {
                             .text_size(px(28.))
                             .child(self.profile_name.clone()),
                     )
-                    .child(mono("Your VELA ID", t.muted))
+                    .child(mono(tr(Key::YourVelaId), t.muted))
                     .child(
                         div()
                             .flex()
@@ -442,7 +448,7 @@ impl InstrumentShell {
                             )
                             .child(icon_btn("profile-copy", "content_copy", t).on_click(
                                 cx.listener(|this, _, _, cx| {
-                                    this.copy("VELA ID", &this.profile_id, cx)
+                                    this.copy(tr(Key::VelaId), &this.profile_id, cx)
                                 }),
                             )),
                     )
@@ -450,15 +456,19 @@ impl InstrumentShell {
                         div()
                             .flex()
                             .gap(px(10.))
-                            .child(super::page::metric("Items", self.items.len(), t))
                             .child(super::page::metric(
-                                "Favourites",
+                                tr(Key::MetricItems),
+                                self.items.len(),
+                                t,
+                            ))
+                            .child(super::page::metric(
+                                tr(Key::MetricFavourites),
                                 self.analysis.favorites.len(),
                                 t,
                             )),
                     )
                     .child(
-                        pill("profile-settings", "Manage settings", false, t).on_click(
+                        pill("profile-settings", tr(Key::ManageSettings), false, t).on_click(
                             cx.listener(|this, _, _, cx| this.set_view(View::Settings, cx)),
                         ),
                     ),

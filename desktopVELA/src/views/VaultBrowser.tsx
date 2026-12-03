@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo, useRef, useCallback, memo } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, localizeBackendText } from '../lib/invoke';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useApp, VaultItem } from '../context/AppContext';
 import { useClipboard } from '../hooks/useClipboard';
 import FaviconIcon from '../components/FaviconIcon';
 import OrganizationPanel from '../components/OrganizationPanel';
 import { OrganizationStatus, matchesOrganization } from '../lib/organization';
+import { t, useLanguage, type TranslationKey } from '../i18n';
 
 interface Props {
   items: VaultItem[];
@@ -22,6 +23,15 @@ interface VaultHealth {
 }
 
 type FilterType = 'all' | 'login' | 'creditCard' | 'secureNote' | 'passkey' | 'identity';
+
+const filterLabelKeys: Record<FilterType, TranslationKey> = {
+  all: 'vault.filter.all',
+  login: 'vault.filter.logins',
+  creditCard: 'vault.filter.cards',
+  secureNote: 'vault.filter.secureNotes',
+  passkey: 'vault.filter.passkeys',
+  identity: 'vault.filter.identities',
+};
 
 function getIcon(type: string) {
   switch (type) {
@@ -50,13 +60,15 @@ interface ItemRowProps {
 }
 
 const VaultItemRow = memo(function VaultItemRow({ item, selected, onToggle, onSelect, onCopy, onOpenUrl }: ItemRowProps) {
+  // Memoized: subscribe directly so a language change still redraws the row.
+  useLanguage();
   return (
     <div
       onClick={() => onSelect(item)}
       className="group flex items-center justify-between gap-2 sm:gap-4 p-3 sm:p-4 bg-surface-container-low rounded-xl hover:bg-surface-container transition-all cursor-pointer"
     >
       <div className="flex flex-1 items-center gap-2 sm:gap-4 min-w-0">
-        <input type="checkbox" aria-label={`Select ${item.name}`} checked={selected} disabled={item.shared && !item.share_recipient} onClick={e => e.stopPropagation()} onChange={() => onToggle(item.id)}/>
+        <input type="checkbox" aria-label={t('vault.selectAria', { name: item.name })} checked={selected} disabled={item.shared && !item.share_recipient} onClick={e => e.stopPropagation()} onChange={() => onToggle(item.id)}/>
         <FaviconIcon
           url={item.url}
           itemType={item.item_type}
@@ -65,27 +77,27 @@ const VaultItemRow = memo(function VaultItemRow({ item, selected, onToggle, onSe
         <div className="min-w-0">
           <h3 className="font-body font-bold text-on-surface truncate">{item.name}</h3>
           <p className="font-mono text-xs text-on-surface-variant/60 truncate">
-            {item.username || item.url || (item.item_type === 'creditCard' ? `Ending in •••• ${item.card_number?.slice(-4)}` : '••••••••')}
+            {item.username || item.url || (item.item_type === 'creditCard' ? t('vault.endingIn', { last4: item.card_number?.slice(-4) ?? '' }) : '••••••••')}
           </p>
         </div>
       </div>
       <div className="flex items-center gap-1 sm:gap-4 shrink-0">
         {item.shared && (
           item.share_recipient
-            ? <div title="Shared" aria-label="Shared" className="px-2 py-0.5 rounded bg-primary/10 text-[10px] text-primary font-label font-bold uppercase tracking-widest flex items-center gap-1">
-                <span className="material-symbols-outlined text-[10px]" style={{fontSize:'10px'}}>share</span><span className="hidden sm:inline">Shared</span>
+            ? <div title={t('vault.shared')} aria-label={t('vault.shared')} className="px-2 py-0.5 rounded bg-primary/10 text-[10px] text-primary font-label font-bold uppercase tracking-widest flex items-center gap-1">
+                <span className="material-symbols-outlined text-[10px]" style={{fontSize:'10px'}}>share</span><span className="hidden sm:inline">{t('vault.shared')}</span>
               </div>
-            : <div title="Received" aria-label="Received" className="px-2 py-0.5 rounded bg-on-secondary-container/20 text-[10px] text-secondary font-label font-bold uppercase tracking-widest flex items-center gap-1">
-                <span className="material-symbols-outlined text-[10px]" style={{fontSize:'10px'}}>download</span><span className="hidden sm:inline">Received</span>
+            : <div title={t('vault.received')} aria-label={t('vault.received')} className="px-2 py-0.5 rounded bg-on-secondary-container/20 text-[10px] text-secondary font-label font-bold uppercase tracking-widest flex items-center gap-1">
+                <span className="material-symbols-outlined text-[10px]" style={{fontSize:'10px'}}>download</span><span className="hidden sm:inline">{t('vault.received')}</span>
               </div>
         )}
         <span className="hidden xl:block font-mono text-xs text-outline-variant tracking-tighter">
-          {item.item_type === 'creditCard' ? `EXP: ${item.card_exp}` : '••••••••••••'}
+          {item.item_type === 'creditCard' ? t('vault.exp', { exp: item.card_exp ?? '' }) : '••••••••••••'}
         </span>
         <div className="flex items-center gap-1 sm:gap-2 text-on-surface-variant transition-colors">
           <button
-            aria-label={`Copy ${item.name}`}
-            title="Copy"
+            aria-label={t('vault.copyAria', { name: item.name })}
+            title={t('common.copy')}
             onClick={(e) => { e.stopPropagation(); onCopy(item); }}
             className="p-2 hover:text-primary transition-colors"
           >
@@ -93,8 +105,8 @@ const VaultItemRow = memo(function VaultItemRow({ item, selected, onToggle, onSe
           </button>
           {item.url && (
             <button
-              aria-label={`Open website for ${item.name}`}
-              title="Open website"
+              aria-label={t('vault.openWebsiteAria', { name: item.name })}
+              title={t('vault.openWebsite')}
               onClick={(e) => { e.stopPropagation(); onOpenUrl(item.url || ''); }}
               className="p-2 hover:text-primary transition-colors"
             >
@@ -214,15 +226,15 @@ export default function VaultBrowser({ items: propItems, onRefresh, onAddItem }:
 
   const handleCopy = useCallback((item: VaultItem) => {
     if (item.password) {
-      copyToClipboard(item.password, 'Password');
+      copyToClipboard(item.password, t('common.password'));
     } else if (item.card_number) {
-      copyToClipboard(item.card_number, 'Card number');
+      copyToClipboard(item.card_number, t('common.cardNumber'));
     } else if (item.username) {
-      copyToClipboard(item.username, 'Username');
+      copyToClipboard(item.username, t('common.username'));
     } else if (item.secure_note_content) {
-      copyToClipboard(item.secure_note_content, 'Secure note');
+      copyToClipboard(item.secure_note_content, t('common.secureNote'));
     } else {
-      showToast('Nothing to copy', 'info');
+      showToast(t('vault.nothingToCopy'), 'info');
     }
   }, [copyToClipboard, showToast]);
 
@@ -247,7 +259,7 @@ export default function VaultBrowser({ items: propItems, onRefresh, onAddItem }:
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             className="w-full bg-surface-container-lowest border-none rounded-xl py-4 pl-12 pr-6 text-on-surface placeholder:text-on-surface-variant/50 focus:ring-1 focus:ring-primary/40 focus:bg-surface-container-low transition-all font-body"
-            placeholder="Search vault..."
+            placeholder={t('vault.searchPlaceholder')}
             type="text"
           />
         </div>
@@ -256,7 +268,7 @@ export default function VaultBrowser({ items: propItems, onRefresh, onAddItem }:
           className="flex shrink-0 items-center gap-2 bg-primary text-on-primary px-6 py-3 rounded-xl font-bold hover:bg-primary/90 transition-colors"
         >
           <span className="material-symbols-outlined">add</span>
-          <span>Add Item</span>
+          <span>{t('vault.addItem')}</span>
         </button>
       </div>
 
@@ -271,7 +283,7 @@ export default function VaultBrowser({ items: propItems, onRefresh, onAddItem }:
                 : 'text-on-surface-variant hover:text-on-surface border-transparent'
             }`}
           >
-            {type === 'all' ? 'All' : type === 'creditCard' ? 'Cards' : type === 'secureNote' ? 'Secure Notes' : type === 'passkey' ? 'Passkeys' : type === 'identity' ? 'Identities' : 'Logins'}
+            {t(filterLabelKeys[type])}
             <span className={`px-2 py-0.5 rounded text-[10px] ${filter === type ? 'bg-primary/10' : 'bg-surface-container-highest'}`}>
               {typeCounts[type]}
             </span>
@@ -320,12 +332,12 @@ export default function VaultBrowser({ items: propItems, onRefresh, onAddItem }:
       {filteredItems.length === 0 && (
         <div className="text-center py-16">
           <span className="material-symbols-outlined text-6xl text-outline-variant mb-4 block">search_off</span>
-          <p className="text-on-surface-variant mb-4">No items found</p>
+          <p className="text-on-surface-variant mb-4">{t('vault.noItems')}</p>
           <button
             onClick={onAddItem}
             className="px-6 py-3 bg-primary/10 text-primary rounded-xl font-medium hover:bg-primary/20 transition-colors"
           >
-            Add your first item
+            {t('vault.addFirst')}
           </button>
         </div>
       )}
@@ -334,8 +346,8 @@ export default function VaultBrowser({ items: propItems, onRefresh, onAddItem }:
         <div className="lg:col-span-2 glass-panel p-4 sm:p-8 rounded-2xl border border-outline-variant/10">
           <div className="flex justify-between items-start mb-6">
             <div>
-              <h4 className="font-headline text-xl font-bold text-on-surface mb-1">Vault Health</h4>
-              <p className="text-sm text-on-surface-variant">Continuous audit of your security status</p>
+              <h4 className="font-headline text-xl font-bold text-on-surface mb-1">{t('vault.healthTitle')}</h4>
+              <p className="text-sm text-on-surface-variant">{t('vault.healthSubtitle')}</p>
             </div>
             <span className={`px-3 py-1 rounded-full text-xs font-bold font-label ${
               vaultHealth?.status === 'OPTIMAL' ? 'bg-primary/20 text-primary' :
@@ -343,13 +355,13 @@ export default function VaultBrowser({ items: propItems, onRefresh, onAddItem }:
               vaultHealth?.status === 'FAIR' ? 'bg-amber-500/20 text-amber-400' :
               'bg-red-500/20 text-red-400'
             }`}>
-              {vaultHealth?.status || 'LOADING...'}
+              {vaultHealth?.status ? localizeBackendText(vaultHealth.status) : t('vault.loading')}
             </span>
           </div>
           <div className="space-y-6">
             <div>
               <div className="flex justify-between text-xs mb-2">
-                <span className="font-label text-outline-variant">SECURITY SCORE</span>
+                <span className="font-label text-outline-variant">{t('vault.securityScore')}</span>
                 <span className="font-mono text-primary">{Math.round(vaultHealth?.health_score || 0)}%</span>
               </div>
               <div className="h-2 bg-surface-container-highest rounded-full overflow-hidden">
@@ -366,13 +378,13 @@ export default function VaultBrowser({ items: propItems, onRefresh, onAddItem }:
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="p-4 bg-surface-container rounded-xl">
-                <p className="text-[10px] font-label text-outline-variant uppercase tracking-widest mb-1">Weak Passwords</p>
+                <p className="text-[10px] font-label text-outline-variant uppercase tracking-widest mb-1">{t('vault.weakPasswords')}</p>
                 <p className={`text-2xl font-headline font-bold ${(vaultHealth?.weak_passwords || 0) > 0 ? 'text-amber-400' : 'text-on-surface'}`}>
                   {vaultHealth?.weak_passwords || 0}
                 </p>
               </div>
               <div className="p-4 bg-surface-container rounded-xl">
-                <p className="text-[10px] font-label text-outline-variant uppercase tracking-widest mb-1">Reused Items</p>
+                <p className="text-[10px] font-label text-outline-variant uppercase tracking-widest mb-1">{t('vault.reusedItems')}</p>
                 <p className={`text-2xl font-headline font-bold ${(vaultHealth?.reused_passwords || 0) > 0 ? 'text-tertiary' : 'text-on-surface'}`}>
                   {vaultHealth?.reused_passwords || 0}
                 </p>
@@ -384,14 +396,14 @@ export default function VaultBrowser({ items: propItems, onRefresh, onAddItem }:
         <div className="bg-gradient-to-br from-surface-container-highest to-surface-container p-4 sm:p-8 rounded-2xl border border-outline-variant/10 flex flex-col justify-between">
           <div>
             <span className="material-symbols-outlined text-primary mb-4 text-3xl">security</span>
-            <h4 className="font-headline text-lg font-bold text-on-surface mb-2">Dark Web Monitor</h4>
-            <p className="text-sm text-on-surface-variant leading-relaxed">We scan for leaked credentials in real-time across the obsidian network.</p>
+            <h4 className="font-headline text-lg font-bold text-on-surface mb-2">{t('vault.darkWeb')}</h4>
+            <p className="text-sm text-on-surface-variant leading-relaxed">{t('vault.darkWebBody')}</p>
           </div>
           <button
             onClick={() => setCurrentView('breachMonitor')}
             className="mt-8 text-xs font-bold font-label text-primary uppercase tracking-[0.2em] flex items-center gap-2 group"
           >
-            RUN FULL SCAN
+            {t('vault.runFullScan')}
             <span className="material-symbols-outlined text-sm group-hover:translate-x-1 transition-transform">arrow_forward</span>
           </button>
         </div>

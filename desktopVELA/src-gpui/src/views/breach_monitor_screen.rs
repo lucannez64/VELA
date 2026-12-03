@@ -7,22 +7,25 @@
 //! "Check & Add" flow performs a real `add_item` with the result, exactly
 //! matching the original's `handleAddEmail`.
 
-#[path="breach_instrument.rs"]
+#[path = "breach_instrument.rs"]
 mod instrument_view;
 
 use std::sync::Arc;
 
 use chrono::{DateTime, Local, Utc};
-use gpui::{div, prelude::*, px, Context, IntoElement, MouseButton, Render, SharedString, Task, Window};
+use gpui::{
+    div, prelude::*, px, Context, IntoElement, MouseButton, Render, SharedString, Task, Window,
+};
 use gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
 
 use vela_desktop_core::commands::vault::get_items;
 use vela_desktop_core::vault::VaultItem;
 use vela_desktop_core::AppState;
 
-use crate::background::GuardedSpawn;
 use crate::animation;
+use crate::background::GuardedSpawn;
 use crate::fonts;
+use crate::i18n::{lang, t, tf, Key, Lang};
 use crate::icon::icon;
 use crate::theme::Palette;
 
@@ -41,7 +44,10 @@ pub struct BreachMonitorScreen {
 
 impl BreachMonitorScreen {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
-        cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
+            .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
         let app_state_clone = app_state.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -49,11 +55,11 @@ impl BreachMonitorScreen {
                     get_items(&app_state_clone)
                 })
                 .await
-                .unwrap_or_else(|| Err("Loading the vault failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(t(Key::ErrorLoadVault).to_string()));
             this.update(cx, |this, cx| {
                 match result {
                     Ok(items) => this.items = Some(items),
-                    Err(e) => this.error = Some(e.into()),
+                    Err(e) => this.error = Some(crate::core_messages::localize(&e).into()),
                 }
                 cx.notify();
             })
@@ -71,7 +77,11 @@ impl BreachMonitorScreen {
             checking_passwords: false,
             adding_email: false,
             status_message: None,
-            _pulse_task: if crate::instrument::is_instrument(cx){Task::ready(())}else{animation::spawn_pulse_ticker(cx)},
+            _pulse_task: if crate::instrument::is_instrument(cx) {
+                Task::ready(())
+            } else {
+                animation::spawn_pulse_ticker(cx)
+            },
         }
     }
 
@@ -83,7 +93,7 @@ impl BreachMonitorScreen {
                     get_items(&app_state)
                 })
                 .await
-                .unwrap_or_else(|| Err("Loading the vault failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(t(Key::ErrorLoadVault).to_string()));
             this.update(cx, |this, cx| {
                 if let Ok(items) = result {
                     this.items = Some(items);
@@ -109,9 +119,15 @@ impl BreachMonitorScreen {
             this.update(cx, |this, cx| {
                 this.checking_emails = false;
                 this.status_message = Some(match result {
-                    Ok(Ok(total)) => format!("Found {total} total breaches across all vault emails").into(),
-                    Ok(Err(e)) => format!("Check failed: {e}").into(),
-                    Err(e) => format!("Task failed: {e}").into(),
+                    Ok(Ok(total)) => {
+                        tf(Key::FoundTotalBreaches, &[("count", &total.to_string())]).into()
+                    }
+                    Ok(Err(e)) => tf(
+                        Key::CheckFailed,
+                        &[("error", &crate::core_messages::localize(&e.to_string()))],
+                    )
+                    .into(),
+                    Err(e) => tf(Key::TaskFailed, &[("error", &e.to_string())]).into(),
                 });
                 cx.notify();
             })
@@ -136,10 +152,21 @@ impl BreachMonitorScreen {
                 this.status_message = Some(match result {
                     Ok(Ok(results)) => {
                         let breached = results.iter().filter(|r| r.breached).count();
-                        format!("Checked {} passwords — {breached} found in breaches", results.len()).into()
+                        tf(
+                            Key::CheckedPasswords,
+                            &[
+                                ("count", &results.len().to_string()),
+                                ("breached", &breached.to_string()),
+                            ],
+                        )
+                        .into()
                     }
-                    Ok(Err(e)) => format!("Check failed: {e}").into(),
-                    Err(e) => format!("Task failed: {e}").into(),
+                    Ok(Err(e)) => tf(
+                        Key::CheckFailed,
+                        &[("error", &crate::core_messages::localize(&e.to_string()))],
+                    )
+                    .into(),
+                    Err(e) => tf(Key::TaskFailed, &[("error", &e.to_string())]).into(),
                 });
                 cx.notify();
             })
@@ -151,7 +178,7 @@ impl BreachMonitorScreen {
     fn check_and_add_email(&mut self, cx: &mut Context<Self>) {
         let email = self.email_state.read(cx).as_str().trim().to_string();
         if email.is_empty() || !email.contains('@') {
-            self.status_message = Some("Please enter a valid email address".into());
+            self.status_message = Some(t(Key::InvalidEmail).into());
             cx.notify();
             return;
         }
@@ -172,7 +199,13 @@ impl BreachMonitorScreen {
                 Ok(Err(e)) => {
                     this.update(cx, |this, cx| {
                         this.adding_email = false;
-                        this.status_message = Some(format!("Failed to check email: {e}").into());
+                        this.status_message = Some(
+                            tf(
+                                Key::FailedCheckEmail,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        );
                         cx.notify();
                     })
                     .ok();
@@ -181,7 +214,8 @@ impl BreachMonitorScreen {
                 Err(e) => {
                     this.update(cx, |this, cx| {
                         this.adding_email = false;
-                        this.status_message = Some(format!("Task failed: {e}").into());
+                        this.status_message =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into());
                         cx.notify();
                     })
                     .ok();
@@ -193,7 +227,7 @@ impl BreachMonitorScreen {
             let breach_count = breaches.len() as u32;
             let item = VaultItem::BreachMonitor {
                 meta: vela_desktop_core::vault::VaultMeta {
-                rich: Default::default(),
+                    rich: Default::default(),
                     id: String::new(),
                     name: email_for_item.clone(),
                     notes: None,
@@ -219,14 +253,34 @@ impl BreachMonitorScreen {
                 this.adding_email = false;
                 match add_result {
                     Ok(Ok(_)) => {
-                        this.status_message =
-                            Some(format!("Added {email_for_item}. Found {breach_count} breaches.").into());
+                        this.status_message = Some(
+                            tf(
+                                Key::AddedEmailBreaches,
+                                &[
+                                    ("email", &email_for_item),
+                                    ("count", &breach_count.to_string()),
+                                ],
+                            )
+                            .into(),
+                        );
                         this.show_add_email = false;
-                        this.email_state.update(cx, |state, cx| state.emplace("", cx));
+                        this.email_state
+                            .update(cx, |state, cx| state.emplace("", cx));
                         this.reload_items(cx);
                     }
-                    Ok(Err(e)) => this.status_message = Some(format!("Failed to save: {e}").into()),
-                    Err(e) => this.status_message = Some(format!("Task failed: {e}").into()),
+                    Ok(Err(e)) => {
+                        this.status_message = Some(
+                            tf(
+                                Key::FailedToSave,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
+                    }
+                    Err(e) => {
+                        this.status_message =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -238,14 +292,25 @@ impl BreachMonitorScreen {
 
 fn format_checked_at(dt: Option<DateTime<Utc>>) -> String {
     match dt {
-        None => "Never".to_string(),
-        Some(dt) => dt.with_timezone(&Local).format("%b %-d, %Y, %I:%M %p").to_string(),
+        None => t(Key::Never).to_string(),
+        Some(dt) => match lang() {
+            Lang::Fr => dt
+                .with_timezone(&Local)
+                .format("%d/%m/%Y %H:%M")
+                .to_string(),
+            Lang::En => dt
+                .with_timezone(&Local)
+                .format("%b %-d, %Y, %I:%M %p")
+                .to_string(),
+        },
     }
 }
 
 impl Render for BreachMonitorScreen {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if crate::instrument::is_instrument(cx) { return self.render_instrument(window,cx); }
+        if crate::instrument::is_instrument(cx) {
+            return self.render_instrument(window, cx);
+        }
         let palette = crate::theme::current_palette(cx);
         // Matches the original's `md:` breakpoint (768px) intent for the two
         // title+button header rows on this screen — below it they stack
@@ -292,28 +357,30 @@ impl Render for BreachMonitorScreen {
                                     .font_weight(gpui::FontWeight::BOLD)
                                     .text_3xl()
                                     .text_color(palette.on_surface)
-                                    .child("Breach Monitor"),
+                                    .child(t(Key::NavBreachMonitor)),
                             )
                             .child(
                                 div()
                                     .text_color(palette.on_surface_variant)
-                                    .child("Monitor your emails for data breaches"),
+                                    .child(t(Key::BreachMonitorSubtitle)),
                             ),
                     )
                     .child(
                         div()
                             .flex()
                             .gap_3()
-                            .child(
-                                pill_button(
-                                    "check-all-emails",
-                                    if self.checking_emails { "Checking…" } else { "Check All Vault Emails" },
-                                    palette.primary,
-                                    window,
-                                    cx,
-                                    |this, cx| this.check_all_emails(cx),
-                                ),
-                            )
+                            .child(pill_button(
+                                "check-all-emails",
+                                if self.checking_emails {
+                                    t(Key::Checking)
+                                } else {
+                                    t(Key::BreachCheckVaultEmails)
+                                },
+                                palette.primary,
+                                window,
+                                cx,
+                                |this, cx| this.check_all_emails(cx),
+                            ))
                             .child(
                                 div()
                                     .id("add-email-button")
@@ -325,40 +392,54 @@ impl Render for BreachMonitorScreen {
                                     .font_family(fonts::LABEL)
                                     .text_sm()
                                     .cursor_pointer()
-                                    .child("+ Add Email")
-                                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                        this.show_add_email = true;
-                                        cx.notify();
-                                    })),
+                                    .child(t(Key::AddEmailPlus))
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, _, cx| {
+                                            this.show_add_email = true;
+                                            cx.notify();
+                                        }),
+                                    ),
                             ),
                     )
             })
-            .when(self.show_add_email, |el| el.child(add_email_form(&palette, self, cx)))
+            .when(self.show_add_email, |el| {
+                el.child(add_email_form(&palette, self, cx))
+            })
             .map(|el| match &self.items {
                 None => el.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .py_16()
-                        .child(icon("progress_activity", px(36.), palette.primary).opacity(animation::pulse_alpha(1.0))),
+                    div().flex().items_center().justify_center().py_16().child(
+                        icon("progress_activity", px(36.), palette.primary)
+                            .opacity(animation::pulse_alpha(1.0)),
+                    ),
                 ),
                 Some(_) if breach_items.is_empty() => el.child(no_emails_state(&palette)),
                 Some(_) => el.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_4()
-                        .children(breach_items.into_iter().map(|item| breach_item_card(&palette, item, cx))),
+                    div().flex().flex_col().gap_4().children(
+                        breach_items
+                            .into_iter()
+                            .map(|item| breach_item_card(&palette, item, cx)),
+                    ),
                 ),
             })
             .when_some(self.error.clone(), |el, error| {
                 el.child(div().text_sm().text_color(palette.error).child(error))
             })
             .when_some(self.status_message.clone(), |el, message| {
-                el.child(div().text_sm().text_color(palette.on_surface_variant).child(message))
+                el.child(
+                    div()
+                        .text_sm()
+                        .text_color(palette.on_surface_variant)
+                        .child(message),
+                )
             })
-            .child(password_breach_section(&palette, header_stacked, self.checking_passwords, window, cx))
+            .child(password_breach_section(
+                &palette,
+                header_stacked,
+                self.checking_passwords,
+                window,
+                cx,
+            ))
             .child(how_it_works(&palette))
             .into_any_element()
     }
@@ -397,17 +478,27 @@ fn pill_button(
                 cx.notify();
             });
         })
-        .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| on_click(this, cx)))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, cx| on_click(this, cx)),
+        )
 }
 
-fn add_email_form(palette: &Palette, screen: &BreachMonitorScreen, cx: &mut Context<BreachMonitorScreen>) -> impl IntoElement {
+fn add_email_form(
+    palette: &Palette,
+    screen: &BreachMonitorScreen,
+    cx: &mut Context<BreachMonitorScreen>,
+) -> impl IntoElement {
     div()
         .p_6()
         .mb_6()
         .rounded_xl()
         .bg(palette.surface_container)
         .border_1()
-        .border_color(gpui::Hsla { a: 0.2, ..palette.outline_variant })
+        .border_color(gpui::Hsla {
+            a: 0.2,
+            ..palette.outline_variant
+        })
         .flex()
         .flex_col()
         .gap_4()
@@ -416,7 +507,7 @@ fn add_email_form(palette: &Palette, screen: &BreachMonitorScreen, cx: &mut Cont
                 .font_family(fonts::BODY)
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .text_color(palette.on_surface)
-                .child("Add email to monitor"),
+                .child(t(Key::AddEmailToMonitor)),
         )
         .child(
             div()
@@ -453,10 +544,17 @@ fn add_email_form(palette: &Palette, screen: &BreachMonitorScreen, cx: &mut Cont
                         .font_family(fonts::LABEL)
                         .text_sm()
                         .cursor_pointer()
-                        .child(if screen.adding_email { "Checking…" } else { "Check & Add" })
-                        .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                            this.check_and_add_email(cx);
-                        })),
+                        .child(if screen.adding_email {
+                            t(Key::Checking)
+                        } else {
+                            t(Key::BreachCheckAndAdd)
+                        })
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| {
+                                this.check_and_add_email(cx);
+                            }),
+                        ),
                 )
                 .child(
                     div()
@@ -469,11 +567,14 @@ fn add_email_form(palette: &Palette, screen: &BreachMonitorScreen, cx: &mut Cont
                         .font_family(fonts::LABEL)
                         .text_sm()
                         .cursor_pointer()
-                        .child("Cancel")
-                        .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                            this.show_add_email = false;
-                            cx.notify();
-                        })),
+                        .child(t(Key::Cancel))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| {
+                                this.show_add_email = false;
+                                cx.notify();
+                            }),
+                        ),
                 ),
         )
 }
@@ -503,18 +604,29 @@ fn no_emails_state(palette: &Palette) -> impl IntoElement {
                 .text_lg()
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .text_color(palette.on_surface)
-                .child("No emails monitored"),
+                .child(t(Key::BreachNoEmails)),
         )
         .child(
             div()
                 .text_sm()
                 .text_color(palette.on_surface_variant)
-                .child("Add an email to start monitoring for breaches"),
+                .child(t(Key::AddEmailToStart)),
         )
 }
 
-fn breach_item_card(palette: &Palette, item: VaultItem, cx: &mut Context<BreachMonitorScreen>) -> impl IntoElement {
-    let VaultItem::BreachMonitor { email, checked_at, breach_count, breaches, .. } = &item else {
+fn breach_item_card(
+    palette: &Palette,
+    item: VaultItem,
+    cx: &mut Context<BreachMonitorScreen>,
+) -> impl IntoElement {
+    let VaultItem::BreachMonitor {
+        email,
+        checked_at,
+        breach_count,
+        breaches,
+        ..
+    } = &item
+    else {
         return div().into_any_element();
     };
     let email = email.clone();
@@ -554,7 +666,7 @@ fn breach_item_card(palette: &Palette, item: VaultItem, cx: &mut Context<BreachM
                             div()
                                 .text_sm()
                                 .text_color(palette.on_surface_variant)
-                                .child(format!("Last checked: {checked}")),
+                                .child(tf(Key::BreachLastChecked, &[("date", &checked)])),
                         ),
                 )
                 .child(
@@ -572,7 +684,7 @@ fn breach_item_card(palette: &Palette, item: VaultItem, cx: &mut Context<BreachM
                                 .text_xs()
                                 .font_family(fonts::LABEL)
                                 .font_weight(gpui::FontWeight::BOLD)
-                                .child(format!("{count} BREACH{}", if count > 1 { "ES" } else { "" }))
+                                .child(tf(Key::BreachBadge, &[("count", &count.to_string())]))
                         } else {
                             div()
                                 .px_3()
@@ -583,7 +695,7 @@ fn breach_item_card(palette: &Palette, item: VaultItem, cx: &mut Context<BreachM
                                 .text_xs()
                                 .font_family(fonts::LABEL)
                                 .font_weight(gpui::FontWeight::BOLD)
-                                .child("NO BREACHES")
+                                .child(t(Key::NoBreaches))
                         })
                         .child(
                             div()
@@ -612,7 +724,7 @@ fn breach_item_card(palette: &Palette, item: VaultItem, cx: &mut Context<BreachM
                             .font_family(fonts::LABEL)
                             .text_xs()
                             .text_color(palette.outline)
-                            .child("Breached Sites"),
+                            .child(t(Key::BreachedSites)),
                     )
                     .children(breaches.iter().map(|breach| {
                         div()
@@ -686,7 +798,10 @@ fn password_breach_section(
         .mt_8()
         .pt_8()
         .border_t_1()
-        .border_color(gpui::Hsla { a: 0.1, ..palette.outline_variant })
+        .border_color(gpui::Hsla {
+            a: 0.1,
+            ..palette.outline_variant
+        })
         .child({
             let mut header = div().flex().gap_4().mb_6();
             header = if header_stacked {
@@ -706,17 +821,21 @@ fn password_breach_section(
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .text_2xl()
                                 .text_color(palette.on_surface)
-                                .child("Password Breach Check"),
+                                .child(t(Key::PasswordBreachCheck)),
                         )
                         .child(
                             div()
                                 .text_color(palette.on_surface_variant)
-                                .child("Check if your vault passwords have been exposed in data breaches"),
+                                .child(t(Key::PasswordBreachCheckHint)),
                         ),
                 )
                 .child(pill_button(
                     "check-all-passwords",
-                    if checking_passwords { "Checking…" } else { "Check All Vault Passwords" },
+                    if checking_passwords {
+                        t(Key::Checking)
+                    } else {
+                        t(Key::BreachCheckVaultPasswords)
+                    },
                     gpui::rgb(0xf59e0b).into(),
                     window,
                     cx,
@@ -732,7 +851,10 @@ fn how_it_works(palette: &Palette) -> impl IntoElement {
         .rounded_xl()
         .bg(palette.surface_container)
         .border_1()
-        .border_color(gpui::Hsla { a: 0.1, ..palette.outline_variant })
+        .border_color(gpui::Hsla {
+            a: 0.1,
+            ..palette.outline_variant
+        })
         .flex()
         .flex_col()
         .gap_2()
@@ -741,15 +863,35 @@ fn how_it_works(palette: &Palette) -> impl IntoElement {
                 .font_family(fonts::LABEL)
                 .text_xs()
                 .text_color(palette.outline)
-                .child("How it works"),
+                .child(t(Key::BreachHowItWorks)),
         )
-        .child(how_it_works_row(palette, "Email monitoring:", "Add emails to check against HaveIBeenPwned for breach data"))
-        .child(how_it_works_row(palette, "Password checking:", "Uses k-anonymity — only the first 5 chars of the password hash leave your device"))
-        .child(how_it_works_row(palette, "Privacy:", "Passwords are hashed with SHA-1 locally; no plaintext passwords are ever sent"))
-        .child(how_it_works_row(palette, "No API key needed:", "Uses the free Pwned Passwords API (rate-limited to 1 req/sec)"))
+        .child(how_it_works_row(
+            palette,
+            t(Key::EmailMonitoring),
+            t(Key::EmailMonitoringHint),
+        ))
+        .child(how_it_works_row(
+            palette,
+            t(Key::PasswordChecking),
+            t(Key::PasswordCheckingHint),
+        ))
+        .child(how_it_works_row(
+            palette,
+            t(Key::Privacy),
+            t(Key::PrivacyHint),
+        ))
+        .child(how_it_works_row(
+            palette,
+            t(Key::NoApiKey),
+            t(Key::NoApiKeyHint),
+        ))
 }
 
-fn how_it_works_row(palette: &Palette, label: &'static str, body: &'static str) -> impl IntoElement {
+fn how_it_works_row(
+    palette: &Palette,
+    label: &'static str,
+    body: &'static str,
+) -> impl IntoElement {
     // `body` needs `flex_1()` + `min_w(0)` to actually wrap within the
     // remaining row width — without it, this text rendered at its own
     // unwrapped natural width, overflowing straight past the card's right

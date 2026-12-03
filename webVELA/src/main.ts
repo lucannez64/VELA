@@ -13,6 +13,7 @@ import {
   randomB64,
 } from './vela';
 import { startSession, pollSession, getChallenge, getSessionToken, AuthedSession, type PollResponse } from './api';
+import { mountLanguagePicker, t, unmountLanguagePicker } from './i18n';
 
 // ── In-memory session secrets (never persisted) ─────────────────────────────────
 let shareDk = '';
@@ -143,9 +144,9 @@ function showSplash(text: string) {
 function showError(message: string) {
   polling = false;
   const node = el(`<div>${brand}
-    <h1>Web Access</h1>
+    <h1>${t('web.errorTitle')}</h1>
     <div class="card"><p class="error">${esc(message)}</p></div>
-    <button class="primary" id="retry">Start over</button>
+    <button class="primary" id="retry">${t('common.startOver')}</button>
   </div>`);
   render(node);
   node.querySelector<HTMLButtonElement>('#retry')!.onclick = () => location.reload();
@@ -188,16 +189,15 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 function showAccountScreen(error?: string) {
   const node = el(`<div>${brand}
-    <h1>Open your vault here</h1>
-    <p class="sub">Temporary, expiring, revocable access — no install, no permanent device.</p>
+    <h1>${t('web.openVaultTitle')}</h1>
+    <p class="sub">${t('web.openVaultSub')}</p>
     <div class="card">
-      <h2>Your account ID</h2>
-      <p class="muted">In the VELA app, open <b>Settings → Account</b> and copy your account ID.
-        Only that account can approve this browser.</p>
+      <h2>${t('web.accountIdTitle')}</h2>
+      <p class="muted">${t('web.accountHelp')}</p>
       <input class="text-input" id="uid" placeholder="00000000-0000-0000-0000-000000000000"
              autocomplete="off" autocapitalize="off" spellcheck="false" />
       ${error ? `<p class="error">${esc(error)}</p><div class="gap-sm"></div>` : ''}
-      <button class="primary" id="go">Continue</button>
+      <button class="primary" id="go">${t('web.continue')}</button>
     </div>
   </div>`);
   render(node);
@@ -205,7 +205,7 @@ function showAccountScreen(error?: string) {
   const submit = () => {
     const uid = input.value.trim().toLowerCase();
     if (!UUID_RE.test(uid)) {
-      return showAccountScreen('That does not look like a VELA account ID. Copy it from Settings → Account.');
+      return showAccountScreen(t('web.badAccountId'));
     }
     void beginSession(uid);
   };
@@ -222,23 +222,23 @@ async function showLinkScreen() {
   const linkCode = `${sessionId}#${fingerprint}#${linkPayload.link_nonce}`;
   const qrDataUrl = await QRCode.toDataURL(linkCode, { errorCorrectionLevel: 'M', margin: 1, width: 232 });
   const node = el(`<div>${brand}
-    <h1>Open your vault here</h1>
-    <p class="sub">Temporary, expiring, revocable access — no install, no permanent device.</p>
+    <h1>${t('web.openVaultTitle')}</h1>
+    <p class="sub">${t('web.openVaultSub')}</p>
     <div class="card">
-      <h2>In the VELA app</h2>
-      <p class="muted">Open <b>Devices&nbsp;/&nbsp;Settings → Web access</b>, scan this code (or paste it), pick a duration, and approve.</p>
-      <div class="qr"><img src="${qrDataUrl}" alt="link code" /></div>
+      <h2>${t('web.velaAppTitle')}</h2>
+      <p class="muted">${t('web.scanHelp')}</p>
+      <div class="qr"><img src="${qrDataUrl}" alt="${t('web.linkCodeAlt')}" /></div>
       <div class="gap-md"></div>
       <div class="code" id="code">${esc(linkCode)}</div>
       <div class="gap-sm"></div>
-      <button class="small" id="copy">Copy code</button>
+      <button class="small" id="copy">${t('web.copyCode')}</button>
     </div>
-    <div class="card center"><span class="spinner">Waiting for approval…</span></div>
+    <div class="card center"><span class="spinner">${t('web.waitingApproval')}</span></div>
   </div>`);
   render(node);
   node.querySelector<HTMLButtonElement>('#copy')!.onclick = async () => {
     await navigator.clipboard.writeText(linkCode);
-    node.querySelector<HTMLButtonElement>('#copy')!.textContent = 'Copied ✓';
+    node.querySelector<HTMLButtonElement>('#copy')!.textContent = t('common.copiedCheck');
   };
 }
 
@@ -246,10 +246,10 @@ async function showLinkScreen() {
 
 function displayName(it: Record<string, unknown>): string {
   const meta = it.meta as Record<string, unknown> | undefined;
-  return (meta?.name as string) ?? (it.name as string) ?? (it.title as string) ?? '(item)';
+  return (meta?.name as string) ?? (it.name as string) ?? (it.title as string) ?? t('web.untitledItem');
 }
 function itemType(it: Record<string, unknown>): string {
-  return (it.type as string) ?? (it.kind as string) ?? Object.keys(it).find((k) => k !== 'meta') ?? 'item';
+  return (it.type as string) ?? (it.kind as string) ?? Object.keys(it).find((k) => k !== 'meta') ?? t('web.itemTypeFallback');
 }
 const SECRET = /pass|pin|cvv|secret|totp|seed|key|cvc/i;
 // Internal/metadata fields — never shown or edited (only real content is).
@@ -308,8 +308,8 @@ function fieldRow(ii: number, leaf: Leaf, editable: boolean): string {
   return `<div class="field">
     <span class="k">${esc(leaf.key)}</span>
     <span class="v" id="${id}" data-secret="${esc(leaf.value)}" data-masked="${secret}">${shown}</span>
-    ${secret ? `<button class="small ghost reveal" data-for="${id}">Reveal</button>` : ''}
-    <button class="small ghost copy" data-for="${id}">Copy</button>
+    ${secret ? `<button class="small ghost reveal" data-for="${id}">${t('common.reveal')}</button>` : ''}
+    <button class="small ghost copy" data-for="${id}">${t('common.copy')}</button>
   </div>`;
 }
 
@@ -341,7 +341,7 @@ function wireItemEvents(node: HTMLElement, editable: boolean, onDirty: () => voi
         const masked = v.dataset.masked === 'true';
         v.textContent = masked ? v.dataset.secret! : '••••••••';
         v.dataset.masked = masked ? 'false' : 'true';
-        b.textContent = masked ? 'Hide' : 'Reveal';
+        b.textContent = masked ? t('common.hide') : t('common.reveal');
       }
     };
   });
@@ -350,7 +350,7 @@ function wireItemEvents(node: HTMLElement, editable: boolean, onDirty: () => voi
       e.stopPropagation();
       const v = node.querySelector<HTMLElement>(`#${b.dataset.for}`)!;
       await navigator.clipboard.writeText(v.dataset.secret ?? v.textContent ?? '');
-      toast('Copied');
+      toast(t('common.copied'));
     };
   });
   if (editable) {
@@ -367,21 +367,22 @@ function wireItemEvents(node: HTMLElement, editable: boolean, onDirty: () => voi
 }
 
 function showVault(opts: { editable: boolean; expiresAt?: string }) {
+  unmountLanguagePicker();
   if (Number(vaultEnvelope.schemaVersion ?? 1) >= 2) opts = {...opts,editable:false};
   const until = opts.expiresAt ? new Date(opts.expiresAt).toLocaleTimeString() : '';
   const node = el(`<div>${brand}
     <div class="banner ${opts.editable ? 'rw' : ''}">
-      <span class="pill"><span class="dot"></span>${opts.editable ? 'Read &amp; write' : 'Read-only'}${until ? ` · until ${esc(until)}` : ''}</span>
+      <span class="pill"><span class="dot"></span>${esc(opts.editable ? t('web.readWrite') : t('web.readOnly'))}${until ? esc(t('web.until', { time: until })) : ''}</span>
       <span class="actions">
-        ${opts.editable ? '<button class="small primary" id="save" disabled>Saved</button>' : ''}
-        <button class="small ghost" id="end">End</button>
+        ${opts.editable ? `<button class="small primary" id="save" disabled>${t('web.saved')}</button>` : ''}
+        <button class="small ghost" id="end">${t('web.end')}</button>
       </span>
     </div>
-    <h1>Your vault</h1>
-    ${Number(vaultEnvelope.schemaVersion ?? 1) >= 2 ? '<p class="muted">This richer vault is read-only in the browser during rollout. Use the updated desktop app to edit folders, tags and fields.</p>' : ''}
-    <input class="search" id="search" placeholder="Search…" autocomplete="off" />
+    <h1>${t('web.yourVault')}</h1>
+    ${Number(vaultEnvelope.schemaVersion ?? 1) >= 2 ? `<p class="muted">${t('web.richVaultReadOnly')}</p>` : ''}
+    <input class="search" id="search" placeholder="${t('web.search')}" autocomplete="off" />
     <div class="card" id="list">${
-      items.length ? items.map((it, i) => itemCard(it, i, opts.editable)).join('') : '<p class="muted">This vault has no items.</p>'
+      items.length ? items.map((it, i) => itemCard(it, i, opts.editable)).join('') : `<p class="muted">${t('web.noItems')}</p>`
     }</div>
   </div>`);
   render(node);
@@ -404,7 +405,7 @@ function showVault(opts: { editable: boolean; expiresAt?: string }) {
     dirty = true;
     if (saveBtn) {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Save';
+      saveBtn.textContent = t('web.save');
     }
   };
   wireItemEvents(node, opts.editable, markDirty);
@@ -413,15 +414,15 @@ function showVault(opts: { editable: boolean; expiresAt?: string }) {
     saveBtn.onclick = async () => {
       if (!dirty) return;
       saveBtn.disabled = true;
-      saveBtn.textContent = 'Saving…';
+      saveBtn.textContent = t('web.saving');
       try {
         await saveVault();
         dirty = false;
-        saveBtn.textContent = 'Saved';
-        toast('Vault saved');
+        saveBtn.textContent = t('web.saved');
+        toast(t('web.vaultSaved'));
       } catch (e) {
         saveBtn.disabled = false;
-        saveBtn.textContent = 'Save';
+        saveBtn.textContent = t('web.save');
         toast((e as Error).message);
       }
     };
@@ -438,15 +439,13 @@ function showVault(opts: { editable: boolean; expiresAt?: string }) {
 function chunkKeyFor(id: string): string {
   const key = chunkKeys[id];
   if (!key) {
-    throw new Error(
-      `This session was not granted access to "${id}". Your vault may be larger than a web session supports — reopen it from your app.`,
-    );
+    throw new Error(t('web.chunkAccessDenied', { id }));
   }
   return key;
 }
 
 async function loadReadWrite(expiresAt?: string) {
-  showSplash('Connecting to your vault…');
+  showSplash(t('web.connecting'));
   const challenge = await getChallenge();
   const signature = createAuthSignature(signingSk, sessionId, challenge);
   const tok = await getSessionToken(sessionId, challenge, signature);
@@ -460,7 +459,7 @@ async function loadReadWrite(expiresAt?: string) {
 
 /** Fetch and decrypt the server's current vault into `items`. */
 async function pullRemoteVault(): Promise<Record<string, unknown>[]> {
-  if (!authed) throw new Error('Session ended');
+  if (!authed) throw new Error(t('web.sessionEnded'));
   const man = await authed.manifest();
 
   // Read the chunks the user's apps actually wrote (current → legacy → iOS).
@@ -488,7 +487,7 @@ async function pullRemoteVault(): Promise<Record<string, unknown>[]> {
         authed.epoch,
       );
     } catch (e) {
-      throw new Error(`Could not safely open "${id}" from the server: ${(e as Error).message}`);
+      throw new Error(t('web.cannotOpenChunk', { id, message: (e as Error).message }));
     }
     json += admitted.vaultJson;
   }
@@ -549,14 +548,14 @@ function scheduleRemoteRefresh() {
 async function refreshFromServer() {
   if (!authed || remoteRefreshInFlight) return;
   if (dirty) {
-    toast('This vault changed on another device. Save your edits, then reload.');
+    toast(t('web.vaultChangedUnsaved'));
     return;
   }
   remoteRefreshInFlight = true;
   try {
     items = await pullRemoteVault();
     showVault({ editable: true, expiresAt: rwExpiresAt });
-    toast('Vault updated from another device');
+    toast(t('web.vaultUpdated'));
   } catch (e) {
     toast((e as Error).message);
   } finally {
@@ -569,7 +568,7 @@ async function refreshFromServer() {
 }
 
 async function saveVault() {
-  if (!authed) throw new Error('Session ended');
+  if (!authed) throw new Error(t('web.sessionEnded'));
   const man = await authed.manifest(); // fresh versions for optimistic concurrency
   const pieces = splitUtf8(JSON.stringify({ ...vaultEnvelope, items }), VAULT_CHUNK_PLAINTEXT_SIZE);
 
@@ -599,7 +598,7 @@ async function saveVault() {
 // ── Flow ────────────────────────────────────────────────────────────────────────
 
 async function onGranted(res: PollResponse) {
-  if (!res.capsule) return showError('No capsule delivered — try again.');
+  if (!res.capsule) return showError(t('web.noCapsule'));
   let envelope: {
     mode: string;
     vault?: { items?: Record<string, unknown>[] };
@@ -609,18 +608,18 @@ async function onGranted(res: PollResponse) {
   try {
     envelope = JSON.parse(openShare(shareDk, res.capsule));
   } catch (e) {
-    return showError(`Could not open your vault: ${(e as Error).message}`);
+    return showError(t('web.cannotOpenVault', { message: (e as Error).message }));
   }
 
   if (envelope.mode === 'rw') {
     // A v1 grant carried the raw RMS. Refuse it rather than accept the root of
     // the key hierarchy into a browser (audit D-2).
     if (envelope.rms_b64) {
-      return showError('Your VELA app granted access in an outdated, less safe format. Update the app, then try again.');
+      return showError(t('web.outdatedGrant'));
     }
     chunkKeys = envelope.chunk_keys ?? {};
     shareDk = ''; // KEM key no longer needed
-    if (!Object.keys(chunkKeys).length) return showError('Read-write grant was missing the vault keys.');
+    if (!Object.keys(chunkKeys).length) return showError(t('web.missingKeys'));
     try {
       await loadReadWrite(res.expires_at);
     } catch (e) {
@@ -651,7 +650,7 @@ async function pollLoop() {
       consecutiveErrors++;
       if (consecutiveErrors >= 8) {
         polling = false;
-        return showError('Lost connection to the server. Check your connection and try again.');
+        return showError(t('web.lostConnection'));
       }
       const backoffMs = Math.min(2500 * Math.pow(2, consecutiveErrors - 1), 30000);
       await sleep(backoffMs);
@@ -662,15 +661,15 @@ async function pollLoop() {
       continue;
     }
     polling = false;
-    if (res.status === 'revoked') return showError('This request was declined.');
-    if (res.status === 'expired') return showError('This request expired. Start over.');
+    if (res.status === 'revoked') return showError(t('web.requestDeclined'));
+    if (res.status === 'expired') return showError(t('web.requestExpired'));
     if (res.status === 'granted') return onGranted(res);
   }
 }
 
 /** Mint the ephemeral keys and open a pending session bound to `approverUserId`. */
 async function beginSession(approverUserId: string) {
-  showSplash('Starting session…');
+  showSplash(t('web.startingSession'));
   try {
     const kem = generateEphemeralKeypair();
     const sign = generateSigningKeypair();
@@ -693,7 +692,8 @@ async function beginSession(approverUserId: string) {
 }
 
 async function start() {
-  showSplash('Loading secure core…');
+  mountLanguagePicker();
+  showSplash(t('web.loadingCore'));
   clearRwStore(); // purge any stale blob from a previous session
   try {
     await initVela();

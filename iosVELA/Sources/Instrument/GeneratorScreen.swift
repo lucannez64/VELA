@@ -64,13 +64,13 @@ struct GeneratorScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 InstrumentBrand(sync: sync).arrive(0)
-                InstrumentHeading(eyebrow: "02 / Generator", title: "A good kind\nof unpredictable.").arrive(1)
+                InstrumentHeading(eyebrow: String(localized: "02 / Generator"), title: String(localized: "A good kind\nof unpredictable.")).arrive(1)
                 HStack(spacing: 6) {
-                    InstrumentChip(text: "Password", selected: !phrase) {
+                    InstrumentChip(text: String(localized: "Password"), selected: !phrase) {
                         if phrase { phrase = false; regenerate() }
                     }
                     .accessibilityIdentifier("generatorPasswordChip")
-                    InstrumentChip(text: "Passphrase", selected: phrase) {
+                    InstrumentChip(text: String(localized: "Passphrase"), selected: phrase) {
                         if !phrase { phrase = true; regenerate() }
                     }
                     .accessibilityIdentifier("generatorPassphraseChip")
@@ -79,7 +79,7 @@ struct GeneratorScreen: View {
                 .arrive(2)
                 readoutCard.padding(.vertical, 16).arrive(3)
                 HStack {
-                    MonoLabel(phrase ? "Words" : "Length")
+                    MonoLabel(phrase ? String(localized: "Words") : String(localized: "Length"))
                     Spacer()
                     Text("\(phrase ? wordCount : length)")
                         .font(InstrumentFont.mono(11))
@@ -91,7 +91,7 @@ struct GeneratorScreen: View {
                 InstrumentSlider(
                     value: phrase ? $wordCount : $length,
                     range: phrase ? 3...8 : 8...40,
-                    label: phrase ? "Word count" : "Password length"
+                    label: phrase ? String(localized: "Word count") : String(localized: "Password length")
                 )
                 .padding(.top, 8)
                 .padding(.bottom, 16)
@@ -99,20 +99,20 @@ struct GeneratorScreen: View {
                 .onChange(of: length) { _ in if !phrase { refresh() } }
                 .onChange(of: wordCount) { _ in if phrase { refresh() } }
                 if phrase {
-                    FineText("A few unexpected words. Easier to remember, harder to guess.").arrive(5)
+                    FineText(String(localized: "A few unexpected words. Easier to remember, harder to guess.")).arrive(5)
                 } else {
                     InstrumentGroup {
-                        optionRow("Uppercase", $upper)
+                        optionRow(String(localized: "Uppercase"), $upper)
                         GroupDivider()
-                        optionRow("Lowercase", $lower)
+                        optionRow(String(localized: "Lowercase"), $lower)
                         GroupDivider()
-                        optionRow("Numbers", $numbers)
+                        optionRow(String(localized: "Numbers"), $numbers)
                         GroupDivider()
-                        optionRow("Symbols", $symbols)
+                        optionRow(String(localized: "Symbols"), $symbols)
                     }
                     .arrive(5)
                 }
-                InstrumentPill(text: "Save as a new login", icon: .plus, style: .primary, fullWidth: true) {
+                InstrumentPill(text: String(localized: "Save as a new login"), icon: .plus, style: .primary, fullWidth: true) {
                     onSave(value)
                 }
                 .accessibilityIdentifier("generatorSaveButton")
@@ -129,9 +129,9 @@ struct GeneratorScreen: View {
     private var readoutCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                MonoLabel(phrase ? "Passphrase" : "Password")
+                MonoLabel(phrase ? String(localized: "Passphrase") : String(localized: "Password"))
                 Spacer()
-                InstrumentIconButton(icon: .refresh, label: "Generate again", iconSize: 16) { regenerate() }
+                InstrumentIconButton(icon: .refresh, label: String(localized: "Generate again"), iconSize: 16) { regenerate() }
                     .rotationEffect(.degrees(Double(spins) * 180))
                     .animation(.instrument(0.45), value: spins)
                     .accessibilityIdentifier("generatorRefreshButton")
@@ -143,12 +143,12 @@ struct GeneratorScreen: View {
                 .opacity(settled ? 1 : 0.4)
                 .offset(y: settled ? 0 : 3)
             HStack {
-                FineText("Generated on your device", size: 9)
+                FineText(String(localized: "Generated on your device"), size: 9)
                 Spacer()
-                InstrumentIconButton(icon: .copy, label: "Copy generated password", iconSize: 16) {
+                InstrumentIconButton(icon: .copy, label: String(localized: "Copy generated password"), iconSize: 16) {
                     Clipboard.copySecurely(value)
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    toast.show("Copied. Clears in 20 seconds.")
+                    toast.show(String(localized: "Copied. Clears in 20 seconds."))
                 }
                 .accessibilityIdentifier("generatorCopyButton")
             }
@@ -189,7 +189,7 @@ struct GeneratorScreen: View {
                         binding.wrappedValue = on
                         refresh()
                     } else {
-                        toast.show("Keep at least one character type.")
+                        toast.show(String(localized: "Keep at least one character type."))
                     }
                 }
             ), label: label)

@@ -19,6 +19,7 @@ use vela_desktop_core::AppState;
 
 use crate::animation;
 use crate::fonts;
+use crate::i18n::{t as tr, tf, Key};
 use crate::theme::Palette;
 use crate::ui::{self, labeled_field, toggle_row};
 use crate::views::password_generator::{PasswordGenerator, PasswordGeneratorEvent};
@@ -82,6 +83,8 @@ pub struct AddItemModal {
 impl AddItemModal {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
+            .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
             .detach();
         let field = |cx: &mut Context<Self>| {
             cx.new(|cx| EditableTextState::new(StringStorage::default(), cx))
@@ -251,7 +254,7 @@ impl AddItemModal {
     fn submit(&mut self, cx: &mut Context<Self>) {
         let name = self.name.read(cx).as_str().to_string();
         if name.trim().is_empty() {
-            self.error = Some("Item name is required".into());
+            self.error = Some(tr(Key::ItemNameRequired).into());
             cx.notify();
             return;
         }
@@ -352,7 +355,7 @@ impl AddItemModal {
                 }
             })
             .await
-            .unwrap_or_else(|_| Err("Saving the item failed unexpectedly".to_string()));
+            .unwrap_or_else(|_| Err(tr(Key::ErrorSaveItem).to_string()));
             this.update(cx, |this, cx| {
                 this.saving = false;
                 match result {
@@ -361,7 +364,15 @@ impl AddItemModal {
                     } else {
                         AddItemModalEvent::Created
                     }),
-                    Err(e) => this.error = Some(format!("Failed to save item: {e}").into()),
+                    Err(e) => {
+                        this.error = Some(
+                            tf(
+                                Key::ErrorSaveItemMsg,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
+                    }
                 }
                 cx.notify();
             })
@@ -378,15 +389,16 @@ impl Render for AddItemModal {
 
         let mut body = div().flex().flex_col().gap_4().child(labeled_field(
             &palette,
-            "NAME *",
-            ui::text_field("field-name", &self.name, &palette).placeholder("Item name"),
+            tr(Key::FieldNameRequired),
+            ui::text_field("field-name", &self.name, &palette)
+                .placeholder(tr(Key::ItemNamePlaceholder)),
         ));
 
         body = match self.kind {
             ItemKind::Login => body
                 .child(labeled_field(
                     &palette,
-                    "USERNAME",
+                    tr(Key::FieldUsername),
                     ui::text_field("field-username", &self.username, &palette)
                         .placeholder("username@email.com"),
                 ))
@@ -395,7 +407,7 @@ impl Render for AddItemModal {
                         .relative()
                         .child(labeled_field(
                             &palette,
-                            "PASSWORD",
+                            tr(Key::FieldPassword),
                             // Real masking via the vendored `gpui_elements`
                             // patch's `.mask_char()`. The original's password
                             // field is a plain `type="password"` with no
@@ -403,7 +415,7 @@ impl Render for AddItemModal {
                             // `passwordVisible`), so this stays permanently
                             // masked to match.
                             ui::text_field("field-password", &self.password, &palette)
-                                .placeholder("Password")
+                                .placeholder(tr(Key::LabelPassword))
                                 // Single-byte ASCII mask char — see
                                 // biometric_gate.rs's `mask_char` comment for
                                 // why '•' (multi-byte in UTF-8) misplaces the
@@ -425,10 +437,13 @@ impl Render for AddItemModal {
                                 .text_xs()
                                 .text_color(palette.primary)
                                 .cursor_pointer()
-                                .child("Generate")
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                    this.toggle_generator(cx);
-                                })),
+                                .child(tr(Key::GenerateAction))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.toggle_generator(cx);
+                                    }),
+                                ),
                         ),
                 )
                 // The generator popover is a normal-flow sibling (pushes the
@@ -445,15 +460,15 @@ impl Render for AddItemModal {
                 .when_some(self.generator.clone(), |el, generator| el.child(generator))
                 .child(labeled_field(
                     &palette,
-                    "WEBSITE URL",
+                    tr(Key::FieldWebsiteUrl),
                     ui::text_field("field-url", &self.url, &palette)
                         .placeholder("https://example.com"),
                 ))
                 .child(labeled_field(
                     &palette,
-                    "TOTP SECRET",
+                    tr(Key::FieldTotpSecret),
                     ui::text_field("field-totp", &self.totp, &palette)
-                        .placeholder("Base32 secret or OTPAUTH URL")
+                        .placeholder(tr(Key::TotpSecretPlaceholder))
                         .font_family(fonts::MONO),
                 ))
                 // M9a sign-in behaviour (same controls as the webview UI's
@@ -463,10 +478,17 @@ impl Render for AddItemModal {
                 .when(self.kind == ItemKind::Login, |el| {
                     let has_totp = !self.totp.read(cx).as_str().trim().is_empty();
                     el.child(
-                        div().flex().flex_col().gap_2()
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
                             .child(
                                 div()
-                                    .child(fonts::tracked_text("SIGN-IN BEHAVIOUR", px(12.), 0.1))
+                                    .child(fonts::tracked_text(
+                                        tr(Key::SignInBehaviour),
+                                        px(12.),
+                                        0.1,
+                                    ))
                                     .font_family(fonts::LABEL)
                                     .text_xs()
                                     .text_color(palette.outline),
@@ -475,8 +497,8 @@ impl Render for AddItemModal {
                                 &palette,
                                 "needs-reauth",
                                 self.needs_reauth,
-                                "This site asks for my current password before changing it",
-                                "If it does, signing out ends a stolen session's power.",
+                                tr(Key::AsksCurrentPassword),
+                                tr(Key::AsksCurrentPasswordHint),
                                 cx.listener(|this, _, _, cx| {
                                     this.needs_reauth = !this.needs_reauth;
                                     cx.notify();
@@ -491,8 +513,8 @@ impl Render for AddItemModal {
                                     &palette,
                                     "allow-downgrade",
                                     self.allow_downgrade,
-                                    "Use my authenticator code even when this site asks for a security key",
-                                    "Deliberately takes the weaker of the two factors the site offered. A security key cannot be phished; a code can.",
+                                    tr(Key::UseAuthCodeEvenForKey),
+                                    tr(Key::UseAuthCodeEvenForKeyHint),
                                     cx.listener(|this, _, _, cx| {
                                         this.allow_downgrade = !this.allow_downgrade;
                                         cx.notify();
@@ -503,10 +525,10 @@ impl Render for AddItemModal {
                 })
                 .child(labeled_field(
                     &palette,
-                    "NOTES",
+                    tr(Key::FieldNotes),
                     text_area("field-notes")
                         .state(self.notes.downgrade())
-                        .placeholder("Additional notes...")
+                        .placeholder(tr(Key::AdditionalNotesPlaceholder))
                         .bg(palette.surface_container_highest)
                         .text_color(palette.on_surface)
                         .rounded_lg()
@@ -520,7 +542,7 @@ impl Render for AddItemModal {
             ItemKind::CreditCard => body
                 .child(labeled_field(
                     &palette,
-                    "CARD NUMBER",
+                    tr(Key::FieldCardNumber),
                     ui::text_field("field-card-number", &self.card_number, &palette)
                         .placeholder("•••• •••• •••• ••••")
                         .font_family(fonts::MONO),
@@ -531,15 +553,15 @@ impl Render for AddItemModal {
                         .gap_3()
                         .child(labeled_field(
                             &palette,
-                            "EXPIRY",
+                            tr(Key::FieldExpiry),
                             ui::text_field("field-card-exp", &self.card_exp, &palette)
-                                .placeholder("MM/YY")
+                                .placeholder(tr(Key::ExpiryPlaceholder))
                                 .font_family(fonts::MONO)
                                 .flex_1(),
                         ))
                         .child(labeled_field(
                             &palette,
-                            "CVV",
+                            tr(Key::FieldCvv),
                             ui::text_field("field-card-cvv", &self.card_cvv, &palette)
                                 .placeholder("•••")
                                 .font_family(fonts::MONO)
@@ -547,7 +569,7 @@ impl Render for AddItemModal {
                         ))
                         .child(labeled_field(
                             &palette,
-                            "PIN",
+                            tr(Key::FieldPin),
                             ui::text_field("field-card-pin", &self.card_pin, &palette)
                                 .placeholder("••••")
                                 .font_family(fonts::MONO)
@@ -556,20 +578,32 @@ impl Render for AddItemModal {
                 )
                 .child(labeled_field(
                     &palette,
-                    "CARDHOLDER NAME",
+                    tr(Key::FieldCardholderName),
                     ui::text_field("field-cardholder", &self.cardholder_name, &palette)
-                        .placeholder("JOHN DOE"),
+                        .placeholder(tr(Key::CardholderPlaceholder)),
                 )),
             ItemKind::Identity => body
-                .child(labeled_field(&palette,"FIRST NAME",ui::text_field("identity-first",&self.first_name,&palette)))
-                .child(labeled_field(&palette,"LAST NAME",ui::text_field("identity-last",&self.last_name,&palette)))
-                .child(labeled_field(&palette,"IDENTITY NUMBER / SSN",ui::text_field("identity-ssn",&self.ssn,&palette).mask_char(Some('*')))),
+                .child(labeled_field(
+                    &palette,
+                    tr(Key::FieldFirstName),
+                    ui::text_field("identity-first", &self.first_name, &palette),
+                ))
+                .child(labeled_field(
+                    &palette,
+                    tr(Key::FieldLastName),
+                    ui::text_field("identity-last", &self.last_name, &palette),
+                ))
+                .child(labeled_field(
+                    &palette,
+                    tr(Key::FieldIdentitySsnUpper),
+                    ui::text_field("identity-ssn", &self.ssn, &palette).mask_char(Some('*')),
+                )),
             ItemKind::SecureNote => body.child(labeled_field(
                 &palette,
-                "CONTENT",
+                tr(Key::FieldContent),
                 text_area("field-secure-note")
                     .state(self.secure_note_content.downgrade())
-                    .placeholder("Your secure note content...")
+                    .placeholder(tr(Key::SecureNoteContentPlaceholder))
                     .font_family(fonts::MONO)
                     .bg(palette.surface_container_highest)
                     .text_color(palette.on_surface)
@@ -602,9 +636,9 @@ impl Render for AddItemModal {
         );
         let header = crate::modal::header(
             if self.editing.is_some() {
-                "Edit Item"
+                tr(Key::EditItemTitle)
             } else {
-                "Add New Item"
+                tr(Key::AddNewItemTitle)
             },
             close,
             &palette,
@@ -616,7 +650,7 @@ impl Render for AddItemModal {
             .pb_4()
             .child(kind_tab(
                 &palette,
-                "Login",
+                tr(Key::KindLoginTab),
                 self.kind == ItemKind::Login,
                 window,
                 cx,
@@ -627,7 +661,7 @@ impl Render for AddItemModal {
             ))
             .child(kind_tab(
                 &palette,
-                "Card",
+                tr(Key::KindCardTab),
                 self.kind == ItemKind::CreditCard,
                 window,
                 cx,
@@ -638,7 +672,7 @@ impl Render for AddItemModal {
             ))
             .child(kind_tab(
                 &palette,
-                "Secure Note",
+                tr(Key::KindSecureNoteTab),
                 self.kind == ItemKind::SecureNote,
                 window,
                 cx,
@@ -649,7 +683,7 @@ impl Render for AddItemModal {
             ));
         let tabs = tabs.child(kind_tab(
             &palette,
-            "Identity",
+            tr(Key::KindIdentityTab),
             self.kind == ItemKind::Identity,
             window,
             cx,
@@ -659,13 +693,35 @@ impl Render for AddItemModal {
             },
         ));
         let content = div()
-            .when(palette.instrument, |el| el.child(
-                div().pt(px(8.)).pb(px(24.))
-                    .child(crate::instrument::mono("01 / ITEM DETAILS", palette.on_surface_variant))
-                    .child(div().mt(px(12.)).font_family(fonts::HEADLINE).text_size(px(34.)).child(
-                        if self.editing.is_some() { "Make it current." } else { "Give it a place." }))
-                    .child(div().mt(px(8.)).text_size(px(13.)).text_color(palette.on_surface_variant)
-                        .child("Choose a type and add the details you want to keep in your vault."))))
+            .when(palette.instrument, |el| {
+                el.child(
+                    div()
+                        .pt(px(8.))
+                        .pb(px(24.))
+                        .child(crate::instrument::mono(
+                            tr(Key::ItemDetailsGroup),
+                            palette.on_surface_variant,
+                        ))
+                        .child(
+                            div()
+                                .mt(px(12.))
+                                .font_family(fonts::HEADLINE)
+                                .text_size(px(34.))
+                                .child(if self.editing.is_some() {
+                                    tr(Key::MakeItCurrent)
+                                } else {
+                                    tr(Key::GiveItAPlace)
+                                }),
+                        )
+                        .child(
+                            div()
+                                .mt(px(8.))
+                                .text_size(px(13.))
+                                .text_color(palette.on_surface_variant)
+                                .child(tr(Key::ChooseTypeHint)),
+                        ),
+                )
+            })
             .child(tabs)
             .child(body)
             .when_some(self.error.clone(), |el, error| {
@@ -679,40 +735,100 @@ impl Render for AddItemModal {
             });
         let content = if choosing {
             let choices = [
-                (ItemKind::Login, "Login", "Username, password and sign-in details", "key"),
-                (ItemKind::CreditCard, "Card", "Payment details, always close at hand", "credit_card"),
-                (ItemKind::SecureNote, "Secure Note", "Private notes and recovery codes", "note"),
-                (ItemKind::Identity, "Identity", "Personal details for your forms", "person"),
+                (
+                    ItemKind::Login,
+                    tr(Key::KindLoginTab),
+                    tr(Key::KindLoginDescription),
+                    "key",
+                ),
+                (
+                    ItemKind::CreditCard,
+                    tr(Key::KindCardTab),
+                    tr(Key::KindCardDescription),
+                    "credit_card",
+                ),
+                (
+                    ItemKind::SecureNote,
+                    tr(Key::KindSecureNoteTab),
+                    tr(Key::KindSecureNoteDescription),
+                    "note",
+                ),
+                (
+                    ItemKind::Identity,
+                    tr(Key::KindIdentityTab),
+                    tr(Key::KindIdentityDescription),
+                    "person",
+                ),
             ];
             let mut grid = div().flex().flex_col().gap(px(12.));
             for row in choices.chunks(2) {
-                grid = grid.child(div().flex().gap(px(12.)).children(row.iter().map(|(kind, label, description, glyph)| {
-                    let kind = *kind;
-                    div().id(SharedString::from(format!("choose-{label}"))).debug_selector(move || format!("choose-{label}"))
-                        .flex_1().min_w_0().p(px(18.)).rounded(px(20.)).bg(palette.surface_container_high)
-                        .border_1().border_color(palette.outline_variant).cursor_pointer()
-                        .hover(|el| el.border_color(palette.primary))
-                        .child(crate::instrument::icons::icon(glyph, px(24.), palette.on_surface))
-                        .child(div().mt(px(26.)).text_size(px(16.)).child(*label))
-                        .child(div().mt(px(6.)).text_size(px(12.)).line_height(px(18.)).text_color(palette.on_surface_variant).child(*description))
-                        .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                            this.kind = kind; this.choosing_kind = false; cx.notify();
-                        }))
-                })));
+                grid = grid.child(div().flex().gap(px(12.)).children(row.iter().map(
+                    |(kind, label, description, glyph)| {
+                        let kind = *kind;
+                        div()
+                            .id(SharedString::from(format!("choose-{label}")))
+                            .debug_selector(move || format!("choose-{label}"))
+                            .flex_1()
+                            .min_w_0()
+                            .p(px(18.))
+                            .rounded(px(20.))
+                            .bg(palette.surface_container_high)
+                            .border_1()
+                            .border_color(palette.outline_variant)
+                            .cursor_pointer()
+                            .hover(|el| el.border_color(palette.primary))
+                            .child(crate::instrument::icons::icon(
+                                glyph,
+                                px(24.),
+                                palette.on_surface,
+                            ))
+                            .child(div().mt(px(26.)).text_size(px(16.)).child(*label))
+                            .child(
+                                div()
+                                    .mt(px(6.))
+                                    .text_size(px(12.))
+                                    .line_height(px(18.))
+                                    .text_color(palette.on_surface_variant)
+                                    .child(*description),
+                            )
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _, _, cx| {
+                                    this.kind = kind;
+                                    this.choosing_kind = false;
+                                    cx.notify();
+                                }),
+                            )
+                    },
+                )));
             }
-            div().pt(px(12.))
-                .child(div().font_family(fonts::HEADLINE).text_size(px(34.)).child("What are you saving?"))
-                .child(div().mt(px(10.)).mb(px(24.)).text_size(px(13.)).text_color(palette.on_surface_variant)
-                    .child("Pick a type. You can add custom fields to any of them."))
+            div()
+                .pt(px(12.))
+                .child(
+                    div()
+                        .font_family(fonts::HEADLINE)
+                        .text_size(px(34.))
+                        .child(tr(Key::WhatAreYouSaving)),
+                )
+                .child(
+                    div()
+                        .mt(px(10.))
+                        .mb(px(24.))
+                        .text_size(px(13.))
+                        .text_color(palette.on_surface_variant)
+                        .child(tr(Key::PickTypeHint)),
+                )
                 .child(grid)
-        } else { content };
+        } else {
+            content
+        };
         let footer = div()
             .flex()
             .gap_4()
             .flex_shrink_0()
             .when(palette.instrument, |el| el.justify_end().gap(px(8.)))
             .child(
-                ui::secondary_button("cancel".into(), "Cancel", &palette)
+                ui::secondary_button("cancel".into(), tr(Key::Cancel), &palette)
                     .flex_1()
                     .when(palette.instrument, |el| el.flex_initial())
                     .on_mouse_down(
@@ -724,25 +840,27 @@ impl Render for AddItemModal {
                         }),
                     ),
             )
-            .when(!choosing, |el| el.child(
-                ui::primary_button(
-                    "submit".into(),
-                    if self.saving {
-                        "Saving…"
-                    } else if self.editing.is_some() {
-                        "Save Changes"
-                    } else {
-                        "Create Item"
-                    },
-                    &palette,
+            .when(!choosing, |el| {
+                el.child(
+                    ui::primary_button(
+                        "submit".into(),
+                        if self.saving {
+                            tr(Key::Saving)
+                        } else if self.editing.is_some() {
+                            tr(Key::SaveChanges)
+                        } else {
+                            tr(Key::CreateItem)
+                        },
+                        &palette,
+                    )
+                    .flex_1()
+                    .when(palette.instrument, |el| el.flex_initial())
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| this.submit(cx)),
+                    ),
                 )
-                .flex_1()
-                .when(palette.instrument, |el| el.flex_initial())
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, _, _, cx| this.submit(cx)),
-                ),
-            ));
+            });
         let overlay = crate::modal::backdrop("add-item-backdrop")
             .when(palette.instrument, |el| el.justify_end())
             .font_family(fonts::LABEL)
@@ -754,7 +872,11 @@ impl Render for AddItemModal {
                 crate::modal::frame(
                     "add-item-card",
                     if palette.instrument { 620. } else { 560. },
-                    if palette.instrument { f32::from(window.viewport_size().height) } else { 640. },
+                    if palette.instrument {
+                        f32::from(window.viewport_size().height)
+                    } else {
+                        640.
+                    },
                     header,
                     crate::modal::scroll_body("add-item-content", content),
                     footer,
@@ -762,18 +884,17 @@ impl Render for AddItemModal {
                 )
                 .map(|el| crate::keyboard::trap_tab(el, "add-item-card-trap", window, cx))
                 .on_key_down(crate::keyboard::submit_on_enter(cx, |this, _, cx| {
-                    if !this.saving && !(crate::instrument::is_instrument(cx) && this.choosing_kind) {
+                    if !this.saving && !(crate::instrument::is_instrument(cx) && this.choosing_kind)
+                    {
                         this.submit(cx);
                     }
                 }))
-                .on_key_down(cx.listener(
-                    |_, event: &gpui::KeyDownEvent, _, cx| {
-                        if event.keystroke.key == "escape" {
-                            cx.stop_propagation();
-                            cx.emit(AddItemModalEvent::Close);
-                        }
-                    },
-                ))
+                .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        cx.emit(AddItemModalEvent::Close);
+                    }
+                }))
                 .map(|card| crate::modal::animate(card, palette.instrument, true)),
             );
         crate::modal::present(window, overlay)
@@ -806,7 +927,13 @@ fn kind_tab(
         .flex_1()
         .py_2()
         .rounded_lg()
-        .when(palette.instrument, |el| el.rounded_full().border_1().border_color(if active { palette.primary } else { palette.outline_variant }))
+        .when(palette.instrument, |el| {
+            el.rounded_full().border_1().border_color(if active {
+                palette.primary
+            } else {
+                palette.outline_variant
+            })
+        })
         .bg(bg)
         .text_color(text)
         .font_family(fonts::LABEL)
@@ -863,8 +990,14 @@ mod modal_tests {
         let state = ui::state(&directory);
         let (_, cx) = cx.add_window_view(|_, cx| {
             ui::fonts(cx);
-            cx.set_global(crate::instrument::ActiveInterface(crate::instrument::InterfaceMode::Instrument));
-            let child = cx.new(|cx| { let mut editor = AddItemModal::new(state, cx); editor.choosing_kind = false; editor });
+            cx.set_global(crate::instrument::ActiveInterface(
+                crate::instrument::InterfaceMode::Instrument,
+            ));
+            let child = cx.new(|cx| {
+                let mut editor = AddItemModal::new(state, cx);
+                editor.choosing_kind = false;
+                editor
+            });
             ui::Host { child }
         });
         for (width, height) in [(1440., 900.), (945., 1025.), (390., 620.)] {

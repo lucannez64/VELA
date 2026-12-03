@@ -20,9 +20,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vela.android.R
 import com.vela.android.core.BreachCheckService
 import com.vela.android.core.PasswordBreachResult
 import com.vela.android.core.VaultItem
@@ -42,6 +46,7 @@ import java.time.Instant
 
 @Composable
 fun BreachMonitorScreen(items: List<VaultItem>, onBack: () -> Unit) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -52,18 +57,18 @@ fun BreachMonitorScreen(items: List<VaultItem>, onBack: () -> Unit) {
     val monitors = items.filterIsInstance<VaultItem.BreachMonitor>().sortedBy { it.email.lowercase() }
 
     Column(Modifier.fillMaxSize().background(VelaColors.SurfaceBase).padding(20.dp)) {
-        ScreenHeader("Breach Monitor", onBack)
+        ScreenHeader(stringResource(R.string.breach_title), onBack)
         Spacer(Modifier.height(16.dp))
         VelaCard {
-            Text("Email monitoring", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.breach_email_monitoring), fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
-            VelaTextField(email, { email = it }, label = "Email", placeholder = "email@example.com")
+            VelaTextField(email, { email = it }, label = stringResource(R.string.breach_email_label), placeholder = stringResource(R.string.breach_email_placeholder))
             Spacer(Modifier.height(10.dp))
             VelaButton(
-                "Check & Add",
+                stringResource(R.string.breach_check_add),
                 onClick = {
                     scope.launch(Dispatchers.IO) {
-                        runCatching { BreachCheckService.checkEmail(email.trim()) }
+                        runCatching { BreachCheckService.checkEmail(email.trim(), context) }
                             .onSuccess { breaches ->
                                 val now = Instant.now()
                                 VelaRepositories.vault.addItem(
@@ -82,7 +87,7 @@ fun BreachMonitorScreen(items: List<VaultItem>, onBack: () -> Unit) {
                                 VelaRepositories.audit.record("breach_email_checked", "${email.trim()}: ${breaches.size} breach(es)")
                                 withContext(Dispatchers.Main) { email = ""; error = null }
                             }
-                            .onFailure { e -> withContext(Dispatchers.Main) { error = e.message ?: "Email check failed" } }
+                            .onFailure { e -> withContext(Dispatchers.Main) { error = e.message ?: context.getString(R.string.breach_error_email_check_failed) } }
                     }
                 },
                 enabled = email.contains("@")
@@ -93,10 +98,10 @@ fun BreachMonitorScreen(items: List<VaultItem>, onBack: () -> Unit) {
         VelaCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
-                    Text("Password breach check", fontWeight = FontWeight.SemiBold)
-                    Text("Uses Pwned Passwords k-anonymity like desktop.", color = VelaColors.TextMuted, fontSize = 12.sp)
+                    Text(stringResource(R.string.breach_password_check_title), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.breach_password_check_description), color = VelaColors.TextMuted, fontSize = 12.sp)
                 }
-                VelaButton(if (passwordChecking) "Checking..." else "Check", {
+                VelaButton(if (passwordChecking) stringResource(R.string.breach_checking) else stringResource(R.string.breach_check), {
                     scope.launch(Dispatchers.IO) {
                         val passwords = items.filterIsInstance<VaultItem.Login>()
                             .filter { it.password.isNotBlank() }
@@ -113,11 +118,11 @@ fun BreachMonitorScreen(items: List<VaultItem>, onBack: () -> Unit) {
                             passwords.chunked(PASSWORD_CHECK_PARALLELISM).forEach { batch ->
                                 val batchResults = batch.map { login ->
                                     async {
-                                        val result = BreachCheckService.checkPassword(login.password)
+                                        val result = BreachCheckService.checkPassword(login.password, context)
                                         if (result.breached) {
-                                            result.copy(description = "Password for '${login.name}' found ${result.count} times in breaches")
+                                            result.copy(description = context.getString(R.string.breach_password_breached, login.name, result.count))
                                         } else {
-                                            result.copy(description = "Password for '${login.name}' is safe")
+                                            result.copy(description = context.getString(R.string.breach_password_safe, login.name))
                                         }
                                     }
                                 }.awaitAll()
@@ -131,7 +136,7 @@ fun BreachMonitorScreen(items: List<VaultItem>, onBack: () -> Unit) {
                         }.onSuccess { results ->
                             VelaRepositories.audit.record("breach_passwords_checked", "${results.count { it.breached }} exposed password(s)")
                         }.onFailure { e ->
-                            withContext(Dispatchers.Main) { error = e.message ?: "Password breach check failed" }
+                            withContext(Dispatchers.Main) { error = e.message ?: context.getString(R.string.breach_error_password_check_failed) }
                         }
                         withContext(Dispatchers.Main) { passwordChecking = false }
                     }
@@ -148,9 +153,9 @@ fun BreachMonitorScreen(items: List<VaultItem>, onBack: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     if (passwordChecking) {
-                        "Checked $passwordCheckedCount of $passwordTotalCount unique passwords"
+                        stringResource(R.string.breach_progress_checking, passwordCheckedCount, passwordTotalCount)
                     } else {
-                        "Last check: $passwordCheckedCount of $passwordTotalCount unique passwords"
+                        stringResource(R.string.breach_progress_last, passwordCheckedCount, passwordTotalCount)
                     },
                     color = VelaColors.TextMuted,
                     fontSize = 12.sp
@@ -167,8 +172,8 @@ fun BreachMonitorScreen(items: List<VaultItem>, onBack: () -> Unit) {
             items(monitors, key = { it.id }) { item ->
                 VelaCard {
                     Text(item.email, fontWeight = FontWeight.SemiBold)
-                    Text("Last checked: ${item.checkedAt ?: "Never"}", color = VelaColors.TextMuted, fontSize = 12.sp)
-                    Text("${item.breachCount} breach${if (item.breachCount == 1) "" else "es"}", color = if (item.breachCount > 0) VelaColors.ErrorRed else VelaColors.Green)
+                    Text(stringResource(R.string.breach_last_checked, item.checkedAt ?: stringResource(R.string.breach_never)), color = VelaColors.TextMuted, fontSize = 12.sp)
+                    Text(pluralStringResource(R.plurals.breach_count, item.breachCount, item.breachCount), color = if (item.breachCount > 0) VelaColors.ErrorRed else VelaColors.Green)
                     item.breaches.take(4).forEach { breach ->
                         Spacer(Modifier.height(8.dp))
                         Text(breach.title.ifBlank { breach.name }, fontWeight = FontWeight.Medium, fontSize = 13.sp)
@@ -181,7 +186,7 @@ fun BreachMonitorScreen(items: List<VaultItem>, onBack: () -> Unit) {
                 items(breachedResults) { result ->
                     VelaCard {
                         Text(
-                            "Exposed ${result.count} times",
+                            stringResource(R.string.breach_exposed_times, result.count),
                             fontWeight = FontWeight.SemiBold,
                             color = VelaColors.ErrorRed
                         )
@@ -192,19 +197,19 @@ fun BreachMonitorScreen(items: List<VaultItem>, onBack: () -> Unit) {
                 if (passwordResults.all { !it.breached }) {
                     item {
                         VelaCard {
-                            Text("All passwords are secure!", fontWeight = FontWeight.SemiBold, color = VelaColors.Green)
+                            Text(stringResource(R.string.breach_all_secure_title), fontWeight = FontWeight.SemiBold, color = VelaColors.Green)
                             Spacer(Modifier.height(4.dp))
-                            Text("None of your vault passwords have been found in known data breaches.", color = VelaColors.TextSecondary, fontSize = 13.sp)
+                            Text(stringResource(R.string.breach_all_secure_body), color = VelaColors.TextSecondary, fontSize = 13.sp)
                         }
                     }
                 }
                 if (breachedResults.isNotEmpty()) {
                     item {
                         VelaCard {
-                            Text("Warning: Compromised passwords detected!", fontWeight = FontWeight.SemiBold, color = VelaColors.ErrorRed)
+                            Text(stringResource(R.string.breach_warning_title), fontWeight = FontWeight.SemiBold, color = VelaColors.ErrorRed)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "${breachedResults.size} password(s) in your vault have been exposed in data breaches. Consider changing them immediately.",
+                                stringResource(R.string.breach_warning_body, breachedResults.size),
                                 color = VelaColors.TextSecondary,
                                 fontSize = 13.sp
                             )
@@ -213,8 +218,8 @@ fun BreachMonitorScreen(items: List<VaultItem>, onBack: () -> Unit) {
                 }
                 item {
                     VelaCard {
-                        Text("Password results", fontWeight = FontWeight.SemiBold)
-                        Text("${passwordResults.count { it.breached }} exposed of ${passwordResults.size} checked", color = VelaColors.TextSecondary)
+                        Text(stringResource(R.string.breach_results_title), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.breach_results_summary, passwordResults.count { it.breached }, passwordResults.size), color = VelaColors.TextSecondary)
                     }
                 }
             }

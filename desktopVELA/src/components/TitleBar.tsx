@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import { useApp } from '../context/AppContext';
+import { t } from '../i18n';
 
 export default function TitleBar() {
   const { session, setSession, setItems, setSelectedItem } = useApp();
@@ -33,7 +34,7 @@ export default function TitleBar() {
   const formatTime = (secs: number) => {
     const minutes = Math.floor(secs / 60);
     const seconds = secs % 60;
-    return `${minutes}m ${seconds.toString().padStart(2, '0')}s`;
+    return t('titleBar.time', { minutes, seconds: seconds.toString().padStart(2, '0') });
   };
 
   const getTimerColor = () => {
@@ -52,7 +53,7 @@ export default function TitleBar() {
         if ((e.target as HTMLElement).closest('.no-drag, button')) return;
         handleMaximize();
       }}
-      title="Drag to move · double-click to maximize"
+      title={t('titleBar.dragHint')}
     >
       <div className="flex items-center gap-3">
         <div className="w-8 h-8 rounded-lg bg-primary-container border border-primary/20 flex items-center justify-center">
@@ -62,14 +63,14 @@ export default function TitleBar() {
         <div className="hidden md:flex items-center gap-2 ml-4">
           <div className="flex items-center gap-2 px-3 py-1 bg-on-secondary-container/10 rounded-full security-pulse">
             <span className="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgb(var(--color-primary))]"></span>
-            <span className="font-label uppercase tracking-widest text-[10px] text-primary">Zero-Knowledge Active</span>
+            <span className="font-label uppercase tracking-widest text-[10px] text-primary">{t('titleBar.zeroKnowledgeActive')}</span>
           </div>
         </div>
       </div>
 
       <div className="flex items-center gap-2 sm:gap-4 no-drag">
         <div className="flex items-center gap-2 font-label text-xs text-outline">
-          <span className="hidden sm:inline">Session:</span>
+          <span className="hidden sm:inline">{t('titleBar.session')}</span>
           <span className={`font-mono ${getTimerColor()}`}>
             {session?.active ? formatTime(session.session_time_remaining_secs) : '--'}
           </span>
@@ -77,14 +78,14 @@ export default function TitleBar() {
         <button
           onClick={handleLock}
           className="p-2 text-outline hover:bg-surface-container hover:text-primary transition-colors rounded-lg"
-          title="Lock Now"
+          title={t('titleBar.lockNow')}
         >
           <span className="material-symbols-outlined text-xl">lock_open</span>
         </button>
         <button
           onClick={handleAlwaysOnTop}
           className={`hidden sm:block p-2 transition-colors rounded-lg ${alwaysOnTop ? 'text-primary bg-primary/10' : 'text-outline hover:bg-surface-container hover:text-primary'}`}
-          title="Always on Top"
+          title={t('titleBar.alwaysOnTop')}
         >
           <span className="material-symbols-outlined text-xl">{alwaysOnTop ? 'keep' : 'push_pin'}</span>
         </button>
@@ -92,21 +93,21 @@ export default function TitleBar() {
           <button
             onClick={handleMinimize}
             className="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors rounded"
-            title="Minimize"
+            title={t('titleBar.minimize')}
           >
             <span className="material-symbols-outlined text-lg">remove</span>
           </button>
           <button
             onClick={handleMaximize}
             className="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors rounded"
-            title="Maximize / Restore"
+            title={t('titleBar.maximizeRestore')}
           >
             <span className="material-symbols-outlined text-lg">crop_square</span>
           </button>
           <button
             onClick={handleClose}
             className="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:bg-red-500/20 hover:text-red-400 transition-colors rounded"
-            title="Close to tray"
+            title={t('titleBar.closeToTray')}
           >
             <span className="material-symbols-outlined text-lg">close</span>
           </button>

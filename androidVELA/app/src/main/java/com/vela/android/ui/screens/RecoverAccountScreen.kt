@@ -32,11 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vela.android.MainActivity
+import com.vela.android.R
 import com.vela.android.security.GoogleDriveRecoveryBackup
 import com.vela.android.ui.components.StatusBadge
 import com.vela.android.ui.components.VelaButton
@@ -111,15 +113,15 @@ fun RecoverAccountScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            Text("Recover Account", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.recover_title), fontSize = 28.sp, fontWeight = FontWeight.Bold)
 
             Spacer(Modifier.height(8.dp))
 
             val subtitle = when {
-                isRecovering -> "Reconstructing your vault key..."
-                isRecovered && !showPasswordSetup -> "Vault downloaded. Secure it locally."
-                isRecovered && showPasswordSetup -> "Create a strong fallback password"
-                else -> "Every device lost? Rebuild your vault key from its recovery shares."
+                isRecovering -> stringResource(R.string.recover_subtitle_reconstructing)
+                isRecovered && !showPasswordSetup -> stringResource(R.string.recover_subtitle_downloaded)
+                isRecovered && showPasswordSetup -> stringResource(R.string.recover_subtitle_create_password)
+                else -> stringResource(R.string.recover_subtitle_default)
             }
 
             Text(
@@ -145,7 +147,7 @@ fun RecoverAccountScreen(
             if (isRecovered) {
                 if (!showPasswordSetup) {
                     VelaButton(
-                        text = "Secure with Biometric",
+                        text = stringResource(R.string.recover_secure_biometric),
                         onClick = onProtectBiometric,
                         style = VelaButtonStyle.Gradient,
                         icon = Icons.Filled.Fingerprint
@@ -154,7 +156,7 @@ fun RecoverAccountScreen(
                     Spacer(Modifier.height(16.dp))
 
                     VelaButton(
-                        text = "Secure with Password",
+                        text = stringResource(R.string.recover_secure_password),
                         onClick = { showPasswordSetup = true },
                         style = VelaButtonStyle.Surface,
                         icon = Icons.Filled.Key
@@ -163,15 +165,15 @@ fun RecoverAccountScreen(
                     VelaTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = "Master Password",
+                        label = stringResource(R.string.recover_master_password_label),
                         isPassword = true,
-                        placeholder = "8+ characters"
+                        placeholder = stringResource(R.string.recover_master_password_placeholder)
                     )
 
                     Spacer(Modifier.height(20.dp))
 
                     VelaButton(
-                        text = "Create Password Vault",
+                        text = stringResource(R.string.recover_create_password_vault),
                         onClick = { if (password.length >= 8) onProtectPassword(password) },
                         style = VelaButtonStyle.Gradient,
                         enabled = password.length >= 8,
@@ -181,7 +183,7 @@ fun RecoverAccountScreen(
                     Spacer(Modifier.height(12.dp))
 
                     VelaButton(
-                        text = "Back",
+                        text = stringResource(R.string.common_back),
                         onClick = { showPasswordSetup = false },
                         style = VelaButtonStyle.TextOnly
                     )
@@ -190,19 +192,19 @@ fun RecoverAccountScreen(
                 VelaTextField(
                     value = serverUrl,
                     onValueChange = { serverUrl = it },
-                    label = "Server URL",
-                    placeholder = "https://your-server.com",
+                    label = stringResource(R.string.recover_server_url_label),
+                    placeholder = stringResource(R.string.recover_server_url_placeholder),
                     enabled = !isRecovering
                 )
 
                 Spacer(Modifier.height(16.dp))
 
                 VelaButton(
-                    text = if (isFetchingFromDrive) "Checking Google Drive..." else "Fetch Share 1 from Google Drive",
+                    text = if (isFetchingFromDrive) stringResource(R.string.recover_checking_drive) else stringResource(R.string.recover_fetch_share1),
                     onClick = {
                         val currentActivity = activity
                         if (currentActivity == null) {
-                            driveError = "Unable to access this activity"
+                            driveError = context.getString(R.string.recover_error_activity)
                             return@VelaButton
                         }
                         isFetchingFromDrive = true
@@ -222,12 +224,12 @@ fun RecoverAccountScreen(
                                         share1SplitId = backup.splitId.orEmpty()
                                         share1Epoch = backup.keyEpoch.toString()
                                     } else {
-                                        driveError = "No recovery backup found on this Google account"
+                                        driveError = context.getString(R.string.recover_error_no_backup)
                                     }
                                 }
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) {
-                                    driveError = e.message ?: "Google Drive fetch failed"
+                                    driveError = e.message ?: context.getString(R.string.recover_error_drive_fetch)
                                 }
                             } finally {
                                 withContext(Dispatchers.Main) { isFetchingFromDrive = false }
@@ -253,7 +255,7 @@ fun RecoverAccountScreen(
                 VelaTextField(
                     value = userId,
                     onValueChange = { userId = it },
-                    label = "Account ID (UUID)",
+                    label = stringResource(R.string.recover_account_id_label),
                     enabled = !isRecovering
                 )
 
@@ -266,8 +268,8 @@ fun RecoverAccountScreen(
                         share1UserId = null
                         share1SplitId = ""
                     },
-                    label = "Recovery Share 1",
-                    placeholder = "From Google Drive, or paste it manually",
+                    label = stringResource(R.string.recover_share1_label),
+                    placeholder = stringResource(R.string.recover_share1_placeholder),
                     enabled = !isRecovering
                 )
 
@@ -276,8 +278,8 @@ fun RecoverAccountScreen(
                 VelaTextField(
                     value = share1Epoch,
                     onValueChange = { value -> share1Epoch = value.filter(Char::isDigit) },
-                    label = "Recovery share epoch",
-                    placeholder = "From the backup envelope",
+                    label = stringResource(R.string.recover_share_epoch_label),
+                    placeholder = stringResource(R.string.recover_share_epoch_placeholder),
                     enabled = !isRecovering
                 )
 
@@ -286,8 +288,8 @@ fun RecoverAccountScreen(
                 VelaTextField(
                     value = share1SplitId,
                     onValueChange = { share1SplitId = it.trim() },
-                    label = "Recovery split ID",
-                    placeholder = "From the backup envelope (blank for legacy)",
+                    label = stringResource(R.string.recover_split_id_label),
+                    placeholder = stringResource(R.string.recover_split_id_placeholder),
                     enabled = !isRecovering
                 )
 
@@ -296,14 +298,14 @@ fun RecoverAccountScreen(
                 VelaTextField(
                     value = deviceName,
                     onValueChange = { deviceName = it },
-                    label = "Device name (optional)",
+                    label = stringResource(R.string.recover_device_name_label),
                     enabled = !isRecovering
                 )
 
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    "You'll be asked to verify with the security key you registered for recovery.",
+                    stringResource(R.string.recover_security_key_note),
                     color = VelaColors.TextMuted,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center
@@ -312,7 +314,7 @@ fun RecoverAccountScreen(
                 Spacer(Modifier.height(20.dp))
 
                 VelaButton(
-                    text = if (isRecovering) "Recovering..." else "Recover Account",
+                    text = if (isRecovering) stringResource(R.string.recover_recovering) else stringResource(R.string.recover_submit),
                     onClick = {
                         val epoch = share1Epoch.toLongOrNull()
                         if (userId.isNotBlank() && share1.isNotBlank() && epoch != null && epoch >= 1) {
@@ -336,7 +338,7 @@ fun RecoverAccountScreen(
                 Spacer(Modifier.height(12.dp))
 
                 VelaButton(
-                    text = "Back",
+                    text = stringResource(R.string.common_back),
                     onClick = onBack,
                     style = VelaButtonStyle.TextOnly,
                     enabled = !isRecovering
@@ -353,7 +355,7 @@ fun RecoverAccountScreen(
                 Icon(Icons.Outlined.Lock, null, modifier = Modifier.size(12.dp), tint = VelaColors.TextMuted)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "Encrypted locally · Optional server sync",
+                    stringResource(R.string.recover_footer),
                     fontSize = 11.sp,
                     color = VelaColors.TextMuted
                 )

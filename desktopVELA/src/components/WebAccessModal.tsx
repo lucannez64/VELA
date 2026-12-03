@@ -1,17 +1,18 @@
 import { useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import { useApp } from '../context/AppContext';
+import { t, type TranslationKey } from '../i18n';
 
 interface Props {
   open: boolean;
   onClose: () => void;
 }
 
-const TTL_PRESETS: { label: string; secs: number }[] = [
-  { label: '30 minutes', secs: 30 * 60 },
-  { label: '1 hour', secs: 60 * 60 },
-  { label: '8 hours', secs: 8 * 60 * 60 },
-  { label: '24 hours', secs: 24 * 60 * 60 },
+const TTL_PRESETS: { labelKey: TranslationKey; secs: number }[] = [
+  { labelKey: 'webAccess.duration.30m', secs: 30 * 60 },
+  { labelKey: 'webAccess.duration.1h', secs: 60 * 60 },
+  { labelKey: 'webAccess.duration.8h', secs: 8 * 60 * 60 },
+  { labelKey: 'webAccess.duration.24h', secs: 24 * 60 * 60 },
 ];
 
 /**
@@ -31,7 +32,7 @@ export default function WebAccessModal({ open, onClose }: Props) {
 
   const approve = async () => {
     if (!code.trim()) {
-      showToast('Paste the web access code first', 'error');
+      showToast(t('webAccess.pasteCodeFirst'), 'error');
       return;
     }
     setSubmitting(true);
@@ -43,7 +44,10 @@ export default function WebAccessModal({ open, onClose }: Props) {
       });
       const until = new Date(res.expires_at).toLocaleTimeString();
       showToast(
-        `Web access granted (${res.mode === 'rw' ? 'read & write' : 'read-only'}) until ${until}`,
+        t('webAccess.granted', {
+          mode: t(res.mode === 'rw' ? 'webAccess.mode.readWrite' : 'webAccess.mode.readOnly'),
+          until,
+        }),
         'success',
       );
       setCode('');
@@ -51,7 +55,7 @@ export default function WebAccessModal({ open, onClose }: Props) {
       setShowAdvanced(false);
       onClose();
     } catch (e) {
-      showToast(`Could not grant web access: ${e}`, 'error');
+      showToast(t('webAccess.grantFailed', { error: String(e) }), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -60,25 +64,23 @@ export default function WebAccessModal({ open, onClose }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="w-full max-w-lg rounded-2xl bg-surface-container p-8 shadow-xl">
-        <h2 className="font-headline text-2xl font-bold text-on-surface mb-1">Approve web access</h2>
+        <h2 className="font-headline text-2xl font-bold text-on-surface mb-1">{t('webAccess.title')}</h2>
         <p className="text-on-surface-variant mb-6 text-sm">
-          Temporarily open this vault in a browser, with no install and no permanent device. Access
-          expires automatically and can be revoked any time. The web page asks for your account ID
-          first (Settings → Account) — only this account can approve the code it then shows.
+          {t('webAccess.intro')}
         </p>
 
         <label className="block text-xs uppercase tracking-widest text-outline mb-2">
-          Web access code
+          {t('webAccess.codeLabel')}
         </label>
         <textarea
           value={code}
           onChange={(e) => setCode(e.target.value)}
-          placeholder="Paste the code shown by the web page…"
+          placeholder={t('webAccess.codePlaceholder')}
           rows={4}
           className="w-full rounded-xl bg-surface p-3 text-sm font-mono text-on-surface border border-outline-variant/20 mb-6 resize-none"
         />
 
-        <label className="block text-xs uppercase tracking-widest text-outline mb-2">Duration</label>
+        <label className="block text-xs uppercase tracking-widest text-outline mb-2">{t('webAccess.durationLabel')}</label>
         <select
           value={ttlSecs}
           onChange={(e) => setTtlSecs(Number(e.target.value))}
@@ -86,7 +88,7 @@ export default function WebAccessModal({ open, onClose }: Props) {
         >
           {TTL_PRESETS.map((p) => (
             <option key={p.secs} value={p.secs}>
-              {p.label}
+              {t(p.labelKey)}
             </option>
           ))}
         </select>
@@ -96,11 +98,11 @@ export default function WebAccessModal({ open, onClose }: Props) {
             onClick={() => setShowAdvanced(true)}
             className="text-sm text-on-surface-variant underline mb-6"
           >
-            Advanced — I trust this device
+            {t('webAccess.advanced')}
           </button>
         ) : (
           <div className="mb-6">
-            <label className="block text-xs uppercase tracking-widest text-outline mb-2">Mode</label>
+            <label className="block text-xs uppercase tracking-widest text-outline mb-2">{t('webAccess.modeLabel')}</label>
             <div className="flex gap-3">
               <button
                 onClick={() => setMode('ro')}
@@ -110,7 +112,7 @@ export default function WebAccessModal({ open, onClose }: Props) {
                     : 'bg-surface text-on-surface border-outline-variant/20'
                 }`}
               >
-                Read-only (safer)
+                {t('webAccess.readOnly')}
               </button>
               <button
                 onClick={() => setMode('rw')}
@@ -120,13 +122,12 @@ export default function WebAccessModal({ open, onClose }: Props) {
                     : 'bg-surface text-on-surface border-outline-variant/20'
                 }`}
               >
-                Read &amp; write
+                {t('webAccess.readWrite')}
               </button>
             </div>
             {mode === 'rw' && (
               <p className="text-xs text-amber-500 mt-2">
-                Read &amp; write sends this device's master key to the browser for the session. Only
-                use it on a device you trust.
+                {t('webAccess.readWriteWarning')}
               </p>
             )}
           </div>
@@ -138,14 +139,14 @@ export default function WebAccessModal({ open, onClose }: Props) {
             disabled={submitting}
             className="px-6 py-3 rounded-xl font-bold text-on-surface-variant hover:bg-surface transition-colors disabled:opacity-50"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={approve}
             disabled={submitting}
             className="px-6 py-3 rounded-xl font-bold bg-primary text-on-primary hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
-            {submitting ? 'Approving…' : 'Approve'}
+            {submitting ? t('webAccess.approving') : t('webAccess.approve')}
           </button>
         </div>
       </div>

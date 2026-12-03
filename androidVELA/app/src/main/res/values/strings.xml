@@ -4,4 +4,779 @@
     <string name="autofill_service_label">VELA Autofill</string>
     <string name="passkey_provider_label">VELA Passkeys</string>
     <string name="passkey_provider_unlock_action">Unlock VELA</string>
+
+    <!-- Common actions and labels -->
+    <string name="common_back">Back</string>
+    <string name="common_close">Close</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_favourite">Favourite</string>
+    <string name="common_review">Review</string>
+    <string name="common_lock_vault">Lock vault</string>
+
+    <!-- Sync status -->
+    <string name="sync_status_syncing">Syncing changes</string>
+    <string name="sync_status_needs_attention">Sync needs attention</string>
+    <string name="sync_status_unavailable">Sync unavailable</string>
+    <string name="sync_status_all_synced">All changes synced</string>
+    <string name="sync_status_local_only">On this device only</string>
+
+    <!-- Field actions -->
+    <string name="field_hide_label">Hide %1$s</string>
+    <string name="field_reveal_label">Reveal %1$s</string>
+    <string name="field_copy_label">Copy %1$s</string>
+
+    <!-- Authenticator -->
+    <string name="totp_authenticator_label">Authenticator</string>
+    <string name="totp_invalid_setup_key">This setup key isn\'t valid.</string>
+    <string name="totp_copy_code">Copy authenticator code</string>
+
+    <!-- Welcome screen -->
+    <string name="welcome_eyebrow">ONE VAULT. ONLY YOURS.</string>
+    <string name="welcome_headline">A little peace\nof mind.</string>
+    <string name="welcome_subheadline">Your passwords, cards and keys.\nA place that belongs to you.</string>
+    <string name="welcome_get_started_eyebrow">GET STARTED</string>
+    <string name="welcome_setup_title">Your keys. Your vault.</string>
+    <string name="welcome_setup_subtitle">Create a master password to protect your local vault.</string>
+    <string name="welcome_master_password_label">Master password</string>
+    <string name="welcome_master_password_placeholder">8+ characters</string>
+    <string name="welcome_create_password_vault">Create password vault</string>
+    <string name="welcome_create_biometrics">Create with biometrics</string>
+    <string name="welcome_create_password">Create with password</string>
+    <string name="welcome_join_account">Join an existing account</string>
+    <string name="welcome_recover_account">Recover my account</string>
+    <string name="welcome_local_first">LOCAL FIRST · OPTIONAL SERVER SYNC</string>
+
+    <!-- Unlock screen -->
+    <string name="unlock_enter_password_hint">Enter your master password to continue.</string>
+    <string name="unlock_confirm_device_hint">Confirm with your device to continue.</string>
+    <string name="unlock_vault_locked">Vault locked</string>
+    <string name="unlock_step_vault">01 / Your vault</string>
+    <string name="unlock_headline">Your keys.\nOnly yours.</string>
+    <string name="unlock_sealed_body">Your vault is sealed. Unlock it on this device to pick up where you left off.</string>
+    <string name="unlock_encrypted_on_device">Encrypted on this device</string>
+    <string name="unlock_step_locked">02 / Locked</string>
+    <string name="unlock_welcome_back">Welcome back.</string>
+    <string name="unlock_master_password_label">Master password</string>
+    <string name="unlock_unlock_vault">Unlock vault</string>
+    <string name="unlock_use_biometrics">Use biometrics instead</string>
+    <string name="unlock_unlock_biometrics">Unlock with biometrics</string>
+    <string name="unlock_use_master_password">Use master password</string>
+    <string name="unlock_local_e2ee">Local unlock / end-to-end encrypted</string>
+    <string name="unlock_keys_stay">Your keys stay on your devices.</string>
+
+    <!-- Main activity -->
+    <string name="main_upgrade_to_edit">Upgrade VELA to edit this vault.</string>
+    <string name="main_password_vault_creation_failed">Password vault creation failed</string>
+    <string name="main_invalid_password">Invalid password or corrupted vault</string>
+    <string name="main_could_not_save">Could not save this change.</string>
+    <string name="main_biometric_vault_creation_failed">Biometric vault creation failed</string>
+    <string name="main_prompt_create_title">Create VELA vault</string>
+    <string name="main_prompt_create_subtitle">Authenticate to protect the vault key with Android Keystore</string>
+    <string name="main_prompt_unlock_title">Unlock VELA</string>
+    <string name="main_prompt_unlock_subtitle">Authenticate to unlock the local vault key</string>
+    <string name="main_biometric_unlock_failed">Biometric unlock failed</string>
+    <string name="main_prompt_secure_title">Secure VELA vault</string>
+    <string name="main_prompt_secure_subtitle">Authenticate to protect the vault on this device</string>
+    <string name="main_biometric_protection_failed">Biometric protection failed</string>
+    <string name="main_biometric_no_cipher">Biometric prompt did not return a cipher</string>
+    <string name="main_could_not_open_vault">Could not open the vault</string>
+    <string name="main_biometric_auth_failed">Biometric authentication failed</string>
+
+    <!-- Activity log -->
+    <string name="audit_event_vault_unlocked">Vault unlocked</string>
+    <string name="audit_event_vault_locked">Vault locked</string>
+    <string name="audit_event_item_added">Item added</string>
+    <string name="audit_event_item_updated">Item updated</string>
+    <string name="audit_event_item_deleted">Item deleted</string>
+    <string name="audit_event_share_sent">Share sent</string>
+    <string name="audit_event_share_received">Share received</string>
+    <string name="audit_event_share_declined">Share declined</string>
+    <string name="audit_event_share_revoked">Share revoked</string>
+    <string name="audit_event_vault_synced">Vault synced</string>
+    <string name="audit_event_device_revoked">Device revoked</string>
+    <string name="audit_event_web_access_granted">Web access granted</string>
+    <string name="audit_event_web_access_revoked">Web access revoked</string>
+    <string name="audit_event_email_checked">Email checked</string>
+    <string name="audit_event_passwords_checked">Passwords checked</string>
+    <string name="audit_event_sync_conflict_resolved">Sync conflict resolved</string>
+    <string name="audit_eyebrow">This device / Activity</string>
+    <string name="audit_title">Activity</string>
+    <string name="audit_subtitle">Every unlock, change and share on this account, newest first.</string>
+    <string name="audit_metric_events">Events</string>
+    <string name="audit_metric_today">Today</string>
+    <string name="audit_filter_all">All</string>
+    <string name="audit_filter_security">Security</string>
+    <string name="audit_filter_items">Items</string>
+    <string name="audit_filter_sharing">Sharing</string>
+    <string name="audit_filter_sync">Sync</string>
+    <string name="audit_empty">No activity in this category.</string>
+    <string name="audit_chart_14_days">14 days</string>
+
+    <!-- Breach monitor -->
+    <string name="breach_title">Breach Monitor</string>
+    <string name="breach_email_monitoring">Email monitoring</string>
+    <string name="breach_email_label">Email</string>
+    <string name="breach_email_placeholder">email@example.com</string>
+    <string name="breach_check_add">Check &amp; Add</string>
+    <string name="breach_error_email_check_failed">Email check failed</string>
+    <string name="breach_password_check_title">Password breach check</string>
+    <string name="breach_password_check_description">Uses Pwned Passwords k-anonymity like desktop.</string>
+    <string name="breach_checking">Checking...</string>
+    <string name="breach_check">Check</string>
+    <string name="breach_password_breached">Password for \'%1$s\' found %2$d times in breaches</string>
+    <string name="breach_password_safe">Password for \'%1$s\' is safe</string>
+    <string name="breach_error_password_check_failed">Password breach check failed</string>
+    <string name="breach_progress_checking">Checked %1$d of %2$d unique passwords</string>
+    <string name="breach_progress_last">Last check: %1$d of %2$d unique passwords</string>
+    <string name="breach_last_checked">Last checked: %1$s</string>
+    <string name="breach_never">Never</string>
+    <string name="breach_exposed_times">Exposed %1$d times</string>
+    <string name="breach_all_secure_title">All passwords are secure!</string>
+    <string name="breach_all_secure_body">None of your vault passwords have been found in known data breaches.</string>
+    <string name="breach_warning_title">Warning: Compromised passwords detected!</string>
+    <string name="breach_warning_body">%1$d password(s) in your vault have been exposed in data breaches. Consider changing them immediately.</string>
+    <string name="breach_results_title">Password results</string>
+    <string name="breach_results_summary">%1$d exposed of %2$d checked</string>
+    <plurals name="breach_count">
+        <item quantity="one">%1$d breach</item>
+        <item quantity="other">%1$d breaches</item>
+    </plurals>
+
+    <!-- Web access -->
+    <string name="web_access_ttl_30m">30m</string>
+    <string name="web_access_ttl_1h">1h</string>
+    <string name="web_access_ttl_8h">8h</string>
+    <string name="web_access_ttl_24h">24h</string>
+    <string name="web_access_title">Web Access</string>
+    <string name="web_access_intro">Temporarily open this vault in a browser — no install, no permanent device. Access expires automatically and can be revoked any time.</string>
+    <string name="web_access_scan_code">Scan web access code</string>
+    <string name="web_access_rescan">Code scanned ✓ — rescan</string>
+    <string name="web_access_error_scanner">Unable to open the QR scanner</string>
+    <string name="web_access_scan_prompt">Scan the code from the web page</string>
+    <string name="web_access_scan_cancelled">Scan cancelled</string>
+    <string name="web_access_code_scanned">Code scanned</string>
+    <string name="web_access_duration">Duration</string>
+    <string name="web_access_advanced_trust">Advanced — I trust this device</string>
+    <string name="web_access_mode">Mode</string>
+    <string name="web_access_mode_read_only">Read-only</string>
+    <string name="web_access_mode_read_write">Read &amp; write</string>
+    <string name="web_access_read_write_warning">Read &amp; write sends this device\'s master key to the browser for the session. Only use it on a device you trust.</string>
+    <string name="web_access_approving">Approving…</string>
+    <string name="web_access_approve">Approve</string>
+    <string name="web_access_error_scan_first">Scan the web access code first</string>
+    <string name="web_access_granted">Web access granted</string>
+    <string name="web_access_error_grant">Could not grant web access</string>
+
+    <!-- Recovery setup -->
+    <string name="recovery_setup_title">Recovery setup</string>
+    <string name="recovery_setup_intro">Configure recovery so you can restore this vault if every device is lost: Share 1 backs up to your Google Drive automatically, Share 2 goes to a security key you register now, and Share 3 is yours to hand to a trusted contact.</string>
+    <string name="recovery_setup_setting_up">Setting up...</string>
+    <string name="recovery_setup_button">Set up recovery (2-of-3)</string>
+    <string name="recovery_setup_error_activity">Unable to access this activity</string>
+    <string name="recovery_setup_error_register_first">Register with the server before setting up recovery</string>
+    <string name="recovery_setup_error_failed">Recovery setup failed</string>
+    <string name="recovery_setup_success_cloud">Share 1 backed up to Google Drive, recovery passkey registered, and Share 2 delivered to the server. Store this last share somewhere safe:</string>
+    <string name="recovery_setup_success_no_cloud">Recovery passkey registered and Share 2 delivered to the server. Store this last share somewhere safe:</string>
+    <string name="recovery_setup_share3_label">Share 3 (trusted contact)</string>
+
+    <!-- Recover account -->
+    <string name="recover_title">Recover Account</string>
+    <string name="recover_subtitle_reconstructing">Reconstructing your vault key...</string>
+    <string name="recover_subtitle_downloaded">Vault downloaded. Secure it locally.</string>
+    <string name="recover_subtitle_create_password">Create a strong fallback password</string>
+    <string name="recover_subtitle_default">Every device lost? Rebuild your vault key from its recovery shares.</string>
+    <string name="recover_secure_biometric">Secure with Biometric</string>
+    <string name="recover_secure_password">Secure with Password</string>
+    <string name="recover_master_password_label">Master Password</string>
+    <string name="recover_master_password_placeholder">8+ characters</string>
+    <string name="recover_create_password_vault">Create Password Vault</string>
+    <string name="recover_server_url_label">Server URL</string>
+    <string name="recover_server_url_placeholder">https://your-server.com</string>
+    <string name="recover_checking_drive">Checking Google Drive...</string>
+    <string name="recover_fetch_share1">Fetch Share 1 from Google Drive</string>
+    <string name="recover_error_activity">Unable to access this activity</string>
+    <string name="recover_error_no_backup">No recovery backup found on this Google account</string>
+    <string name="recover_error_drive_fetch">Google Drive fetch failed</string>
+    <string name="recover_account_id_label">Account ID (UUID)</string>
+    <string name="recover_share1_label">Recovery Share 1</string>
+    <string name="recover_share1_placeholder">From Google Drive, or paste it manually</string>
+    <string name="recover_share_epoch_label">Recovery share epoch</string>
+    <string name="recover_share_epoch_placeholder">From the backup envelope</string>
+    <string name="recover_split_id_label">Recovery split ID</string>
+    <string name="recover_split_id_placeholder">From the backup envelope (blank for legacy)</string>
+    <string name="recover_device_name_label">Device name (optional)</string>
+    <string name="recover_security_key_note">You\'ll be asked to verify with the security key you registered for recovery.</string>
+    <string name="recover_recovering">Recovering...</string>
+    <string name="recover_submit">Recover Account</string>
+    <string name="recover_footer">Encrypted locally · Optional server sync</string>
+
+    <!-- Overview -->
+    <string name="overview_greeting_morning">Good morning.</string>
+    <string name="overview_greeting_afternoon">Good afternoon.</string>
+    <string name="overview_greeting_evening">Good evening.</string>
+    <string name="overview_private_note">Private note</string>
+    <string name="overview_title">Your private space</string>
+    <string name="overview_panel_label">One vault. Only yours.</string>
+    <string name="overview_panel_headline">A little peace\nof mind.</string>
+    <string name="overview_panel_caption">Items in your vault\nEncrypted on this device.</string>
+    <string name="overview_favourites">Favourites</string>
+    <string name="overview_generate">Generate</string>
+    <string name="overview_generate_subtitle">Something hard to guess.</string>
+    <plurals name="overview_accounts_attention">
+        <item quantity="one">%1$d account needs attention</item>
+        <item quantity="other">%1$d accounts need attention</item>
+    </plurals>
+    <string name="overview_attention_hint">A small check makes a difference.</string>
+    <string name="overview_section_recent">01 / Recently opened</string>
+    <string name="overview_view_all">View all ↗</string>
+    <string name="overview_empty_title">A place for your essentials.</string>
+    <string name="overview_empty_body">Add a login, card or private note from your vault.</string>
+    <string name="overview_open_vault">Open vault</string>
+
+    <!-- More -->
+    <string name="more_title">Your private vault</string>
+    <string name="more_local_account">Local account · This device</string>
+    <string name="more_device_label">This phone · Personal vault</string>
+    <string name="more_section_vault">01 / Vault</string>
+    <string name="more_favourites">Favourites</string>
+    <string name="more_needs_attention">Needs attention</string>
+    <string name="more_section_security">02 / Security</string>
+    <string name="more_sharing">Sharing</string>
+    <string name="more_breach_watch">Breach watch</string>
+    <string name="more_section_device">03 / This device</string>
+    <string name="more_devices">Devices</string>
+    <string name="more_activity">Activity</string>
+    <string name="more_settings">Settings</string>
+
+    <!-- Generator -->
+    <string name="generator_save_as_new_login">Save as a new login</string>
+    <string name="generator_section">02 / Generator</string>
+    <string name="generator_title">A good kind\nof unpredictable.</string>
+    <string name="generator_password">Password</string>
+    <string name="generator_passphrase">Passphrase</string>
+    <string name="generator_generate_again">Generate again</string>
+    <string name="generator_generated_on_device">Generated on your device</string>
+    <string name="generator_copy_generated_password">Copy generated password</string>
+    <string name="generator_generated_password_label">Generated password</string>
+    <string name="generator_copied_clears_in_seconds">Copied. Clears in %1$d seconds.</string>
+    <string name="generator_words">Words</string>
+    <string name="generator_length">Length</string>
+    <string name="generator_word_count">Word count</string>
+    <string name="generator_password_length">Password length</string>
+    <string name="generator_option_uppercase">Uppercase</string>
+    <string name="generator_option_lowercase">Lowercase</string>
+    <string name="generator_option_numbers">Numbers</string>
+    <string name="generator_option_symbols">Symbols</string>
+    <string name="generator_keep_one_character_type">Keep at least one character type.</string>
+    <string name="generator_passphrase_hint">A few unexpected words. Easier to remember, harder to guess.</string>
+
+    <!-- Vault browser -->
+    <string name="vault_heading_title">01 / Your vault</string>
+    <string name="vault_subtitle_attention">A little attention.</string>
+    <string name="vault_subtitle_favourites">Favourites.</string>
+    <string name="vault_subtitle_all">All the essentials.</string>
+    <string name="vault_add_item">Add item</string>
+    <string name="vault_collections">Collections</string>
+    <string name="vault_filter_change">Filtered · Change</string>
+    <string name="vault_all_folders_tags">All folders &amp; tags</string>
+    <string name="vault_filter_all">All</string>
+    <string name="vault_filter_logins">Logins</string>
+    <string name="vault_filter_cards">Cards</string>
+    <string name="vault_filter_notes">Notes</string>
+    <string name="vault_filter_identities">Identities</string>
+    <string name="vault_filter_passkeys">Passkeys</string>
+    <string name="vault_filter_favourites_active">Favourites ×</string>
+    <string name="vault_filter_attention_active">Attention ×</string>
+    <string name="vault_saved_items">Saved items</string>
+    <string name="vault_empty_title">A place for your essentials.</string>
+    <string name="vault_no_matches">No matches.</string>
+    <string name="vault_empty_hint">Save your first login, card or private note.</string>
+    <string name="vault_no_matches_hint">Try another name or item type.</string>
+    <string name="vault_add_first_item">Add an item</string>
+    <string name="vault_filter_collections_title">Filter collections</string>
+    <string name="vault_clear_filters">Clear filters</string>
+    <string name="vault_folders">Folders</string>
+    <string name="vault_unfiled">Unfiled</string>
+    <string name="vault_include_subfolders">Include subfolders</string>
+    <string name="vault_tags">Tags</string>
+    <string name="vault_search_placeholder">Search your vault</string>
+
+    <!-- Settings -->
+    <string name="settings_import_reading">Reading the export…</string>
+    <string name="settings_import_read_error">Could not read the selected file</string>
+    <string name="settings_import_failed">Import failed: %1$s</string>
+    <string name="settings_import_unknown_error">unknown error</string>
+    <string name="settings_back_head">THIS DEVICE / SETTINGS</string>
+    <string name="settings_heading_eyebrow">07 / PREFERENCES</string>
+    <string name="settings_heading_title">Make it yours.</string>
+    <string name="settings_heading_subtitle">Your preferences, your devices, your keys.</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_system_desc">Follow device</string>
+    <string name="settings_section_security">Security</string>
+    <string name="settings_unlock_biometrics">Unlock with biometrics</string>
+    <string name="settings_biometrics_enabled">Enabled</string>
+    <string name="settings_biometrics_not_configured">Not configured</string>
+    <string name="settings_auto_lock">Auto-lock</string>
+    <plurals name="settings_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="settings_clear_clipboard">Clear clipboard</string>
+    <plurals name="settings_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <string name="settings_section_trusted_browsers">Trusted browsers</string>
+    <string name="settings_section_account">Account</string>
+    <string name="settings_user_id">User ID</string>
+    <string name="settings_copy_user_id">Copy user ID</string>
+    <string name="settings_devices_title">Devices</string>
+    <string name="settings_devices_subtitle">View and revoke devices with vault access</string>
+    <string name="settings_activity_log_title">Activity Log</string>
+    <string name="settings_activity_log_subtitle">Review Android vault activity</string>
+    <string name="settings_breach_monitor_title">Breach Monitor</string>
+    <string name="settings_breach_monitor_subtitle">Check monitored emails and exposed passwords</string>
+    <string name="settings_recovery_setup_title">Recovery setup</string>
+    <string name="settings_recovery_setup_subtitle">Restore this vault if every device is lost</string>
+    <string name="settings_section_autofill">Autofill</string>
+    <string name="settings_enable_autofill">Enable VELA Autofill</string>
+    <string name="settings_enable_autofill_subtitle">Set VELA as system autofill provider</string>
+    <string name="settings_section_passkeys">Passkeys</string>
+    <string name="settings_passkeys_title">Use VELA for passkeys system-wide</string>
+    <string name="settings_passkeys_subtitle">Serve your passkeys to any browser or app (Android 14+)</string>
+    <string name="settings_section_server_sync">Server Sync</string>
+    <string name="settings_server_url_label">Server URL</string>
+    <string name="settings_server_url_placeholder">https://your-server.com</string>
+    <string name="settings_syncing">Syncing...</string>
+    <string name="settings_sync_now">Sync Now</string>
+    <string name="settings_sync_on_startup">Sync on startup</string>
+    <string name="settings_sync_on_startup_subtitle">Automatically sync when vault is unlocked</string>
+    <string name="settings_background_sync">Background sync</string>
+    <string name="settings_background_sync_subtitle">Periodically sync while vault is unlocked</string>
+    <string name="settings_bg_sync_1m">1m</string>
+    <string name="settings_bg_sync_5m">5m</string>
+    <string name="settings_bg_sync_15m">15m</string>
+    <string name="settings_bg_sync_30m">30m</string>
+    <string name="settings_last_synced">Last synced: %1$s</string>
+    <string name="settings_keep_android">Keep Android</string>
+    <string name="settings_use_server">Use Server</string>
+    <string name="settings_section_import">Import</string>
+    <string name="settings_import_vault">Import vault</string>
+    <string name="settings_import_vault_subtitle">Bitwarden, 1Password (.1pif/.1pux), KeePass, browsers or Proton Pass</string>
+    <string name="settings_section_local_security">Local security</string>
+    <string name="settings_reset_local_security">Reset local security</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_min_sdk">Min SDK</string>
+    <string name="settings_min_sdk_value">26 (Android 8)</string>
+
+    <!-- Devices screen -->
+    <string name="devices_title">My Devices</string>
+    <string name="devices_web_access">Web access</string>
+    <string name="devices_refresh">Refresh</string>
+    <string name="devices_error_load">Failed to load devices</string>
+    <string name="sync_server_url_missing">Server URL is not configured</string>
+    <plurals name="devices_count">
+        <item quantity="one">%1$d device</item>
+        <item quantity="other">%1$d devices</item>
+    </plurals>
+    <string name="devices_hide_revoked">Hide revoked</string>
+    <string name="devices_badge_pending">pending</string>
+    <string name="devices_badge_revoked">revoked</string>
+    <string name="devices_last_active">Last active: %1$s</string>
+    <string name="devices_never">Never</string>
+    <string name="devices_enrolled">Enrolled: %1$s</string>
+    <string name="devices_revoke">Revoke</string>
+    <string name="devices_web_sessions_title">Temporary Web Sessions</string>
+    <string name="devices_web_sessions_subtitle">Active browser sessions approved from this account</string>
+    <string name="devices_web_sessions_empty">No active web sessions.</string>
+    <string name="devices_web_browser">Web Browser</string>
+    <string name="devices_expires">Expires: %1$s</string>
+    <string name="devices_this_device_heading">THIS DEVICE / %1$s</string>
+
+    <!-- Enroll device screen -->
+    <string name="enroll_title">Enroll Device</string>
+    <string name="enroll_subtitle_confirm">Confirm this device on your other one</string>
+    <string name="enroll_subtitle_registering">Registering with server...</string>
+    <string name="enroll_subtitle_downloaded">Vault downloaded. Secure it locally.</string>
+    <string name="enroll_subtitle_create_password">Create a strong fallback password</string>
+    <string name="enroll_subtitle_default">Link this device to your existing vault</string>
+    <string name="enroll_pick_code">Your other device is now showing several codes. Pick this one on it:</string>
+    <string name="enroll_join_explanation">This code is computed on this device from the key it just generated for itself. Nobody else can produce it, which is what makes picking it on your other device mean something.</string>
+    <string name="enroll_waiting">Waiting for confirmation...</string>
+    <string name="enroll_secure_biometric">Secure with Biometric</string>
+    <string name="enroll_secure_password">Secure with Password</string>
+    <string name="enroll_master_password_label">Master Password</string>
+    <string name="enroll_master_password_placeholder">8+ characters</string>
+    <string name="enroll_create_password_vault">Create Password Vault</string>
+    <string name="enroll_server_url_label">Server URL</string>
+    <string name="enroll_server_url_placeholder">https://your-server.com</string>
+    <string name="enroll_enrollment_code_label">Enrollment Code</string>
+    <string name="enroll_enrollment_code_placeholder">From your primary device</string>
+    <string name="enroll_scan_qr_progress">Scan QR (%1$d/%2$d)</string>
+    <string name="enroll_scan_qr">Scan QR Code</string>
+    <string name="enroll_error_scanner">Unable to open QR scanner</string>
+    <string name="enroll_scan_qr_prompt">Scan VELA enrollment QR</string>
+    <string name="enroll_scan_cancelled">Scan cancelled</string>
+    <string name="enroll_code_scanned">Enrollment code scanned</string>
+    <string name="enroll_qr_part_scanned">Scanned QR part %1$d of %2$d</string>
+    <string name="enroll_qr_complete">Enrollment QR complete</string>
+    <string name="enroll_legacy_title">Legacy enrollment code</string>
+    <string name="enroll_legacy_warning">This is an older-style enrollment code, and it carries your vault\'s key material inside the code itself. Anyone who captured it — a photo, clipboard history, a message relay — can join your vault without your approval. The verification code above proves the code wasn\'t swapped, not that nobody copied it.</string>
+    <string name="enroll_legacy_warning_bold">Only continue if you handed this code over directly, device to device, just now. If it travelled by any other route, go back and generate a fresh code on your other device.</string>
+    <string name="enroll_verify_title">Verify this code</string>
+    <string name="enroll_verify_body">Compare against the verification code shown on your other device\'s \"Enrollment Code\" dialog. If it doesn\'t match, stop.</string>
+    <string name="enroll_verify_checkbox">It matches the code on my other device</string>
+    <string name="enroll_enrolling">Enrolling...</string>
+    <string name="enroll_continue">Continue</string>
+    <string name="enroll_action">Enroll</string>
+    <string name="enroll_footer">Encrypted locally · Optional server sync</string>
+
+    <!-- Bottom navigation (VelaNavGraph) -->
+    <string name="nav_overview">Overview</string>
+    <string name="nav_vault">Vault</string>
+    <string name="nav_generate">Generate</string>
+    <string name="nav_more">More</string>
+    <string name="nav_enrollment_failed">Enrollment failed</string>
+    <string name="nav_account_recovery_failed">Account recovery failed</string>
+
+    <!-- Autofill service (VelaAutofillService) -->
+    <string name="autofill_error_locked_save">Unlock VELA before saving credentials</string>
+    <string name="autofill_error_no_form_data">No form data to save</string>
+    <string name="autofill_error_no_password">No password found</string>
+    <string name="autofill_error_no_target">No app or website target found</string>
+    <string name="autofill_error_save_failed">Save failed</string>
+    <string name="autofill_unlock_title">Unlock VELA</string>
+    <string name="autofill_unlock_subtitle">Open vault to fill passwords</string>
+    <string name="autofill_save_login_description">Save login in VELA</string>
+    <string name="autofill_saved_login_name">Saved Login</string>
+
+    <!-- Passkey prompt (PasskeyPromptActivity) -->
+    <string name="passkey_sign_in_title">Sign in with a VELA passkey</string>
+    <string name="passkey_create_title">Create a passkey in VELA</string>
+    <string name="passkey_locked_title">Your vault is locked.</string>
+    <string name="passkey_locked_relying_party">Unlock VELA to continue</string>
+    <string name="passkey_locked_detail">Open your vault, then return to the app or website and try your passkey again.</string>
+    <string name="passkey_open_vela">Open VELA</string>
+    <string name="passkey_error_uv_unsupported">This site requires biometric or PIN verification, which this device cannot provide.</string>
+    <string name="passkey_error_verification_failed">Verification failed: %1$s</string>
+    <string name="passkey_verify_title">Verify to use your passkey</string>
+    <string name="passkey_error_ceremony_incomplete">The ceremony could not be completed.</string>
+    <string name="passkey_origin_app_on_device">an app on this device</string>
+    <string name="passkey_error_already_exists">A passkey for this account already exists.</string>
+    <string name="passkey_requested_by">Requested by %1$s.</string>
+    <string name="passkey_create_action">Create passkey</string>
+    <string name="passkey_sign_in_action">Sign in with passkey</string>
+
+    <!-- Linked apps -->
+    <string name="linked_apps_intro">Choose which installed apps may autofill this login. Remove a link to revoke access.</string>
+    <string name="linked_apps_choose_apps">Choose apps</string>
+    <string name="linked_apps_none">No apps linked yet.</string>
+    <string name="linked_apps_signing_key_error">Couldn\'t read that app\'s signing key. Install it first, or turn off \"Verify signing key\" to link by package name.</string>
+    <string name="linked_apps_not_installed">Not installed</string>
+    <string name="linked_apps_signing_key_verified">Signing key verified</string>
+    <string name="linked_apps_name_only">name only</string>
+    <string name="linked_apps_remove_link">Remove link</string>
+    <string name="linked_apps_verify_signing_key">Verify signing key</string>
+    <string name="linked_apps_verify_pin_desc">The link stops working if the app is ever signed by someone else.</string>
+    <string name="linked_apps_verify_name_desc">The link follows the package name, including to a rebuild by someone else. Use for the same app from a different store.</string>
+    <string name="linked_apps_search">Search</string>
+    <string name="linked_apps_loading">Loading…</string>
+    <string name="linked_apps_no_apps_found">No apps found</string>
+    <string name="linked_apps_linked">linked</string>
+
+    <!-- Trusted browsers section -->
+    <string name="trusted_browsers_title">Browsers</string>
+    <string name="trusted_browsers_intro">A browser is believed when it says which site it is showing. Any app can claim to be on paypal.com, so only browsers VELA can identify are trusted.</string>
+    <string name="trusted_browsers_loading">Loading…</string>
+    <string name="trusted_browsers_none">No browsers installed</string>
+    <string name="trusted_browsers_sign_error">Couldn\'t read %1$s\'s signing key, so it can\'t be identified later. Not trusted.</string>
+    <string name="trusted_browsers_verified">Verified by VELA</string>
+
+    <!-- Text fields -->
+    <string name="text_field_hide_password">Hide password</string>
+    <string name="text_field_reveal_password">Reveal password</string>
+    <string name="text_field_search_vault">Search vault</string>
+    <string name="text_field_clear_search">Clear search</string>
+
+    <!-- Credential confirmation -->
+    <string name="credential_passkey">Passkey</string>
+    <string name="credential_vela_passkey">VELA / Passkey</string>
+    <string name="credential_requested_by">Requested by</string>
+    <string name="credential_continue">Continue</string>
+
+    <!-- Rich item editor -->
+    <string name="rich_editor_enable_hint">Enable collections from the vault to organize items and add custom fields.</string>
+    <string name="rich_editor_organization">Organization</string>
+    <string name="rich_editor_folder">Folder · %1$s</string>
+    <string name="rich_editor_unfiled">Unfiled</string>
+    <string name="rich_editor_tags">Tags</string>
+    <string name="rich_editor_create_tags_hint">Create tags from Collections in the vault.</string>
+    <string name="rich_editor_custom_fields">Custom fields</string>
+    <string name="rich_editor_unsupported_field">%1$s · Unsupported field, preserved read-only</string>
+    <string name="rich_editor_field_label">Field label</string>
+    <string name="rich_editor_field_label_placeholder">e.g. Account number</string>
+    <string name="rich_editor_value">Value</string>
+    <string name="rich_editor_field_value">Field value</string>
+    <string name="rich_editor_remove_field">Remove field</string>
+    <string name="rich_editor_add_field">Add field</string>
+    <string name="rich_editor_additional_websites">Additional websites</string>
+    <string name="rich_editor_additional_websites_hint">HTTPS addresses and match rules are stored with this login. Autofill approval remains site-specific.</string>
+    <string name="rich_editor_unsupported_url_rule">Unsupported URL rule · Preserved read-only</string>
+    <string name="rich_editor_https_website">HTTPS website</string>
+    <string name="rich_editor_remove_website">Remove website</string>
+    <string name="rich_editor_add_website">Add website</string>
+    <string name="rich_editor_contact_work">Contact &amp; work</string>
+    <string name="rich_editor_middle_name">Middle name</string>
+    <string name="rich_editor_preferred_name">Preferred name</string>
+    <string name="rich_editor_email">Email</string>
+    <string name="rich_editor_phone">Phone</string>
+    <string name="rich_editor_company">Company</string>
+    <string name="rich_editor_job_title">Job title</string>
+    <string name="rich_editor_addresses">Addresses</string>
+    <string name="rich_editor_address_label">Address label</string>
+    <string name="rich_editor_street">Street</string>
+    <string name="rich_editor_apartment">Apartment / suite</string>
+    <string name="rich_editor_city">City</string>
+    <string name="rich_editor_state_region">State / region</string>
+    <string name="rich_editor_postal_code">Postal code</string>
+    <string name="rich_editor_country_code">Country code (2 letters)</string>
+    <string name="rich_editor_remove_address">Remove address</string>
+    <string name="rich_editor_add_address">Add address</string>
+    <string name="rich_editor_choose_folder">Choose a folder</string>
+    <string name="rich_editor_could_not_save">Could not save changes</string>
+    <string name="rich_editor_collections_hint">Collections add nested folders, tags and rich fields. An encrypted safety copy is saved before enabling them. Older clients will need an update before they can sync edits.</string>
+    <string name="rich_editor_enable_collections">Enable collections</string>
+    <string name="rich_editor_new_folder">New folder</string>
+    <string name="rich_editor_new_tag">New tag</string>
+    <string name="rich_editor_no_folders">No folders yet.</string>
+    <string name="rich_editor_no_tags">No tags yet.</string>
+    <string name="rich_editor_edit_folder">Edit folder</string>
+    <string name="rich_editor_edit_tag">Edit tag</string>
+    <string name="rich_editor_name">Name</string>
+    <string name="rich_editor_parent_folder">Parent folder</string>
+    <string name="rich_editor_top_level">Top level</string>
+    <string name="rich_editor_delete_folder_hint">Deleting this folder keeps its items in the vault.</string>
+    <string name="rich_editor_delete_tag_hint">Deleting this tag keeps its items in the vault.</string>
+    <string name="rich_editor_delete_folder">Delete folder</string>
+    <string name="rich_editor_delete_tag">Delete tag</string>
+
+    <!-- Add item -->
+    <string name="add_item_sheet_create_title">Something worth keeping.</string>
+    <string name="add_item_sheet_edit_title">Edit item</string>
+    <string name="add_item_type_login">Login</string>
+    <string name="add_item_type_card">Card</string>
+    <string name="add_item_type_note">Note</string>
+    <string name="add_item_type_identity">Identity</string>
+    <string name="add_item_type_passkey">Passkey</string>
+    <string name="add_item_type_file">File</string>
+    <string name="add_item_type_breach">Breach</string>
+    <string name="add_item_field_name">Name</string>
+    <string name="add_item_placeholder_name">Give it a name</string>
+    <string name="add_item_field_username">Username</string>
+    <string name="add_item_placeholder_username">name@example.test</string>
+    <string name="add_item_field_password">Password</string>
+    <string name="add_item_placeholder_password">A strong password</string>
+    <string name="add_item_generate_password">Generate password</string>
+    <string name="add_item_field_website">Website</string>
+    <string name="add_item_placeholder_website">https://example.test</string>
+    <string name="add_item_fewer_options">Fewer options</string>
+    <string name="add_item_authenticator_notes">Authenticator &amp; notes</string>
+    <string name="add_item_field_totp_secret">TOTP secret</string>
+    <string name="add_item_placeholder_totp_secret">Base32 secret or otpauth:// URL</string>
+    <string name="add_item_scan_totp_qr">Scan TOTP QR</string>
+    <string name="add_item_qr_scan_main_app">QR scanning is available in the main app.</string>
+    <string name="add_item_scan_totp_qr_code">Scan TOTP QR code</string>
+    <string name="add_item_scan_cancelled">Scan cancelled</string>
+    <string name="add_item_totp_qr_scanned">TOTP QR scanned</string>
+    <string name="add_item_unsupported_qr">Unsupported QR code</string>
+    <string name="add_item_placeholder_notes_readonly">Only you can read these.</string>
+    <string name="add_item_field_cardholder">Cardholder</string>
+    <string name="add_item_placeholder_cardholder">Name on the card</string>
+    <string name="add_item_field_card_number">Card number</string>
+    <string name="add_item_placeholder_card_number">0000 0000 0000 0000</string>
+    <string name="add_item_field_expires">Expires</string>
+    <string name="add_item_placeholder_expiry">MM/YY</string>
+    <string name="add_item_field_cvv">CVV</string>
+    <string name="add_item_field_pin">PIN</string>
+    <string name="add_item_field_first_name">First name</string>
+    <string name="add_item_field_last_name">Last name</string>
+    <string name="add_item_field_identity_number">Identity number</string>
+    <string name="add_item_field_notes">Notes</string>
+    <string name="add_item_placeholder_notes_encrypted">Write anything. It stays encrypted.</string>
+    <string name="add_item_button_read_only">Read-only: edit on desktop</string>
+    <string name="add_item_button_add">Add to vault</string>
+    <string name="add_item_button_save_changes">Save changes</string>
+    <string name="add_item_default_name_untitled">Untitled</string>
+    <string name="add_item_default_name_card">Card</string>
+    <string name="add_item_default_name_note">Note</string>
+    <string name="add_item_default_name_identity">Identity</string>
+    <string name="add_item_error_save">Could not save item</string>
+    <string name="add_item_sheet_generate_password">Generate a password</string>
+    <string name="add_item_use_password">Use this password</string>
+
+    <!-- Item detail -->
+    <string name="item_type_login">Login</string>
+    <string name="item_type_card">Card</string>
+    <string name="item_type_note">Note</string>
+    <string name="item_type_identity">Identity</string>
+    <string name="item_type_passkey">Passkey</string>
+    <string name="item_type_file">File</string>
+    <string name="item_type_breach">Breach</string>
+    <string name="item_back_head">VAULT / %1$s</string>
+    <string name="item_delete">Delete item</string>
+    <string name="item_remove_favourite">Remove from favourites</string>
+    <string name="item_add_favourite">Add to favourites</string>
+    <string name="item_updated">%1$s · Updated %2$s</string>
+    <string name="item_today">today</string>
+    <string name="item_yesterday">yesterday</string>
+    <plurals name="item_days_ago">
+        <item quantity="one">%d days ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <plurals name="item_months_ago">
+        <item quantity="one">%d months ago</item>
+        <item quantity="other">%d months ago</item>
+    </plurals>
+    <plurals name="item_years_ago">
+        <item quantity="one">%d years ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
+    <plurals name="item_copied_clears_in_seconds">
+        <item quantity="one">%1$s copied. Clears in %2$d seconds.</item>
+        <item quantity="other">%1$s copied. Clears in %2$d seconds.</item>
+    </plurals>
+    <string name="item_autofill_in_apps">Autofill in apps</string>
+    <string name="item_field_username">Username</string>
+    <string name="item_field_password">Password</string>
+    <string name="item_copy_authenticator_code">Authenticator code</string>
+    <string name="item_field_website">Website</string>
+    <string name="item_field_first_name">First name</string>
+    <string name="item_field_last_name">Last name</string>
+    <string name="item_field_identity_number">Identity number</string>
+    <string name="item_field_card_number">Card number</string>
+    <string name="item_field_cardholder">Cardholder</string>
+    <string name="item_field_expires">Expires</string>
+    <string name="item_copy_expiry">Expiry</string>
+    <string name="item_field_security_code">Security code</string>
+    <string name="item_field_pin">PIN</string>
+    <string name="item_field_note">Note</string>
+    <string name="item_field_account">Account</string>
+    <string name="item_passkey_key_on_device">This passkey\'s key stays on the device that created it.</string>
+    <string name="item_passkey_sign_in">Sign in with a fingerprint or your device unlock.</string>
+    <string name="item_field_folder">Folder</string>
+    <string name="item_unfiled">Unfiled</string>
+    <string name="item_field_tags">Tags</string>
+    <string name="item_unsupported_field">%1$s · Unsupported field, preserved read-only</string>
+    <string name="item_boolean_on">On</string>
+    <string name="item_boolean_off">Off</string>
+    <string name="item_additional_website">Additional website · %1$s</string>
+    <string name="item_copy_additional_website">Additional website</string>
+    <string name="item_field_middle_name">Middle name</string>
+    <string name="item_field_preferred_name">Preferred name</string>
+    <string name="item_field_email">Email</string>
+    <string name="item_field_phone">Phone</string>
+    <string name="item_field_company">Company</string>
+    <string name="item_field_job_title">Job title</string>
+    <string name="item_address_fallback">Address</string>
+    <string name="item_field_notes">Notes</string>
+    <string name="item_edit">Edit item</string>
+    <string name="item_share">Share item</string>
+    <string name="item_delete_permanently">Delete item permanently</string>
+    <string name="item_encrypted_keys">Encrypted · Only you hold the keys</string>
+    <string name="item_delete_confirm_title">Delete %1$s?</string>
+    <string name="item_delete_confirm_body">This permanently removes the item from your vault.</string>
+    <string name="item_keep">Keep item</string>
+
+    <!-- Sharing -->
+    <string name="sharing_error_load">Failed to load shares</string>
+    <string name="sharing_error_send">Share failed</string>
+    <string name="sharing_title">Sharing</string>
+    <string name="sharing_tab_received">Received</string>
+    <string name="sharing_tab_sent">Sent</string>
+    <string name="sharing_share_item">Share an item</string>
+    <string name="sharing_add_item_hint">Add an item to your vault before sharing.</string>
+    <string name="sharing_to">To: %1$s</string>
+    <string name="sharing_from">From: %1$s</string>
+    <string name="sharing_accept">Accept</string>
+    <string name="sharing_decline">Decline</string>
+    <string name="sharing_revoke_access">Revoke access</string>
+    <string name="sharing_item_fallback">item</string>
+    <string name="sharing_choose_item">Choose an item</string>
+    <string name="sharing_no_items_found">No items found</string>
+    <string name="sharing_type_login">Login</string>
+    <string name="sharing_type_card">Card</string>
+    <string name="sharing_type_note">Note</string>
+    <string name="sharing_type_passkey">Passkey</string>
+    <string name="sharing_type_item">Item</string>
+
+    <!-- Share sheet -->
+    <string name="sheets_share_title">Share %1$s</string>
+    <string name="sheets_user_tab">VELA user</string>
+    <string name="sheets_link_tab">Share link</string>
+    <string name="sheets_recipient_user_id">Recipient user ID</string>
+    <string name="sheets_recipient_email">Recipient email</string>
+    <string name="sheets_recipient_user_placeholder">VELA user ID</string>
+    <string name="sheets_recipient_email_placeholder">name@example.com</string>
+    <string name="sheets_access">Access</string>
+    <string name="sheets_view_only">View only</string>
+    <string name="sheets_can_edit">Can edit</string>
+    <string name="sheets_encrypted_copy_hint">They\'ll get an encrypted copy. You can revoke access at any time.</string>
+    <string name="sheets_expires_after">Expires after</string>
+    <string name="sheets_expiry_1_hour">1 hour</string>
+    <string name="sheets_expiry_1_day">1 day</string>
+    <string name="sheets_expiry_7_days">7 days</string>
+    <string name="sheets_require_passphrase">Require a passphrase</string>
+    <string name="sheets_delete_after_first_view">Delete after the first view</string>
+    <string name="sheets_link_warning">Anyone with the link can open it until it expires or you revoke it.</string>
+    <string name="sheets_sending">Sending…</string>
+    <string name="sheets_send_securely">Send securely</string>
+    <string name="sheets_create_link">Create link</string>
+
+    <!-- Sync errors -->
+    <string name="sync_error_unlock_before_sync">Unlock VELA before syncing</string>
+    <string name="sync_error_configure_server_before_sync">Configure server URL before syncing</string>
+    <string name="sync_error_no_unlocked_key">No unlocked vault key</string>
+    <string name="sync_error_sync_failed">Sync failed</string>
+    <string name="sync_error_unlock_before_resolve">Unlock VELA before resolving conflict</string>
+    <string name="sync_error_configure_server_before_resolve">Configure server URL before resolving conflict</string>
+    <string name="sync_error_no_recognized_chunk">Server has no recognized vault data chunk</string>
+    <string name="sync_error_conflict_resolution_failed">Conflict resolution failed</string>
+    <string name="sync_conflict_no_merge">Server has no recognized vault data chunk. Cross-platform merge is not enabled yet; refusing to upload.</string>
+
+    <!-- Breach check service -->
+    <string name="breach_service_password_appears">This password appears %1$d times in breached password databases.</string>
+    <string name="breach_service_password_not_found">This password has not been found in known breaches.</string>
+    <string name="breach_service_hibp_api_key">HaveIBeenPwned email checks require an API key on this endpoint</string>
+    <string name="breach_service_hibp_http_error">HIBP API error: HTTP %1$d</string>
+    <string name="breach_service_pwned_http_error">Pwned Passwords API error: HTTP %1$d</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_english" translatable="false">English</string>
+    <string name="settings_language_french" translatable="false">Français</string>
+    <string name="import_summary_with_source">%1$s: %2$s</string>
+    <string name="import_summary_unsupported">%1$s · unsupported: %2$s</string>
+    <plurals name="import_summary_added">
+        <item quantity="one">%1$d item imported</item>
+        <item quantity="other">%1$d items imported</item>
+    </plurals>
+    <plurals name="import_summary_duplicates">
+        <item quantity="one">%1$d already in vault</item>
+        <item quantity="other">%1$d already in vault</item>
+    </plurals>
+    <plurals name="import_summary_preserved">
+        <item quantity="one">%1$d with folders/tags/fields</item>
+        <item quantity="other">%1$d with folders/tags/fields</item>
+    </plurals>
+    <plurals name="import_summary_converted">
+        <item quantity="one">%1$d converted to a note</item>
+        <item quantity="other">%1$d converted to notes</item>
+    </plurals>
+    <plurals name="import_summary_skipped">
+        <item quantity="one">%1$d item type skipped</item>
+        <item quantity="other">%1$d item types skipped</item>
+    </plurals>
 </resources>

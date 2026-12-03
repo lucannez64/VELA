@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import TrustedContactRecovery from './TrustedContactRecovery';
 import { unwrapPublicKeyOptions, decodeCreationOptions, credentialToJSON } from '../lib/webauthn';
+import { t } from '../i18n';
 
 interface RecoveryStatus {
   cloud_backup_delivered: boolean;
@@ -56,7 +57,7 @@ export default function RecoverySettings() {
   if (loadError) {
     return (
       <div className="bg-surface-container rounded-xl p-6">
-        <p className="text-sm text-on-surface-variant">Recovery status unavailable: {loadError}</p>
+        <p className="text-sm text-on-surface-variant">{t('recoverySettings.unavailable', { error: loadError })}</p>
       </div>
     );
   }
@@ -74,25 +75,25 @@ export default function RecoverySettings() {
       key: 'cloudBackup',
       done: status.cloud_backup_delivered,
       icon: 'cloud_upload',
-      title: 'Cloud backup',
-      doneLabel: 'Share uploaded via rclone',
-      todoLabel: 'Upload a recovery share via rclone',
+      title: t('recoverySettings.cloudBackup'),
+      doneLabel: t('recoverySettings.cloudDone'),
+      todoLabel: t('recoverySettings.cloudTodo'),
     },
     {
       key: 'securityKey',
       done: status.security_key_delivered,
       icon: 'key',
-      title: 'Security key',
-      doneLabel: 'Recovery passkey registered',
-      todoLabel: 'Register a passkey to gate the server share',
+      title: t('recoverySettings.securityKey'),
+      doneLabel: t('recoverySettings.securityDone'),
+      todoLabel: t('recoverySettings.securityTodo'),
     },
     {
       key: 'trustedContact',
       done: status.trusted_contact_acknowledged,
       icon: 'person_add',
-      title: 'Trusted contact',
-      doneLabel: 'Share handed to your contact',
-      todoLabel: 'Give a share to someone you trust',
+      title: t('recoverySettings.trustedContact'),
+      doneLabel: t('recoverySettings.trustedDone'),
+      todoLabel: t('recoverySettings.trustedTodo'),
     },
   ] as const;
 
@@ -136,7 +137,7 @@ export default function RecoverySettings() {
       if (remotes.length > 0) setSelectedRemote(remotes[0]);
     } catch (e) {
       setCloudRemotes([]);
-      setCloudBackupError(e instanceof Error ? e.message : 'Could not list rclone remotes');
+      setCloudBackupError(e instanceof Error ? e.message : t('recoverySettings.listRemotesFailed'));
     } finally {
       setIsLoadingRemotes(false);
     }
@@ -151,7 +152,7 @@ export default function RecoverySettings() {
       setShowCloudBackupPicker(false);
       await loadStatus();
     } catch (e) {
-      setCloudBackupError(e instanceof Error ? e.message : 'Cloud backup upload failed');
+      setCloudBackupError(e instanceof Error ? e.message : t('recoverySettings.cloudUploadFailed'));
     } finally {
       setIsSettingUpCloudBackup(false);
     }
@@ -159,7 +160,7 @@ export default function RecoverySettings() {
 
   const handleSecurityKeySetup = async () => {
     if (!navigator.credentials?.create) {
-      setSecurityKeyError('WebAuthn is not available in this WebView.');
+      setSecurityKeyError(t('common.webauthnUnavailable'));
       return;
     }
     setSecurityKeyError('');
@@ -171,7 +172,7 @@ export default function RecoverySettings() {
         publicKey: decodeCreationOptions(publicKey),
       });
       if (!credential) {
-        throw new Error('No credential was created');
+        throw new Error(t('recoverySettings.noCredential'));
       }
       const registered = await invoke<boolean>('finish_recovery_webauthn_registration', {
         credential: credentialToJSON(credential as PublicKeyCredential),
@@ -180,7 +181,7 @@ export default function RecoverySettings() {
         await loadStatus();
       }
     } catch (e) {
-      setSecurityKeyError(e instanceof Error ? e.message : 'Security key setup failed');
+      setSecurityKeyError(e instanceof Error ? e.message : t('recoverySettings.securitySetupFailed'));
     } finally {
       setIsSettingUpSecurityKey(false);
     }
@@ -216,17 +217,17 @@ export default function RecoverySettings() {
             <div>
               <label className="font-body font-medium text-on-surface">
                 {configured
-                  ? 'Recovery is configured'
+                  ? t('recoverySettings.statusConfigured')
                   : status.setup_in_progress
-                    ? 'Recovery setup in progress'
-                    : 'Recovery not configured'}
+                    ? t('recoverySettings.statusInProgress')
+                    : t('recoverySettings.statusNotConfigured')}
               </label>
               <p className="text-sm text-on-surface-variant">
                 {configured
-                  ? `${completedCount} of 3 methods active — any 2 can restore your vault`
+                  ? t('recoverySettings.summaryConfigured', { count: completedCount })
                   : status.setup_in_progress
-                    ? 'Finish configuring at least 2 methods'
-                    : 'Set up at least 2 methods to restore your vault if all devices are lost'}
+                    ? t('recoverySettings.summaryInProgress')
+                    : t('recoverySettings.summaryNotConfigured')}
               </p>
             </div>
           </div>
@@ -234,7 +235,7 @@ export default function RecoverySettings() {
             onClick={handleStartEditing}
             className="px-4 py-2 bg-surface-container-highest rounded-lg text-on-surface hover:bg-surface-bright transition-colors"
           >
-            {status.setup_in_progress ? 'Continue setup' : configured ? 'Reconfigure' : 'Set up recovery'}
+            {status.setup_in_progress ? t('recoverySettings.continueSetup') : configured ? t('recoverySettings.reconfigure') : t('recoverySettings.setUpRecovery')}
           </button>
         </div>
 
@@ -246,7 +247,7 @@ export default function RecoverySettings() {
               </span>
               <span className="text-sm text-on-surface">{method.title}</span>
               <span className="text-sm text-on-surface-variant ml-auto">
-                {method.done ? method.doneLabel : 'Not set up'}
+                {method.done ? method.doneLabel : t('recoverySettings.notSetUp')}
               </span>
             </div>
           ))}
@@ -260,26 +261,23 @@ export default function RecoverySettings() {
             >
               <div className="flex items-center gap-3 mb-4">
                 <span className="material-symbols-outlined text-amber-500 text-2xl">warning</span>
-                <h2 className="font-headline text-2xl font-bold text-on-surface">Regenerate recovery shares?</h2>
+                <h2 className="font-headline text-2xl font-bold text-on-surface">{t('recoverySettings.regenTitle')}</h2>
               </div>
               <p className="text-on-surface-variant mb-6">
-                Changing recovery methods creates a fresh set of shares. Shares from your previous
-                setup can't be mixed with new ones, so you'll need to complete at least 2 methods
-                again — including re-sending a new share to your trusted contact if you use that
-                method. Your vault stays intact either way.
+                {t('recoverySettings.regenBody')}
               </p>
               <div className="flex gap-4">
                 <button
                   onClick={() => setShowRegenWarning(false)}
                   className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   onClick={confirmRegenerate}
                   className="flex-1 py-3 bg-primary text-on-primary rounded-xl font-bold hover:opacity-90 transition-opacity"
                 >
-                  Reconfigure
+                  {t('recoverySettings.reconfigure')}
                 </button>
               </div>
             </div>
@@ -293,16 +291,16 @@ export default function RecoverySettings() {
     <div className="bg-surface-container rounded-xl p-6 space-y-4">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <label className="font-body font-medium text-on-surface">Recovery methods</label>
+          <label className="font-body font-medium text-on-surface">{t('recoverySettings.methodsTitle')}</label>
           <p className="text-sm text-on-surface-variant">
-            Complete at least 2 — any 2 shares can restore your vault
+            {t('recoverySettings.methodsHint')}
           </p>
         </div>
         <button
           onClick={() => { loadStatus(); setEditing(false); }}
           className="px-4 py-2 bg-surface-container-highest rounded-lg text-on-surface hover:bg-surface-bright transition-colors"
         >
-          Close
+          {t('common.close')}
         </button>
       </div>
 
@@ -313,9 +311,9 @@ export default function RecoverySettings() {
               {status.cloud_backup_delivered ? 'check_circle' : 'cloud_upload'}
             </span>
             <div>
-              <div className="font-body font-medium text-on-surface">Cloud backup</div>
+              <div className="font-body font-medium text-on-surface">{t('recoverySettings.cloudBackup')}</div>
               <div className="text-sm text-on-surface-variant">
-                {status.cloud_backup_delivered ? 'Share uploaded' : 'Upload a recovery share via rclone'}
+                {status.cloud_backup_delivered ? t('recoverySettings.shareUploaded') : t('recoverySettings.cloudTodo')}
               </div>
             </div>
           </div>
@@ -324,7 +322,7 @@ export default function RecoverySettings() {
               onClick={handleOpenCloudBackupPicker}
               className="px-4 py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors"
             >
-              Enable
+              {t('common.enable')}
             </button>
           )}
         </div>
@@ -332,11 +330,11 @@ export default function RecoverySettings() {
         {!status.cloud_backup_delivered && showCloudBackupPicker && (
           <div className="mt-4 pt-4 border-t border-outline-variant/20 space-y-3">
             {isLoadingRemotes ? (
-              <p className="text-sm text-on-surface-variant">Looking for configured rclone remotes...</p>
+              <p className="text-sm text-on-surface-variant">{t('recoverySettings.lookingRemotes')}</p>
             ) : cloudRemotes && cloudRemotes.length > 0 ? (
               <>
                 <label className="block text-xs font-label uppercase tracking-widest text-outline">
-                  Choose a remote
+                  {t('recoverySettings.chooseRemote')}
                 </label>
                 <select
                   value={selectedRemote}
@@ -352,30 +350,31 @@ export default function RecoverySettings() {
                     onClick={() => setShowCloudBackupPicker(false)}
                     className="flex-1 py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors"
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                   <button
                     onClick={handleConfirmCloudBackup}
                     disabled={isSettingUpCloudBackup}
                     className="flex-1 py-2 bg-primary text-on-primary rounded-lg text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
                   >
-                    {isSettingUpCloudBackup ? 'Uploading...' : 'Upload share'}
+                    {isSettingUpCloudBackup ? t('recoverySettings.uploading') : t('recoverySettings.uploadShare')}
                   </button>
                 </div>
               </>
             ) : (
               <>
                 <p className="text-sm text-on-surface-variant">
-                  No configured rclone remotes found. Install{' '}
-                  <span className="font-mono text-on-surface">rclone</span> and run{' '}
-                  <span className="font-mono text-on-surface">rclone config</span> to add one
-                  (Google Drive, S3, iCloud via WebDAV, etc.), then come back here.
+                  {t('recoverySettings.noRemotesBefore')}
+                  <span className="font-mono text-on-surface">rclone</span>
+                  {t('recoverySettings.noRemotesBetween')}
+                  <span className="font-mono text-on-surface">rclone config</span>
+                  {t('recoverySettings.noRemotesAfter')}
                 </p>
                 <button
                   onClick={() => setShowCloudBackupPicker(false)}
                   className="w-full py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors"
                 >
-                  Close
+                  {t('common.close')}
                 </button>
               </>
             )}
@@ -393,9 +392,9 @@ export default function RecoverySettings() {
               {status.security_key_delivered ? 'check_circle' : 'key'}
             </span>
             <div>
-              <div className="font-body font-medium text-on-surface">Security key</div>
+              <div className="font-body font-medium text-on-surface">{t('recoverySettings.securityKey')}</div>
               <div className="text-sm text-on-surface-variant">
-                {status.security_key_delivered ? 'Passkey registered' : 'Register a passkey to gate the server share'}
+                {status.security_key_delivered ? t('recoverySettings.passkeyRegistered') : t('recoverySettings.registerPasskey')}
               </div>
             </div>
           </div>
@@ -405,7 +404,7 @@ export default function RecoverySettings() {
               disabled={isSettingUpSecurityKey}
               className="px-4 py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors"
             >
-              {isSettingUpSecurityKey ? 'Waiting...' : 'Enable'}
+              {isSettingUpSecurityKey ? t('recoverySettings.waiting') : t('common.enable')}
             </button>
           )}
         </div>
@@ -421,9 +420,9 @@ export default function RecoverySettings() {
               {status.trusted_contact_acknowledged ? 'check_circle' : 'person_add'}
             </span>
             <div>
-              <div className="font-body font-medium text-on-surface">Trusted contact</div>
+              <div className="font-body font-medium text-on-surface">{t('recoverySettings.trustedContact')}</div>
               <div className="text-sm text-on-surface-variant">
-                {status.trusted_contact_acknowledged ? 'Share sent' : 'Give a share to someone you trust'}
+                {status.trusted_contact_acknowledged ? t('recoverySettings.shareSent') : t('recoverySettings.giveShare')}
               </div>
             </div>
           </div>
@@ -432,7 +431,7 @@ export default function RecoverySettings() {
               onClick={() => setShowTrustedContact(true)}
               className="px-4 py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors"
             >
-              Get my share
+              {t('recoverySettings.getMyShare')}
             </button>
           )}
         </div>
@@ -440,8 +439,8 @@ export default function RecoverySettings() {
 
       <div>
         <div className="flex justify-between text-sm text-on-surface-variant mb-2">
-          <span>Progress</span>
-          <span>{configured ? '2/2 complete' : `${requiredCount}/2 required`}</span>
+          <span>{t('recoverySettings.progress')}</span>
+          <span>{configured ? t('recoverySettings.complete') : t('recoverySettings.required', { count: requiredCount })}</span>
         </div>
         <div className="h-2 bg-surface-container-highest rounded-full overflow-hidden">
           <div
@@ -456,7 +455,7 @@ export default function RecoverySettings() {
         disabled={!configured || isFinalizing}
         className="w-full py-3 bg-gradient-to-r from-primary to-primary-dim text-on-primary font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {isFinalizing ? 'Finishing...' : 'Finish recovery setup'}
+        {isFinalizing ? t('recoverySettings.finishing') : t('recoverySettings.finish')}
       </button>
       {finalizeError && <p className="text-sm text-error">{finalizeError}</p>}
 

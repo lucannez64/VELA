@@ -8,9 +8,9 @@ enum VelaCoreFFI {
     static func richItems(_ request: [String: Any]) throws -> [String: Any] {
         let raw = json(request).withCString { consume(vela_ffi_rich_items_json($0)) }
         guard let data = raw.data(using: .utf8), let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not process richer-item data"])
+            throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Could not process richer-item data")])
         }
-        if let error = result["error"] as? String { throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: error]) }
+        if let error = result["error"] as? String { throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: CoreMessages.localize(error)]) }
         return result
     }
 
@@ -19,9 +19,9 @@ enum VelaCoreFFI {
     static func parseImport(_ request: [String: Any]) throws -> [String: Any] {
         let raw = json(request).withCString { consume(vela_ffi_parse_import_json($0)) }
         guard let data = raw.data(using: .utf8), let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not parse the import file"])
+            throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Could not parse the import file")])
         }
-        if let error = result["error"] as? String { throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: error]) }
+        if let error = result["error"] as? String { throw NSError(domain: "VELA", code: 1, userInfo: [NSLocalizedDescriptionKey: CoreMessages.localize(error)]) }
         return result
     }
 
@@ -449,7 +449,7 @@ enum VelaCoreFFI {
             throw AdmissionError.refused("empty admission response")
         }
         if let error = object["error"] as? String {
-            throw AdmissionError.refused(error)
+            throw AdmissionError.refused(CoreMessages.localize(error))
         }
         guard let vaultJSON = object["vault_json"] as? String,
               let clock = object["lamport_clock"] as? NSNumber else {

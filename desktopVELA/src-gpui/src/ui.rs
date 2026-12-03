@@ -77,8 +77,18 @@ pub fn button(
         .cursor_pointer()
         .text_center()
         .whitespace_normal()
-        .when(p.instrument, |el| el.rounded_full().py(px(10.)).text_size(px(13.)).font_weight(gpui::FontWeight::MEDIUM)
-            .border_1().border_color(if primary { p.primary } else { p.outline_variant }))
+        .when(p.instrument, |el| {
+            el.rounded_full()
+                .py(px(10.))
+                .text_size(px(13.))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .border_1()
+                .border_color(if primary {
+                    p.primary
+                } else {
+                    p.outline_variant
+                })
+        })
         .child(label.into())
 }
 
@@ -107,7 +117,11 @@ pub fn form_label(label: &str, p: &Palette) -> Div {
         .font_family(fonts::LABEL)
         .text_xs()
         .text_color(p.outline)
-        .when(p.instrument, |el| el.font_family(fonts::MONO).text_size(px(10.)).text_color(p.on_surface_variant))
+        .when(p.instrument, |el| {
+            el.font_family(fonts::MONO)
+                .text_size(px(10.))
+                .text_color(p.on_surface_variant)
+        })
 }
 pub fn labeled_field(p: &Palette, label: &str, field: impl IntoElement) -> Div {
     div()
@@ -138,7 +152,13 @@ pub fn text_field(
         .min_h_auto()
         .whitespace_nowrap()
         .overflow_x_scroll()
-        .when(p.instrument, |el| el.rounded(px(14.)).border_1().border_color(p.outline_variant).text_size(px(14.)).font_family(fonts::BODY))
+        .when(p.instrument, |el| {
+            el.rounded(px(14.))
+                .border_1()
+                .border_color(p.outline_variant)
+                .text_size(px(14.))
+                .font_family(fonts::BODY)
+        })
 }
 
 /// A selector is a form field, so it shares input typography, shape and fill.

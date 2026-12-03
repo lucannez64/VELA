@@ -73,9 +73,9 @@ enum CustomFieldKind: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .text: return "Text"
-        case .concealed: return "Hidden"
-        case .boolean: return "Switch"
+        case .text: return String(localized: "Text")
+        case .concealed: return String(localized: "Hidden")
+        case .boolean: return String(localized: "Switch")
         }
     }
 }
@@ -127,9 +127,9 @@ struct CustomFieldDraft: Identifiable, Equatable {
     /// Displayed value (detail screen).
     var displayValue: String {
         switch kind {
-        case .boolean: return flag ? "On" : "Off"
+        case .boolean: return flag ? String(localized: "On") : String(localized: "Off")
         case .text, .concealed: return text
-        case .none: return "Unsupported field, kept as is"
+        case .none: return String(localized: "Unsupported field, kept as is")
         }
     }
 }
@@ -137,7 +137,7 @@ struct CustomFieldDraft: Identifiable, Equatable {
 enum URLMatchMode: String, CaseIterable {
     case origin, exact
 
-    var title: String { self == .origin ? "Whole site" : "Exact address" }
+    var title: String { self == .origin ? String(localized: "Whole site") : String(localized: "Exact address") }
 }
 
 struct AdditionalURLDraft: Identifiable, Equatable {

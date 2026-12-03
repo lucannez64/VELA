@@ -12,7 +12,7 @@
 //! the modal (the search box was added after a real vault with 200+ items
 //! made an unsearchable scroll list genuinely unusable).
 
-#[path="sharing_instrument.rs"]
+#[path = "sharing_instrument.rs"]
 mod instrument_view;
 
 use std::sync::Arc;
@@ -34,6 +34,7 @@ use vela_desktop_core::AppState;
 use crate::animation;
 use crate::background::GuardedSpawn;
 use crate::fonts;
+use crate::i18n::{lang, t as tr, tf, Key, Lang};
 use crate::icon::icon;
 use crate::theme::Palette;
 
@@ -75,14 +76,20 @@ impl SharingScreen {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
             .detach();
-        let demo=cx.has_global::<crate::demo::DemoMode>();
-        if !demo { Self::load(&app_state, cx); }
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
+            .detach();
+        let demo = cx.has_global::<crate::demo::DemoMode>();
+        if !demo {
+            Self::load(&app_state, cx);
+        }
         // The preview has no pulse ticker: edits must invalidate the picker
         // and recipient action immediately, including paste and IME input.
         let recipient_state = cx.new(|cx| EditableTextState::new(StringStorage::default(), cx));
         let share_search_state = cx.new(|cx| EditableTextState::new(StringStorage::default(), cx));
-        cx.observe(&recipient_state, |_, _, cx| cx.notify()).detach();
-        cx.observe(&share_search_state, |_, _, cx| cx.notify()).detach();
+        cx.observe(&recipient_state, |_, _, cx| cx.notify())
+            .detach();
+        cx.observe(&share_search_state, |_, _, cx| cx.notify())
+            .detach();
 
         Self {
             app_state,
@@ -90,7 +97,11 @@ impl SharingScreen {
             confirm_revoke: None,
             links: demo.then(Vec::new),
             error: None,
-            tab: if crate::instrument::is_instrument(cx) {Tab::Links} else {Tab::Received},
+            tab: if crate::instrument::is_instrument(cx) {
+                Tab::Links
+            } else {
+                Tab::Received
+            },
             show_share_modal: false,
             show_link_modal: false,
             shareable_items: Vec::new(),
@@ -109,7 +120,11 @@ impl SharingScreen {
             link_copied: false,
             action_error: None,
             sending: false,
-            _pulse_task: if crate::instrument::is_instrument(cx){Task::ready(())}else{animation::spawn_pulse_ticker(cx)},
+            _pulse_task: if crate::instrument::is_instrument(cx) {
+                Task::ready(())
+            } else {
+                animation::spawn_pulse_ticker(cx)
+            },
         }
     }
 
@@ -125,8 +140,10 @@ impl SharingScreen {
             this.update(cx, |this, cx| {
                 match result {
                     Ok(Ok(shares)) => this.shares = Some(shares),
-                    Ok(Err(e)) => this.error = Some(e.into()),
-                    Err(e) => this.error = Some(format!("Task failed: {e}").into()),
+                    Ok(Err(e)) => this.error = Some(crate::core_messages::localize(&e).into()),
+                    Err(e) => {
+                        this.error = Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 this.links = list_share_links(&this.app_state).ok();
                 cx.notify();
@@ -156,7 +173,7 @@ impl SharingScreen {
                     get_items(&app_state)
                 })
                 .await
-                .unwrap_or_else(|| Err("Loading the vault failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(tr(Key::ErrorLoadVault).to_string()));
             if let Ok(items) = items {
                 this.update(cx, |this, cx| {
                     this.shareable_items = items.into_iter().filter(|i| !i.shared()).collect();
@@ -174,7 +191,7 @@ impl SharingScreen {
             return;
         }
         let Some(item_id) = self.selected_item_id.clone() else {
-            self.action_error = Some("Select an item".into());
+            self.action_error = Some(tr(Key::SelectItem).into());
             cx.notify();
             return;
         };
@@ -217,9 +234,18 @@ impl SharingScreen {
                         this.links = list_share_links(&this.app_state).ok();
                     }
                     Ok(Err(e)) => {
-                        this.action_error = Some(format!("Failed to create link: {e}").into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedCreateLink,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
-                    Err(e) => this.action_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.action_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -239,9 +265,18 @@ impl SharingScreen {
                 match result {
                     Ok(Ok(())) => this.links = list_share_links(&this.app_state).ok(),
                     Ok(Err(e)) => {
-                        this.action_error = Some(format!("Failed to revoke link: {e}").into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedRevokeLink,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
-                    Err(e) => this.action_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.action_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -264,9 +299,18 @@ impl SharingScreen {
                         Self::load(&app_state, cx);
                     }
                     Ok(Err(e)) => {
-                        this.action_error = Some(format!("Failed to accept share: {e}").into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedAcceptShare,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
-                    Err(e) => this.action_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.action_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -289,9 +333,18 @@ impl SharingScreen {
                         Self::load(&app_state, cx);
                     }
                     Ok(Err(e)) => {
-                        this.action_error = Some(format!("Failed to decline share: {e}").into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedDeclineShare,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
-                    Err(e) => this.action_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.action_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -314,9 +367,18 @@ impl SharingScreen {
                         Self::load(&app_state, cx);
                     }
                     Ok(Err(e)) => {
-                        this.action_error = Some(format!("Failed to remove share: {e}").into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedRemoveShare,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
-                    Err(e) => this.action_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.action_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -334,7 +396,7 @@ impl SharingScreen {
         };
         let recipient = self.recipient_state.read(cx).as_str().trim().to_string();
         if recipient.is_empty() {
-            self.action_error = Some("Recipient user ID is required".into());
+            self.action_error = Some(tr(Key::RecipientRequired).into());
             cx.notify();
             return;
         }
@@ -359,9 +421,18 @@ impl SharingScreen {
                         Self::load(&app_state, cx);
                     }
                     Ok(Err(e)) => {
-                        this.action_error = Some(format!("Failed to send share: {e}").into())
+                        this.action_error = Some(
+                            tf(
+                                Key::FailedSendShare,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
-                    Err(e) => this.action_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.action_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -405,7 +476,7 @@ impl SharingScreen {
                     get_items(&app_state)
                 })
                 .await
-                .unwrap_or_else(|| Err("Loading the vault failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(tr(Key::ErrorLoadVault).to_string()));
             if let Ok(items) = items {
                 this.update(cx, |this, cx| {
                     this.shareable_items = items.into_iter().filter(|i| !i.shared()).collect();
@@ -461,7 +532,9 @@ impl Render for SharingScreen {
         div()
             .relative()
             .size_full()
-            .child(if crate::instrument::is_instrument(cx) { self.render_instrument(window,cx) } else {
+            .child(if crate::instrument::is_instrument(cx) {
+                self.render_instrument(window, cx)
+            } else {
                 div()
                     .id("sharing-scroll")
                     .size_full()
@@ -488,12 +561,12 @@ impl Render for SharingScreen {
                                             .font_weight(gpui::FontWeight::BOLD)
                                             .text_3xl()
                                             .text_color(palette.on_surface)
-                                            .child("Sharing"),
+                                            .child(tr(Key::NavSharing)),
                                     )
                                     .child(
-                                        div().text_color(palette.on_surface_variant).child(
-                                            "Securely share vault items with other VELA users",
-                                        ),
+                                        div()
+                                            .text_color(palette.on_surface_variant)
+                                            .child(tr(Key::SharingClassicSubtitle)),
                                     ),
                             )
                             .child({
@@ -521,7 +594,7 @@ impl Render for SharingScreen {
                                     .font_weight(gpui::FontWeight::BOLD)
                                     .cursor_pointer()
                                     .child(icon("share", px(18.), palette.on_primary))
-                                    .child("Share item")
+                                    .child(tr(Key::ShareItem))
                                     .on_hover(move |is_hovered, _, cx| {
                                         hover_t.update(cx, |v, cx| {
                                             *v = *is_hovered as u8 as f32;
@@ -543,7 +616,7 @@ impl Render for SharingScreen {
                             .my_6()
                             .child(tab_button(
                                 &palette,
-                                "Received",
+                                tr(Key::ShareReceived),
                                 tab == Tab::Received,
                                 window,
                                 cx,
@@ -554,7 +627,7 @@ impl Render for SharingScreen {
                             ))
                             .child(tab_button(
                                 &palette,
-                                "Sent",
+                                tr(Key::ShareSent),
                                 tab == Tab::Sent,
                                 window,
                                 cx,
@@ -565,7 +638,7 @@ impl Render for SharingScreen {
                             ))
                             .child(tab_button(
                                 &palette,
-                                "Links",
+                                tr(Key::ShareLinks),
                                 tab == Tab::Links,
                                 window,
                                 cx,
@@ -579,9 +652,9 @@ impl Render for SharingScreen {
                         link_section(&palette, self, window, cx).into_any_element()
                     } else {
                         let label = match tab {
-                            Tab::Received => "Received",
-                            Tab::Sent => "Sent",
-                            Tab::Links => "Links",
+                            Tab::Received => tr(Key::ShareReceived),
+                            Tab::Sent => tr(Key::ShareSent),
+                            Tab::Links => tr(Key::ShareLinks),
                         };
                         let mut section = div().flex().flex_col().child(
                             fonts::tracked_text(label, px(12.), 0.1)
@@ -616,7 +689,8 @@ impl Render for SharingScreen {
                     })
                     .when_some(self.error.clone(), |el, error| {
                         el.child(div().text_sm().text_color(palette.error).child(error))
-                    }).into_any_element()
+                    })
+                    .into_any_element()
             })
             .when(self.show_share_modal, |el| {
                 el.child(share_modal(&palette, self, window, cx))
@@ -682,9 +756,9 @@ fn tab_button(
 
 fn empty_state(palette: &Palette, tab: Tab) -> impl IntoElement {
     let (icon_name, text) = match tab {
-        Tab::Received => ("inbox", "No items shared with you yet"),
-        Tab::Sent => ("send", "You haven't shared any items yet"),
-        Tab::Links => ("link_off", "No active share links"),
+        Tab::Received => ("inbox", tr(Key::NoReceivedItems)),
+        Tab::Sent => ("send", tr(Key::NoSharedItems)),
+        Tab::Links => ("link_off", tr(Key::NoActiveLinks)),
     };
     div()
         .flex()
@@ -734,7 +808,14 @@ fn received_row(
     cx: &mut Context<SharingScreen>,
 ) -> impl IntoElement {
     let icon_name = type_icon_name(&share.item_type);
-    let date = share.shared_at.format("%b %-d").to_string();
+    let date = share
+        .shared_at
+        .format(if matches!(lang(), Lang::Fr) {
+            "%d/%m"
+        } else {
+            "%b %-d"
+        })
+        .to_string();
     let name = share.item_name.clone();
     let from = share.from.clone();
     let id = share.id.clone();
@@ -775,7 +856,7 @@ fn received_row(
                         .bg(decline_bg)
                         .text_sm()
                         .cursor_pointer()
-                        .child("Decline")
+                        .child(tr(Key::Decline))
                         .on_hover(move |is_hovered, _, cx| {
                             decline_hover.update(cx, |v, cx| {
                                 *v = *is_hovered as u8 as f32;
@@ -800,7 +881,7 @@ fn received_row(
                         .font_weight(gpui::FontWeight::MEDIUM)
                         .text_sm()
                         .cursor_pointer()
-                        .child("Accept")
+                        .child(tr(Key::Accept))
                         .on_hover(move |is_hovered, _, cx| {
                             accept_hover.update(cx, |v, cx| {
                                 *v = *is_hovered as u8 as f32;
@@ -848,7 +929,11 @@ fn received_row(
                         } else {
                             palette.on_surface_variant
                         })
-                        .child(if accepted { "Accepted" } else { "Declined" }),
+                        .child(if accepted {
+                            tr(Key::ShareAccepted)
+                        } else {
+                            tr(Key::ShareDeclined)
+                        }),
                 )
                 .child(
                     div()
@@ -896,7 +981,7 @@ fn received_row(
                             div()
                                 .text_sm()
                                 .text_color(palette.on_surface_variant)
-                                .child(format!("From: {from} · {date}")),
+                                .child(tf(Key::FromWithDate, &[("from", &from), ("date", &date)])),
                         ),
                 ),
         )
@@ -910,7 +995,14 @@ fn sent_row(
     cx: &mut Context<SharingScreen>,
 ) -> impl IntoElement {
     let icon_name = type_icon_name(&share.item_type);
-    let date = share.shared_at.format("%b %-d").to_string();
+    let date = share
+        .shared_at
+        .format(if matches!(lang(), Lang::Fr) {
+            "%d/%m"
+        } else {
+            "%b %-d"
+        })
+        .to_string();
     let name = share.item_name.clone();
     let to = share.to.clone().unwrap_or_default();
     let id = share.id.clone();
@@ -974,7 +1066,7 @@ fn sent_row(
                 .text_sm()
                 .text_color(palette.error)
                 .cursor_pointer()
-                .child("Revoke access")
+                .child(tr(Key::RevokeAccess))
                 .on_hover(move |is_hovered, _, cx| {
                     hover_t.update(cx, |v, cx| {
                         *v = *is_hovered as u8 as f32;
@@ -1009,7 +1101,7 @@ fn link_section(
                 .items_center()
                 .justify_between()
                 .child(
-                    fonts::tracked_text("LINKS FOR PEOPLE WITHOUT VELA", px(12.), 0.1)
+                    fonts::tracked_text(tr(Key::LinksForPeopleWithoutVela), px(12.), 0.1)
                         .font_family(fonts::LABEL)
                         .text_xs()
                         .text_color(palette.outline),
@@ -1017,7 +1109,14 @@ fn link_section(
                 .child({
                     let hover_t = animation::hover_transition("create-link-button", window, cx);
                     let t = *hover_t.evaluate(window, cx);
-                    let bg = animation::lerp_hsla(palette.primary, gpui::Hsla { a: 0.9, ..palette.primary }, t);
+                    let bg = animation::lerp_hsla(
+                        palette.primary,
+                        gpui::Hsla {
+                            a: 0.9,
+                            ..palette.primary
+                        },
+                        t,
+                    );
                     div()
                         .id("create-link-button")
                         .flex()
@@ -1031,21 +1130,24 @@ fn link_section(
                         .font_weight(gpui::FontWeight::BOLD)
                         .cursor_pointer()
                         .child(icon("link", px(16.), palette.on_primary))
-                        .child("Create link")
+                        .child(tr(Key::CreateLink))
                         .on_hover(move |is_hovered, _, cx| {
                             hover_t.update(cx, |v, cx| {
                                 *v = *is_hovered as u8 as f32;
                                 cx.notify();
                             });
                         })
-                        .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.open_link_modal(cx)))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| this.open_link_modal(cx)),
+                        )
                 }),
         )
         .child(
             div()
                 .text_sm()
                 .text_color(palette.on_surface_variant)
-                .child("A one-off encrypted link anyone can open in a browser — no account needed. The decryption key is in the link itself and never reaches the server."),
+                .child(tr(Key::OneOffLinkHint)),
         );
 
     if links.is_empty() {
@@ -1062,7 +1164,7 @@ fn link_section(
                 .child(
                     div()
                         .text_color(palette.on_surface_variant)
-                        .child("No active share links"),
+                        .child(tr(Key::NoActiveLinks)),
                 ),
         );
     } else {
@@ -1085,21 +1187,42 @@ fn link_row(
 ) -> impl IntoElement {
     let url = link.url.clone();
     let id = link.id.clone();
-    let meta = format!(
-        "Expires {}{}{}",
-        link.expires_at.format("%b %-d"),
-        if link.view_once {
-            " · view once".to_string()
-        } else if let Some(max) = link.max_views {
-            format!(" · up to {max} views")
-        } else {
-            String::new()
-        },
-        if link.has_passphrase {
-            " · passphrase"
-        } else {
-            ""
-        },
+    let max_views_text = link
+        .max_views
+        .map(|max| tf(Key::LinkMetaMaxViews, &[("count", &max.to_string())]));
+    let meta = tf(
+        Key::LinkMetaExpires,
+        &[
+            (
+                "date",
+                &link
+                    .expires_at
+                    .format(if matches!(lang(), Lang::Fr) {
+                        "%d/%m"
+                    } else {
+                        "%b %-d"
+                    })
+                    .to_string(),
+            ),
+            (
+                "view",
+                if link.view_once {
+                    tr(Key::LinkMetaViewOnce)
+                } else if let Some(text) = max_views_text.as_deref() {
+                    text
+                } else {
+                    ""
+                },
+            ),
+            (
+                "pass",
+                if link.has_passphrase {
+                    tr(Key::LinkMetaPassphrase)
+                } else {
+                    ""
+                },
+            ),
+        ],
     );
 
     card_row(palette)
@@ -1152,7 +1275,7 @@ fn link_row(
                         .text_color(palette.on_surface)
                         .text_sm()
                         .cursor_pointer()
-                        .child("Copy link")
+                        .child(tr(Key::CopyLink))
                         .on_hover(move |is_hovered, _, cx| {
                             hover_t.update(cx, |v, cx| {
                                 *v = *is_hovered as u8 as f32;
@@ -1162,7 +1285,7 @@ fn link_row(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |_this, _, _, cx| {
-                                crate::clipboard::copy(cx, "Share link", &url);
+                                crate::clipboard::copy(cx, tr(Key::ShareLinkLabel), &url);
                             }),
                         )
                 })
@@ -1188,7 +1311,7 @@ fn link_row(
                         .text_color(palette.error)
                         .text_sm()
                         .cursor_pointer()
-                        .child("Revoke")
+                        .child(tr(Key::Revoke))
                         .on_hover(move |is_hovered, _, cx| {
                             hover_t.update(cx, |v, cx| {
                                 *v = *is_hovered as u8 as f32;
@@ -1221,7 +1344,13 @@ fn dialog_button(
         .px_3()
         .py_2()
         .rounded_lg()
-        .when(palette.instrument, |el| el.flex_initial().rounded_full().border_1().border_color(palette.outline_variant).text_size(px(13.)))
+        .when(palette.instrument, |el| {
+            el.flex_initial()
+                .rounded_full()
+                .border_1()
+                .border_color(palette.outline_variant)
+                .text_size(px(13.))
+        })
         .flex()
         .items_center()
         .justify_center()
@@ -1237,9 +1366,15 @@ fn dialog_button(
         } else {
             palette.on_surface
         })
-        .when(enabled, |el| el.cursor_pointer().hover(|el| el.bg(if primary {
-            crate::instrument::alpha(palette.primary, 0.85)
-        } else { palette.surface_bright })))
+        .when(enabled, |el| {
+            el.cursor_pointer().hover(|el| {
+                el.bg(if primary {
+                    crate::instrument::alpha(palette.primary, 0.85)
+                } else {
+                    palette.surface_bright
+                })
+            })
+        })
         .when(!enabled, |el| el.opacity(0.45))
         .child(label)
 }
@@ -1266,9 +1401,9 @@ fn item_picker(
         .filter(|item| query.is_empty() || item.name().to_lowercase().contains(&query))
         .map(|item| {
             let (icon, kind) = match item {
-                VaultItem::Login { .. } => ("key", "Login"),
-                VaultItem::SecureNote { .. } => ("note", "Secure note"),
-                _ => ("shield", "Vault item"),
+                VaultItem::Login { .. } => ("key", tr(Key::KindLogin)),
+                VaultItem::SecureNote { .. } => ("note", tr(Key::SecureNote)),
+                _ => ("shield", tr(Key::VaultItemKind)),
             };
             (item.id().to_string(), item.name().to_string(), icon, kind)
         })
@@ -1296,7 +1431,11 @@ fn item_picker(
                         .gap_3()
                         .px_3()
                         .rounded_lg()
-                        .when(palette.instrument, |el| el.rounded(px(14.)).border_1().border_color(palette.outline_variant))
+                        .when(palette.instrument, |el| {
+                            el.rounded(px(14.))
+                                .border_1()
+                                .border_color(palette.outline_variant)
+                        })
                         .cursor_pointer()
                         .bg(if ix == active {
                             gpui::Hsla {
@@ -1308,15 +1447,22 @@ fn item_picker(
                         })
                         .on_hover(move |hovered, _, app| {
                             if *hovered {
-                                hover_weak.update(app, |this, cx| {
-                                    if this.picker_active != ix {
-                                        this.picker_active = ix;
-                                        cx.notify();
-                                    }
-                                }).ok();
+                                hover_weak
+                                    .update(app, |this, cx| {
+                                        if this.picker_active != ix {
+                                            this.picker_active = ix;
+                                            cx.notify();
+                                        }
+                                    })
+                                    .ok();
                             }
                         })
-                        .hover(|el| el.bg(gpui::Hsla { a: 0.12, ..palette.primary }))
+                        .hover(|el| {
+                            el.bg(gpui::Hsla {
+                                a: 0.12,
+                                ..palette.primary
+                            })
+                        })
                         .child(icon(glyph, px(20.), palette.primary))
                         .child(
                             div()
@@ -1408,7 +1554,12 @@ fn item_picker(
                     },
                 ))
                 .child(
-                    crate::ui::text_field("share-picker-search", &screen.share_search_state, &palette).placeholder("Search vault items…"),
+                    crate::ui::text_field(
+                        "share-picker-search",
+                        &screen.share_search_state,
+                        &palette,
+                    )
+                    .placeholder(tr(Key::SearchVaultItems)),
                 ),
         )
         .when(window.viewport_size().height >= px(640.), |el| {
@@ -1417,10 +1568,7 @@ fn item_picker(
                     .flex_shrink_0()
                     .text_xs()
                     .text_color(palette.on_surface_variant)
-                    .child(format!(
-                        "{count} matching item{} · Select one to continue",
-                        if count == 1 { "" } else { "s" }
-                    )),
+                    .child(tf(Key::PickerMatching, &[("count", &count.to_string())])),
             )
         })
         .when(count > 0, |el| el.child(list))
@@ -1431,9 +1579,9 @@ fn item_picker(
                     .text_sm()
                     .text_color(palette.on_surface_variant)
                     .child(if screen.shareable_items.is_empty() {
-                        "No items are available to share."
+                        tr(Key::NoItemsToShare)
                     } else {
-                        "No matching items. Try another search."
+                        tr(Key::NoMatchingItems)
                     }),
             )
         })
@@ -1450,7 +1598,7 @@ fn selected_item_summary(
         .as_ref()
         .and_then(|id| screen.shareable_items.iter().find(|item| item.id() == id))
         .map(|item| item.name().to_string())
-        .unwrap_or_else(|| "Choose an item".into());
+        .unwrap_or_else(|| tr(Key::ChooseAnItem).into());
     div()
         .flex()
         .items_center()
@@ -1466,7 +1614,7 @@ fn selected_item_summary(
                     div()
                         .text_xs()
                         .text_color(palette.on_surface_variant)
-                        .child("Selected item"),
+                        .child(tr(Key::SelectedItem)),
                 )
                 .child(
                     div()
@@ -1489,7 +1637,7 @@ fn selected_item_summary(
                 .text_sm()
                 .cursor_pointer()
                 .hover(|el| el.bg(palette.surface_bright))
-                .child("Change")
+                .child(tr(Key::Change))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, window, cx| {
@@ -1539,15 +1687,19 @@ fn sharing_modal(
     let picking = screen.picking_item || screen.selected_item_id.is_none();
     let created = for_link && screen.created_link_url.is_some();
     let title = if palette.instrument && picking {
-        if for_link { "Create share link / Choose item" } else { "Share with a VELA user / Choose item" }
+        if for_link {
+            tr(Key::CreateShareLinkChoose)
+        } else {
+            tr(Key::ShareWithUserChoose)
+        }
     } else if created {
-        "Share link ready"
+        tr(Key::ShareLinkReady)
     } else if picking {
-        "Choose an item"
+        tr(Key::ChooseAnItem)
     } else if for_link {
-        "Create share link"
+        tr(Key::CreateShareLink)
     } else {
-        "Share item"
+        tr(Key::ShareItem)
     };
     let close = crate::modal::close_button("close-sharing-modal", palette)
         .when(screen.sending, |el| el.opacity(0.45))
@@ -1558,12 +1710,31 @@ fn sharing_modal(
     let header = crate::modal::header(title, close, palette);
     let body = if created {
         let url = screen.created_link_url.clone().unwrap();
-        crate::modal::scroll_body("created-link-content", div()
-            .child(div().text_sm().text_color(palette.on_surface_variant).child("Copy this link and send it to your recipient. If you set a passphrase, send that separately."))
-            .child(div().id("created-link-url").mt_4().p_3().rounded_lg()
-                .bg(palette.surface_container_highest).text_color(palette.on_surface)
-                .font_family(fonts::MONO).text_sm().overflow_x_scroll().whitespace_nowrap().child(url.to_string())))
-            .into_any_element()
+        crate::modal::scroll_body(
+            "created-link-content",
+            div()
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(palette.on_surface_variant)
+                        .child(tr(Key::CreatedLinkHint)),
+                )
+                .child(
+                    div()
+                        .id("created-link-url")
+                        .mt_4()
+                        .p_3()
+                        .rounded_lg()
+                        .bg(palette.surface_container_highest)
+                        .text_color(palette.on_surface)
+                        .font_family(fonts::MONO)
+                        .text_sm()
+                        .overflow_x_scroll()
+                        .whitespace_nowrap()
+                        .child(url.to_string()),
+                ),
+        )
+        .into_any_element()
     } else if picking {
         item_picker(screen, for_link, window, cx)
     } else {
@@ -1578,21 +1749,21 @@ fn sharing_modal(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("Share with anyone, including people without a VELA account."),
+                        .child(tr(Key::ShareAnyoneHint)),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface)
-                        .child("Expires after"),
+                        .child(tr(Key::ExpiresAfter)),
                 )
                 .child(
                     div().flex().flex_wrap().gap_2().children(
                         [
-                            (3600, "1 hour"),
-                            (86400, "1 day"),
-                            (604800, "7 days"),
-                            (2592000, "30 days"),
+                            (3600, tr(Key::OneHour)),
+                            (86400, tr(Key::OneDay)),
+                            (604800, tr(Key::TtlSevenDays)),
+                            (2592000, tr(Key::TtlThirtyDays)),
                         ]
                         .map(|(secs, label)| {
                             let selected = screen.link_ttl_secs == secs;
@@ -1601,7 +1772,11 @@ fn sharing_modal(
                                 .px_3()
                                 .py_2()
                                 .rounded_lg()
-                                .when(palette.instrument, |el| el.rounded_full().border_1().border_color(palette.outline_variant))
+                                .when(palette.instrument, |el| {
+                                    el.rounded_full()
+                                        .border_1()
+                                        .border_color(palette.outline_variant)
+                                })
                                 .text_sm()
                                 .cursor_pointer()
                                 .bg(if selected {
@@ -1617,8 +1792,14 @@ fn sharing_modal(
                                 } else {
                                     palette.on_surface_variant
                                 })
-                                .when(!selected, |el| el.hover(|el| el.bg(palette.surface_bright).text_color(palette.on_surface)))
-                                .when(palette.instrument && selected, |el| el.bg(palette.primary).text_color(palette.on_primary))
+                                .when(!selected, |el| {
+                                    el.hover(|el| {
+                                        el.bg(palette.surface_bright).text_color(palette.on_surface)
+                                    })
+                                })
+                                .when(palette.instrument && selected, |el| {
+                                    el.bg(palette.primary).text_color(palette.on_primary)
+                                })
                                 .child(label)
                                 .on_mouse_down(
                                     MouseButton::Left,
@@ -1650,7 +1831,7 @@ fn sharing_modal(
                             px(20.),
                             palette.primary,
                         ))
-                        .child("Delete after the first view")
+                        .child(tr(Key::DeleteAfterFirstView))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
@@ -1663,10 +1844,16 @@ fn sharing_modal(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface)
-                        .child("Passphrase (optional)"),
+                        .child(tr(Key::PassphraseOptional)),
                 )
                 .child(
-                    crate::ui::text_field("link-passphrase", &screen.link_passphrase_state, palette).placeholder("Add a passphrase").mask_char(Some('*')),
+                    crate::ui::text_field(
+                        "link-passphrase",
+                        &screen.link_passphrase_state,
+                        palette,
+                    )
+                    .placeholder(tr(Key::AddPassphrase))
+                    .mask_char(Some('*')),
                 );
         } else {
             content = content
@@ -1674,13 +1861,13 @@ fn sharing_modal(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("Send an invitation to another VELA user."),
+                        .child(tr(Key::SendInvitationHint)),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface)
-                        .child("Recipient's VELA user ID"),
+                        .child(tr(Key::RecipientVelaId)),
                 )
                 .child(
                     div()
@@ -1690,7 +1877,12 @@ fn sharing_modal(
                             }
                         }))
                         .child(
-                            crate::ui::text_field("share-recipient", &screen.recipient_state, palette).placeholder("Enter user ID"),
+                            crate::ui::text_field(
+                                "share-recipient",
+                                &screen.recipient_state,
+                                palette,
+                            )
+                            .placeholder(tr(Key::EnterUserId)),
                         ),
                 );
         }
@@ -1699,22 +1891,26 @@ fn sharing_modal(
         });
         crate::modal::scroll_body("sharing-options-content", content).into_any_element()
     };
-    let mut footer = div().flex().gap_3().when(palette.instrument, |el| el.justify_end());
+    let mut footer = div()
+        .flex()
+        .gap_3()
+        .when(palette.instrument, |el| el.justify_end());
     if created {
         footer = footer
             .child(
-                dialog_button("done-created-link", "Done", false, true, palette).on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, _, _, cx| this.close_dialog(cx)),
-                ),
+                dialog_button("done-created-link", tr(Key::Done), false, true, palette)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| this.close_dialog(cx)),
+                    ),
             )
             .child(
                 dialog_button(
                     "copy-created-link",
                     if screen.link_copied {
-                        "Copied!"
+                        tr(Key::Copied)
                     } else {
-                        "Copy link"
+                        tr(Key::CopyLink)
                     },
                     true,
                     true,
@@ -1724,7 +1920,7 @@ fn sharing_modal(
                     MouseButton::Left,
                     cx.listener(|this, _, _, cx| {
                         if let Some(url) = &this.created_link_url {
-                            crate::clipboard::copy(cx, "Share link", url);
+                            crate::clipboard::copy(cx, tr(Key::ShareLinkLabel), url);
                             this.link_copied = true;
                             cx.notify();
                         }
@@ -1735,7 +1931,7 @@ fn sharing_modal(
         footer = footer.child(
             dialog_button(
                 "cancel-sharing-modal",
-                "Cancel",
+                tr(Key::Cancel),
                 false,
                 !screen.sending,
                 palette,
@@ -1753,11 +1949,11 @@ fn sharing_modal(
                 dialog_button(
                     "submit-sharing-modal",
                     if screen.sending {
-                        "Working…"
+                        tr(Key::Working)
                     } else if for_link {
-                        "Create link"
+                        tr(Key::CreateLink)
                     } else {
-                        "Share item"
+                        tr(Key::ShareItem)
                     },
                     true,
                     ready,
@@ -1790,7 +1986,15 @@ fn sharing_modal(
             crate::modal::frame(
                 "sharing-modal-card",
                 560.,
-                if palette.instrument && !picking { if for_link { 600. } else { 440. } } else { 640. },
+                if palette.instrument && !picking {
+                    if for_link {
+                        600.
+                    } else {
+                        440.
+                    }
+                } else {
+                    640.
+                },
                 header,
                 body,
                 footer,
@@ -1825,7 +2029,7 @@ mod modal_tests {
                 let name = format!("Item {i:04}");
                 VaultItem::SecureNote {
                     meta: VaultMeta {
-                rich: Default::default(),
+                        rich: Default::default(),
                         id: format!("item-{i}"),
                         name: name.clone(),
                         notes: None,

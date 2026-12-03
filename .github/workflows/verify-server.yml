@@ -15,6 +15,7 @@ on:
       - "libVELA/vela-core/**"
       - "libVELA/vela-wasm-bridge/**"
       - "webVELA/**"
+      - "i18n/**"
       - "Dockerfile"
       - ".dockerignore"
       - ".github/workflows/verify-server.yml"

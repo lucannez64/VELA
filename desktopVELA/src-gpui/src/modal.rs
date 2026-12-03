@@ -1,7 +1,9 @@
 //! Shared modal chrome. Only the middle region scrolls; controls keep their
 //! hitboxes and position even when the hosting view is shorter than the window.
 use crate::{fonts, theme::Palette};
-use gpui::{AnimationExt, div, prelude::*, px, Div, IntoElement, MouseButton, SharedString, Stateful};
+use gpui::{
+    div, prelude::*, px, AnimationExt, Div, IntoElement, MouseButton, SharedString, Stateful,
+};
 
 /// Dialog surfaces follow the preview tokens without changing classic screens.
 pub fn palette(cx: &gpui::App) -> Palette {
@@ -9,13 +11,21 @@ pub fn palette(cx: &gpui::App) -> Palette {
     if crate::instrument::is_instrument(cx) {
         let t = crate::instrument::tokens(cx);
         p.instrument = true;
-        p.primary = t.primary_bg; p.on_primary = t.primary_fg;
-        p.secondary = t.signal; p.on_secondary = t.on_signal;
-        p.surface = t.bg; p.surface_container = t.panel;
-        p.surface_container_low = t.panel; p.surface_container_high = t.panel2;
-        p.surface_container_highest = t.panel2; p.surface_bright = t.panel3;
-        p.on_surface = t.text; p.on_surface_variant = t.muted;
-        p.outline = t.faint; p.outline_variant = t.line2; p.error = t.risk;
+        p.primary = t.primary_bg;
+        p.on_primary = t.primary_fg;
+        p.secondary = t.signal;
+        p.on_secondary = t.on_signal;
+        p.surface = t.bg;
+        p.surface_container = t.panel;
+        p.surface_container_low = t.panel;
+        p.surface_container_high = t.panel2;
+        p.surface_container_highest = t.panel2;
+        p.surface_bright = t.panel3;
+        p.on_surface = t.text;
+        p.on_surface_variant = t.muted;
+        p.outline = t.faint;
+        p.outline_variant = t.line2;
+        p.error = t.risk;
     }
     p
 }
@@ -56,20 +66,42 @@ pub fn present(window: &gpui::Window, backdrop: impl IntoElement) -> gpui::Defer
 /// Short entrance for preview dialogs; reduced motion is respected.
 pub fn animate(card: Stateful<Div>, enabled: bool, drawer: bool) -> gpui::AnyElement {
     if enabled {
-        card.relative().with_animation("instrument-dialog-enter",
-            gpui::Animation::new(crate::instrument::ms(220)).with_easing(crate::instrument::ease_out),
-            move |el, d| el.opacity(d).left(px(if drawer { 24. * (1. - d) } else { 0. })))
+        card.relative()
+            .with_animation(
+                "instrument-dialog-enter",
+                gpui::Animation::new(crate::instrument::ms(220))
+                    .with_easing(crate::instrument::ease_out),
+                move |el, d| {
+                    el.opacity(d)
+                        .left(px(if drawer { 24. * (1. - d) } else { 0. }))
+                },
+            )
             .into_any_element()
-    } else { card.into_any_element() }
+    } else {
+        card.into_any_element()
+    }
 }
 
 pub fn close_button(id: &'static str, palette: &Palette) -> Stateful<Div> {
     if palette.instrument {
-        return div().id(id).debug_selector(move || id.to_owned()).size(px(34.))
-            .rounded_full().border_1().border_color(palette.outline_variant)
-            .flex().items_center().justify_center().cursor_pointer().occlude()
+        return div()
+            .id(id)
+            .debug_selector(move || id.to_owned())
+            .size(px(34.))
+            .rounded_full()
+            .border_1()
+            .border_color(palette.outline_variant)
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .occlude()
             .hover(|el| el.bg(palette.surface_bright).text_color(palette.on_surface))
-            .child(crate::instrument::icons::icon("close", px(16.), palette.on_surface_variant));
+            .child(crate::instrument::icons::icon(
+                "close",
+                px(16.),
+                palette.on_surface_variant,
+            ));
     }
     crate::ui::icon_button(id, "close", px(20.), palette.on_surface_variant)
         .size(px(40.))
@@ -94,8 +126,17 @@ pub fn header(title: impl Into<SharedString>, close: impl IntoElement, palette: 
                 .font_weight(gpui::FontWeight::BOLD)
                 .text_xl()
                 .text_color(palette.on_surface)
-                .when(palette.instrument, |el| el.font_family(fonts::MONO).font_weight(gpui::FontWeight::NORMAL).text_size(px(11.)).text_color(palette.on_surface_variant))
-                .child(if palette.instrument { title.to_uppercase().into() } else { title }),
+                .when(palette.instrument, |el| {
+                    el.font_family(fonts::MONO)
+                        .font_weight(gpui::FontWeight::NORMAL)
+                        .text_size(px(11.))
+                        .text_color(palette.on_surface_variant)
+                })
+                .child(if palette.instrument {
+                    title.to_uppercase().into()
+                } else {
+                    title
+                }),
         )
         .child(close)
 }
@@ -144,7 +185,11 @@ pub fn frame(
         .bg(palette.surface_container)
         .border_1()
         .border_color(gpui::Hsla {
-            a: if palette.instrument { palette.outline_variant.a } else { 0.2 },
+            a: if palette.instrument {
+                palette.outline_variant.a
+            } else {
+                0.2
+            },
             ..palette.outline_variant
         })
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -153,7 +198,11 @@ pub fn frame(
                 .flex_shrink_0()
                 .border_b_1()
                 .border_color(gpui::Hsla {
-                    a: if palette.instrument { palette.outline_variant.a } else { 0.12 },
+                    a: if palette.instrument {
+                        palette.outline_variant.a
+                    } else {
+                        0.12
+                    },
                     ..palette.outline_variant
                 })
                 .child(header),
@@ -174,7 +223,11 @@ pub fn frame(
                 .py_3()
                 .border_t_1()
                 .border_color(gpui::Hsla {
-                    a: if palette.instrument { palette.outline_variant.a } else { 0.12 },
+                    a: if palette.instrument {
+                        palette.outline_variant.a
+                    } else {
+                        0.12
+                    },
                     ..palette.outline_variant
                 })
                 .child(footer),

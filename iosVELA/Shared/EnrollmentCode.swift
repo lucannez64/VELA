@@ -39,7 +39,7 @@ enum EnrollmentCode {
 
     enum CodeError: LocalizedError {
         case malformed
-        var errorDescription: String? { "Enrollment code is not valid." }
+        var errorDescription: String? { String(localized: "Enrollment code is not valid.") }
     }
 
     static func parse(_ code: String) throws -> Parsed {

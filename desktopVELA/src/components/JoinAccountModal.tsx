@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
+import { t } from '../i18n';
 
 interface JoinRequest {
   grant_id: string;
@@ -93,7 +94,7 @@ export default function JoinAccountModal({ onClose, onComplete }: Props) {
         await invoke('finish_enrollment_join', { grantId, password });
         onComplete();
       } catch (e) {
-        setError(typeof e === 'string' ? e : 'Could not finish joining. Please start again.');
+        setError(typeof e === 'string' ? e : t('joinAccount.finishFailed'));
         setPhase('entry');
         setRequest(null);
         grantIdRef.current = null;
@@ -118,7 +119,7 @@ export default function JoinAccountModal({ onClose, onComplete }: Props) {
       } catch (e) {
         if (!cancelled) {
           clearInterval(timer);
-          setError(typeof e === 'string' ? e : 'The enrollment code is no longer valid.');
+          setError(typeof e === 'string' ? e : t('joinAccount.codeInvalid'));
           setPhase('entry');
           setRequest(null);
           grantIdRef.current = null;
@@ -134,11 +135,11 @@ export default function JoinAccountModal({ onClose, onComplete }: Props) {
   const start = async () => {
     const trimmed = code.trim();
     if (!trimmed) {
-      setError('Please paste the enrollment code.');
+      setError(t('joinAccount.pasteCode'));
       return;
     }
     if (!password) {
-      setError('Please set a password to protect the vault on this device.');
+      setError(t('joinAccount.setPassword'));
       return;
     }
     setBusy(true);
@@ -152,14 +153,14 @@ export default function JoinAccountModal({ onClose, onComplete }: Props) {
         setPhase('waiting');
       } else {
         if (!legacyConfirmed) {
-          setError('Confirm the verification code matches your other device first.');
+          setError(t('joinAccount.confirmVerification'));
           return;
         }
         await invoke('import_enrollment_code', { code: trimmed, password });
         onComplete();
       }
     } catch (e) {
-      setError(typeof e === 'string' ? e : 'Could not use this code. Check it and try again.');
+      setError(typeof e === 'string' ? e : t('joinAccount.useCodeFailed'));
     } finally {
       setBusy(false);
     }
@@ -173,25 +174,24 @@ export default function JoinAccountModal({ onClose, onComplete }: Props) {
       >
         <div className="flex items-center gap-3 mb-6">
           <span className="material-symbols-outlined text-2xl text-primary">vpn_key</span>
-          <h2 className="font-headline text-2xl font-bold text-on-surface">Join existing account</h2>
+          <h2 className="font-headline text-2xl font-bold text-on-surface">{t('joinAccount.title')}</h2>
         </div>
 
         {/* ── Waiting for the other device to confirm ──────────────────── */}
         {(phase === 'waiting' || phase === 'joining') && request && (
           <>
             <p className="text-on-surface-variant text-sm mb-5">
-              Your other device is now showing several codes. Pick <strong>this</strong> one on it:
+              {t('joinAccount.pickBefore')}<strong>{t('joinAccount.pickStrong')}</strong>{t('joinAccount.pickAfter')}
             </p>
             <div className="font-mono text-2xl font-bold tracking-widest text-on-surface text-center py-6 bg-surface-bright rounded-xl mb-4">
               {request.fingerprint}
             </div>
             <p className="text-on-surface-variant text-xs mb-5">
-              This code is computed on this device from the key it just generated for itself. Nobody
-              else can produce it, which is what makes picking it on your other device meaningful.
+              {t('joinAccount.fingerprintNote')}
             </p>
             <div className="flex items-center justify-center gap-2 mb-6 text-sm text-on-surface-variant">
               <span className="material-symbols-outlined text-base animate-pulse">sync</span>
-              {phase === 'joining' ? 'Confirmed — downloading your vault…' : 'Waiting for confirmation…'}
+              {phase === 'joining' ? t('joinAccount.confirmed') : t('joinAccount.waiting')}
             </div>
             {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
             <button
@@ -199,7 +199,7 @@ export default function JoinAccountModal({ onClose, onComplete }: Props) {
               disabled={phase === 'joining'}
               className="w-full py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors disabled:opacity-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
           </>
         )}
@@ -208,19 +208,18 @@ export default function JoinAccountModal({ onClose, onComplete }: Props) {
         {phase === 'entry' && (
           <>
             <p className="text-on-surface-variant text-sm mb-5">
-              Paste the enrollment code from your other device, then set a password to protect the
-              vault on this one.
+              {t('joinAccount.entryIntro')}
             </p>
 
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-on-surface-variant mb-1">
-                  Enrollment code
+                  {t('joinAccount.enrollmentCode')}
                 </label>
                 <textarea
                   value={code}
                   onChange={e => setCode(e.target.value)}
-                  placeholder="Paste enrollment code here…"
+                  placeholder={t('joinAccount.codePlaceholder')}
                   rows={4}
                   className="w-full bg-surface-bright border border-outline-variant/30 rounded-xl px-4 py-3 text-on-surface text-xs font-mono placeholder-on-surface-variant/40 focus:outline-none focus:border-primary resize-none"
                 />
@@ -231,13 +230,11 @@ export default function JoinAccountModal({ onClose, onComplete }: Props) {
                   <div className="flex items-center gap-2 mb-1">
                     <span className="material-symbols-outlined text-amber-400 text-lg">verified_user</span>
                     <span className="font-label text-sm font-bold text-amber-300">
-                      Old-style code — verify it
+                      {t('joinAccount.legacyHeading')}
                     </span>
                   </div>
                   <p className="text-on-surface-variant text-xs mb-2">
-                    This code carries the vault key itself, so it is only as safe as the way it
-                    reached you. Compare the number below against the one on your other device. If
-                    they differ, stop.
+                    {t('joinAccount.legacyNote')}
                   </p>
                   <div className="font-mono text-xl font-bold tracking-widest text-on-surface text-center py-1 mb-2">
                     {legacyVerification}
@@ -249,21 +246,21 @@ export default function JoinAccountModal({ onClose, onComplete }: Props) {
                       onChange={e => setLegacyConfirmed(e.target.checked)}
                       className="w-4 h-4 rounded border-outline-variant bg-surface-container text-primary accent-primary"
                     />
-                    It matches the code on my other device
+                    {t('joinAccount.legacyMatch')}
                   </label>
                 </div>
               )}
 
               <div>
                 <label className="block text-xs font-medium text-on-surface-variant mb-1">
-                  Vault password (this device)
+                  {t('joinAccount.vaultPassword')}
                 </label>
                 <div className="relative">
                   <input
                     type={passwordVisible ? 'text' : 'password'}
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    placeholder="Set a password for this device"
+                    placeholder={t('joinAccount.passwordPlaceholder')}
                     className="w-full bg-surface-bright border border-outline-variant/30 rounded-xl px-4 py-3 pr-12 text-on-surface placeholder-on-surface-variant/40 focus:outline-none focus:border-primary"
                   />
                   <button
@@ -286,14 +283,14 @@ export default function JoinAccountModal({ onClose, onComplete }: Props) {
                 onClick={cancel}
                 className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={start}
                 disabled={busy || (isLegacy && !legacyConfirmed)}
                 className="flex-1 py-3 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
               >
-                {busy ? 'Working…' : 'Continue'}
+                {busy ? t('common.working') : t('common.continue')}
               </button>
             </div>
           </>

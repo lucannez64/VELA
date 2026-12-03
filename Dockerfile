@@ -29,6 +29,8 @@ COPY libVELA/vela-client-recovery-policy/ libVELA/vela-client-recovery-policy/
 COPY libVELA/vela-client-share-policy/ libVELA/vela-client-share-policy/
 COPY libVELA/vela-core/ libVELA/vela-core/
 COPY libVELA/vela-wasm-bridge/ libVELA/vela-wasm-bridge/
+# webVELA/src/vela.ts imports the shared catalogue for Rust-produced text.
+COPY i18n/ i18n/
 COPY webVELA/ webVELA/
 WORKDIR /src/webVELA
 RUN bun install --frozen-lockfile && bun run build:all

@@ -13,6 +13,7 @@ on:
       - "libVELA/vela-core/**"
       - "libVELA/vela-wasm-bridge/**"
       - "webVELA/**"
+      - "i18n/**"
       - "Dockerfile"
       - ".dockerignore"
       - ".github/workflows/build-server.yml"

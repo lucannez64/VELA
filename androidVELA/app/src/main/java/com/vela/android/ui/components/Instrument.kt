@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.vela.android.R
 import com.vela.android.favicon.FaviconFetcher
 import com.vela.android.sync.SyncState
 import com.vela.android.ui.theme.*
@@ -318,8 +320,8 @@ fun InstrumentItemRow(icon: ImageVector, title: String, subtitle: String, onClic
             Spacer(Modifier.height(6.dp))
             Text(subtitle, fontSize = 12.5.sp, color = VelaColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (needsReview) { InstrumentTag("Review", TagKind.Risk); Spacer(Modifier.width(9.dp)) }
-        else if (favorite) { Icon(InstrumentIcons.Star, "Favourite", Modifier.size(13.dp), tint = Ink.lime); Spacer(Modifier.width(9.dp)) }
+        if (needsReview) { InstrumentTag(stringResource(R.string.common_review), TagKind.Risk); Spacer(Modifier.width(9.dp)) }
+        else if (favorite) { Icon(InstrumentIcons.Star, stringResource(R.string.common_favourite), Modifier.size(13.dp), tint = Ink.lime); Spacer(Modifier.width(9.dp)) }
         Icon(InstrumentIcons.Chev, null, Modifier.size(15.dp), tint = Ink.faint)
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.line))
@@ -386,7 +388,8 @@ fun GroupDivider() {
 /** The reference's dot "V" mark: two dot columns that converge. */
 @Composable
 fun BrandMark(color: Color = VelaColors.Violet, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(20.dp, 26.dp).semantics { contentDescription = "VELA" }) {
+    val appName = stringResource(R.string.app_name)
+    Canvas(modifier.size(20.dp, 26.dp).semantics { contentDescription = appName }) {
         val u = size.width / 20f
         for (y in 0 until 8) for (x in 0..1) {
             val cx = if (y < 5) 3f + x * 14f else 3f + x * 14f + (if (x == 1) -1 else 1) * (y - 4) * 2f
@@ -405,18 +408,18 @@ fun InstrumentBrand(onLock: (() -> Unit)? = null, syncState: SyncState? = null, 
         Spacer(Modifier.weight(1f))
         if (trailingLabel != null) InstrumentLabel(trailingLabel)
         if (syncState != null) { SyncStatus(syncState); Spacer(Modifier.width(12.dp)) }
-        if (onLock != null) InstrumentIconButton(InstrumentIcons.Lock, "Lock vault", onLock, iconSize = 15.dp)
+        if (onLock != null) InstrumentIconButton(InstrumentIcons.Lock, stringResource(R.string.common_lock_vault), onLock, iconSize = 15.dp)
     }
 }
 
 @Composable
 private fun SyncStatus(state: SyncState) {
     val (label, dot) = when {
-        state.syncing -> "Syncing changes" to VelaColors.TextMuted
-        state.conflict != null -> "Sync needs attention" to Ink.red
-        state.error != null -> "Sync unavailable" to Ink.red
-        state.lastSyncedAt != null -> "All changes synced" to Ink.lime
-        else -> "On this device only" to VelaColors.TextMuted
+        state.syncing -> stringResource(R.string.sync_status_syncing) to VelaColors.TextMuted
+        state.conflict != null -> stringResource(R.string.sync_status_needs_attention) to Ink.red
+        state.error != null -> stringResource(R.string.sync_status_unavailable) to Ink.red
+        state.lastSyncedAt != null -> stringResource(R.string.sync_status_all_synced) to Ink.lime
+        else -> stringResource(R.string.sync_status_local_only) to VelaColors.TextMuted
     }
     val reduced = rememberReducedMotion()
     val pulse = rememberInfiniteTransition(label = "sync")
@@ -433,7 +436,7 @@ private fun SyncStatus(state: SyncState) {
 @Composable
 fun BackHead(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 22.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        InstrumentIconButton(InstrumentIcons.Back, "Back", onBack)
+        InstrumentIconButton(InstrumentIcons.Back, stringResource(R.string.common_back), onBack)
         Box(Modifier.weight(1f).padding(end = 44.dp), contentAlignment = Alignment.Center) { InstrumentLabel(title) }
     }
 }
@@ -610,9 +613,9 @@ fun InstrumentField(label: String, value: String, onCopy: (() -> Unit)? = null, 
                 lineHeight = 19.sp, fontFamily = if (secret || mono) InstrumentMono else null, color = VelaColors.TextPrimary)
             if (secret && onReveal != null)
                 InstrumentIconButton(if (revealed) InstrumentIcons.Eyeoff else InstrumentIcons.Eye,
-                    if (revealed) "Hide $label" else "Reveal $label", onReveal, size = 38.dp, bordered = false, tint = VelaColors.TextMuted)
+                    if (revealed) stringResource(R.string.field_hide_label, label) else stringResource(R.string.field_reveal_label, label), onReveal, size = 38.dp, bordered = false, tint = VelaColors.TextMuted)
             if (onCopy != null)
-                InstrumentIconButton(InstrumentIcons.Copy, "Copy ${label.lowercase()}", onCopy, size = 38.dp, iconSize = 17.dp,
+                InstrumentIconButton(InstrumentIcons.Copy, stringResource(R.string.field_copy_label, label.lowercase()), onCopy, size = 38.dp, iconSize = 17.dp,
                     bordered = false, tint = VelaColors.TextMuted)
         }
     }
@@ -622,15 +625,15 @@ fun InstrumentField(label: String, value: String, onCopy: (() -> Unit)? = null, 
 @Composable
 fun TotpField(code: String?, secondsLeft: Int, period: Int, onCopy: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(bottom = 9.dp).instrumentPanel(17.dp, Ink.line, Ink.panel).padding(horizontal = 15.dp, vertical = 14.dp)) {
-        InstrumentLabel("Authenticator", size = 8.sp, color = Ink.faint)
+        InstrumentLabel(stringResource(R.string.totp_authenticator_label), size = 8.sp, color = Ink.faint)
         Row(Modifier.padding(top = 15.dp), verticalAlignment = Alignment.CenterVertically) {
             if (code != null) DotMatrix(code, color = VelaColors.Violet, pitch = 3.8.dp)
-            else InstrumentFine("This setup key isn't valid.", size = 12.sp)
+            else InstrumentFine(stringResource(R.string.totp_invalid_setup_key), size = 12.sp)
             Spacer(Modifier.weight(1f))
             if (code != null) {
                 CountdownRing(secondsLeft, period)
                 Spacer(Modifier.width(10.dp))
-                InstrumentIconButton(InstrumentIcons.Copy, "Copy authenticator code", onCopy, size = 44.dp, iconSize = 17.dp,
+                InstrumentIconButton(InstrumentIcons.Copy, stringResource(R.string.totp_copy_code), onCopy, size = 44.dp, iconSize = 17.dp,
                     bordered = false, tint = VelaColors.TextMuted)
             }
         }
@@ -719,7 +722,7 @@ fun InstrumentSheet(visible: Boolean, title: String, onDismiss: () -> Unit, maxH
                 Row(Modifier.fillMaxWidth().padding(bottom = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, Modifier.weight(1f), fontFamily = InstrumentDisplay, fontSize = 22.sp, lineHeight = 26.sp,
                         letterSpacing = (-.6).sp, fontWeight = FontWeight.Medium, color = VelaColors.TextPrimary)
-                    InstrumentIconButton(InstrumentIcons.X, "Close", onDismiss, iconSize = 17.dp)
+                    InstrumentIconButton(InstrumentIcons.X, stringResource(R.string.common_close), onDismiss, iconSize = 17.dp)
                 }
                 content()
             }

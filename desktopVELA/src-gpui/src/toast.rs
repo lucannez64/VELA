@@ -49,7 +49,8 @@ const DISMISS_AFTER: Duration = Duration::from_secs(3);
 /// timer-reset behavior as the original (a new toast cancels the old
 /// dismiss timer rather than queuing behind it).
 pub fn show(cx: &mut App, message: impl Into<SharedString>, kind: ToastKind) {
-    let message = message.into();
+    // Backend toasts and errors arrive in English from the Rust core.
+    let message: SharedString = crate::core_messages::localize(&message.into()).into();
     let id = {
         let global = cx.default_global::<ToastGlobal>();
         global.next_id += 1;
@@ -105,7 +106,10 @@ pub fn render(palette: &Palette, cx: &App) -> Option<impl IntoElement> {
                     .rounded_xl()
                     .border_1()
                     .border_color(accent)
-                    .bg(gpui::Hsla { a: 0.85, ..palette.surface_container_high })
+                    .bg(gpui::Hsla {
+                        a: 0.85,
+                        ..palette.surface_container_high
+                    })
                     .flex()
                     .items_center()
                     .gap_3()

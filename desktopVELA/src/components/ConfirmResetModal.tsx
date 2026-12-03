@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
+import { t } from '../i18n';
 
 interface ConfirmResetModalProps {
   /** Called after the vault was successfully reset. */
@@ -37,17 +38,16 @@ export default function ConfirmResetModal({ onReset, onCancel }: ConfirmResetMod
       >
         <div className="flex items-center gap-3 mb-4">
           <span className="material-symbols-outlined text-red-400 text-2xl">warning</span>
-          <h2 className="font-headline text-2xl font-bold text-on-surface">Reset vault?</h2>
+          <h2 className="font-headline text-2xl font-bold text-on-surface">{t('confirmReset.title')}</h2>
         </div>
         <p className="text-on-surface-variant mb-6">
-          This action is irreversible. All vault data and credentials on this device will be
-          permanently deleted. Type <span className="font-mono text-red-400">DELETE</span> to confirm.
+          {t('confirmReset.warningBefore')}<span className="font-mono text-red-400">DELETE</span>{t('confirmReset.warningAfter')}
         </p>
         <input
           type="text"
           value={text}
           onChange={e => setText(e.target.value)}
-          placeholder="Type DELETE"
+          placeholder={t('confirmReset.placeholder')}
           autoFocus
           className="w-full px-4 py-3 bg-surface-container-highest rounded-xl text-on-surface placeholder:text-on-surface-variant/50 outline-none focus:ring-2 focus:ring-red-500/40 mb-4"
         />
@@ -57,14 +57,14 @@ export default function ConfirmResetModal({ onReset, onCancel }: ConfirmResetMod
             onClick={onCancel}
             className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             disabled={text !== 'DELETE' || busy}
             onClick={handleReset}
             className="flex-1 py-3 bg-red-500 text-white rounded-xl font-medium hover:bg-red-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Reset forever
+            {t('confirmReset.resetForever')}
           </button>
         </div>
       </div>

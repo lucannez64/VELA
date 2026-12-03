@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import TrustedContactRecovery from '../components/TrustedContactRecovery';
 import { unwrapPublicKeyOptions, decodeCreationOptions, credentialToJSON } from '../lib/webauthn';
+import { t } from '../i18n';
 
 type SetupStep = 'welcome' | 'biometric' | 'password' | 'recovery' | 'complete';
 
@@ -86,7 +87,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
       if (result.success) {
         onStepChange('recovery');
       } else {
-        setBiometricError(result.error_message || 'Authentication failed - use password instead');
+        setBiometricError(result.error_message || t('setup.authFailedPassword'));
         setIsEnrolling(false);
       }
     } catch (e) {
@@ -98,11 +99,11 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
 
   const handlePasswordSetup = async () => {
     if (masterPassword.length < 8) {
-      setPasswordError('Password must be at least 8 characters');
+      setPasswordError(t('setup.passwordTooShort'));
       return;
     }
     if (masterPassword !== confirmPassword) {
-      setPasswordError('Passwords do not match');
+      setPasswordError(t('setup.passwordsMismatch'));
       return;
     }
     
@@ -113,7 +114,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
       onStepChange('recovery');
     } catch (e) {
       console.error('Vault creation failed:', e);
-      setPasswordError('Failed to create vault');
+      setPasswordError(t('setup.createFailed'));
     } finally {
       setIsEnrolling(false);
     }
@@ -134,7 +135,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
     } catch (e) {
       setCloudRemotes([]);
       setCloudBackupError(
-        e instanceof Error ? e.message : 'Could not list rclone remotes'
+        e instanceof Error ? e.message : t('setup.listRemotesFailed')
       );
     } finally {
       setIsLoadingRemotes(false);
@@ -150,7 +151,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
       setRecoverySteps(prev => ({ ...prev, cloudBackup: true }));
       setShowCloudBackupPicker(false);
     } catch (e) {
-      setCloudBackupError(e instanceof Error ? e.message : 'Cloud backup upload failed');
+      setCloudBackupError(e instanceof Error ? e.message : t('setup.cloudUploadFailed'));
     } finally {
       setIsSettingUpCloudBackup(false);
     }
@@ -191,7 +192,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
 
   const handleSecurityKeySetup = async () => {
     if (!navigator.credentials?.create) {
-      setRecoveryError('WebAuthn is not available in this WebView.');
+      setRecoveryError(t('common.webauthnUnavailable'));
       return;
     }
 
@@ -204,7 +205,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
         publicKey: decodeCreationOptions(publicKey),
       });
       if (!credential) {
-        throw new Error('No credential was created');
+        throw new Error(t('setup.noCredential'));
       }
       const registered = await invoke<boolean>('finish_recovery_webauthn_registration', {
         credential: credentialToJSON(credential as PublicKeyCredential),
@@ -213,7 +214,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
         setRecoverySteps(prev => ({ ...prev, securityKey: true }));
       }
     } catch (e) {
-      setRecoveryError(e instanceof Error ? e.message : 'Security key setup failed');
+      setRecoveryError(e instanceof Error ? e.message : t('setup.securitySetupFailed'));
     } finally {
       setIsSettingUpSecurityKey(false);
     }
@@ -227,7 +228,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
           className="absolute top-4 left-4 sm:top-6 sm:left-6 flex items-center gap-2 text-on-surface-variant hover:text-on-surface"
         >
           <span className="material-symbols-outlined">arrow_back</span>
-          Back
+          {t('common.back')}
         </button>
         <TrustedContactRecovery 
           onComplete={() => {
@@ -250,9 +251,9 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
             <span className="material-symbols-outlined text-primary text-6xl" style={{ fontVariationSettings: "'FILL' 1" }}>lock</span>
           </div>
           
-          <h2 className="font-headline text-3xl font-bold text-on-surface mb-4">Welcome to VELA</h2>
+          <h2 className="font-headline text-3xl font-bold text-on-surface mb-4">{t('setup.welcomeTitle')}</h2>
           <p className="text-on-surface-variant mb-8 leading-relaxed">
-            Your passwordless, zero-knowledge vault with post-quantum security.
+            {t('setup.welcomeBody')}
           </p>
 
           <div className="space-y-4">
@@ -261,7 +262,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
               disabled={biometricAvailable === null}
               className="w-full py-4 px-6 bg-gradient-to-r from-primary to-primary-dim text-on-primary font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {biometricAvailable === null ? 'Checking...' : 'Create new vault'}
+              {biometricAvailable === null ? t('setup.checking') : t('setup.createVault')}
             </button>
             
             <button
@@ -269,7 +270,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
               disabled={biometricAvailable === null}
               className="w-full py-4 px-6 bg-surface-container text-on-surface font-bold rounded-xl hover:bg-surface-container-high transition-colors border border-outline-variant disabled:opacity-50"
             >
-              I have an existing vault
+              {t('setup.existingVault')}
             </button>
           </div>
         </div>
@@ -290,17 +291,16 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
             className="absolute top-4 left-4 sm:top-6 sm:left-6 flex items-center gap-2 text-on-surface-variant hover:text-on-surface"
           >
             <span className="material-symbols-outlined">arrow_back</span>
-            Back
+            {t('common.back')}
           </button>
           
           <div className="w-20 h-20 mx-auto mb-8 bg-surface-container rounded-2xl flex items-center justify-center">
             <span className="material-symbols-outlined text-primary text-5xl" style={{ fontVariationSettings: "'FILL' 1" }}>fingerprint</span>
           </div>
           
-          <h2 className="font-headline text-3xl font-bold text-on-surface mb-4">Set up biometrics</h2>
+          <h2 className="font-headline text-3xl font-bold text-on-surface mb-4">{t('setup.biometricsTitle')}</h2>
           <p className="text-on-surface-variant mb-8 leading-relaxed">
-            VELA uses Windows Hello to protect your vault.
-            Your fingerprint or face will be the primary way to unlock VELA.
+            {t('setup.biometricsBody')}
           </p>
 
           <button
@@ -308,7 +308,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
             disabled={isEnrolling}
             className="w-full py-4 px-6 bg-gradient-to-r from-primary to-primary-dim text-on-primary font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50"
           >
-            {isEnrolling ? 'Setting up...' : 'Enable Windows Hello'}
+            {isEnrolling ? t('setup.settingUp') : t('setup.enableWindowsHello')}
           </button>
 
           {biometricError && (
@@ -318,7 +318,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
                 onClick={() => onStepChange('password')}
                 className="mt-2 text-primary hover:underline text-sm"
               >
-                Use password instead
+                {t('setup.usePasswordInstead')}
               </button>
             </div>
           )}
@@ -327,7 +327,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
             <div className="flex items-start gap-3">
               <span className="material-symbols-outlined text-amber-500">info</span>
               <p className="text-sm text-left text-amber-200">
-                You'll also set up a master password as a backup in the next step.
+                {t('setup.masterPasswordBackup')}
               </p>
             </div>
           </div>
@@ -345,27 +345,27 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
             className="absolute top-4 left-4 sm:top-6 sm:left-6 flex items-center gap-2 text-on-surface-variant hover:text-on-surface"
           >
             <span className="material-symbols-outlined">arrow_back</span>
-            Back
+            {t('common.back')}
           </button>
           
           <div className="w-20 h-20 mx-auto mb-8 bg-surface-container rounded-2xl flex items-center justify-center">
             <span className="material-symbols-outlined text-primary text-5xl" style={{ fontVariationSettings: "'FILL' 1" }}>password</span>
           </div>
           
-          <h2 className="font-headline text-3xl font-bold text-on-surface mb-4">Set up master password</h2>
+          <h2 className="font-headline text-3xl font-bold text-on-surface mb-4">{t('setup.masterTitle')}</h2>
           <p className="text-on-surface-variant mb-8 leading-relaxed">
-            Create a strong master password to protect your vault. This will be used to recover your vault if biometrics fail.
+            {t('setup.masterBody')}
           </p>
 
           <div className="space-y-4 text-left">
             <div>
-              <label className="block text-sm text-on-surface-variant mb-2">Master Password</label>
+              <label className="block text-sm text-on-surface-variant mb-2">{t('setup.masterPasswordLabel')}</label>
               <div className="relative">
               <input
                 type={passwordVisible ? 'text' : 'password'}
                 value={masterPassword}
                 onChange={(e) => setMasterPassword(e.target.value)}
-                placeholder="Enter master password (min 8 characters)"
+                placeholder={t('setup.masterPlaceholder')}
                 className="w-full px-4 py-3 pr-12 bg-surface-container rounded-xl border border-outline-variant focus:border-primary outline-none text-on-surface placeholder:text-on-surface-variant/50"
                 disabled={isEnrolling}
               />
@@ -381,13 +381,13 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
             </div>
             
             <div>
-              <label className="block text-sm text-on-surface-variant mb-2">Confirm Password</label>
+              <label className="block text-sm text-on-surface-variant mb-2">{t('setup.confirmPasswordLabel')}</label>
               <div className="relative">
               <input
                 type={passwordVisible ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Confirm your password"
+                placeholder={t('setup.confirmPlaceholder')}
                 className="w-full px-4 py-3 pr-12 bg-surface-container rounded-xl border border-outline-variant focus:border-primary outline-none text-on-surface placeholder:text-on-surface-variant/50"
                 disabled={isEnrolling}
               />
@@ -411,7 +411,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
               disabled={isEnrolling || masterPassword.length < 8}
               className="w-full py-4 px-6 bg-gradient-to-r from-primary to-primary-dim text-on-primary font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50"
             >
-              {isEnrolling ? 'Creating Vault...' : 'Create Vault'}
+              {isEnrolling ? t('setup.creatingVault') : t('setup.createVaultAction')}
             </button>
           </div>
         </div>
@@ -427,13 +427,13 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
           className="absolute top-4 left-4 sm:top-6 sm:left-6 flex items-center gap-2 text-on-surface-variant hover:text-on-surface"
         >
           <span className="material-symbols-outlined">arrow_back</span>
-          Back
+          {t('common.back')}
         </button>
         
         <div className="max-w-xl w-full my-auto">
-          <h2 className="font-headline text-3xl font-bold text-on-surface mb-2">Set up recovery</h2>
+          <h2 className="font-headline text-3xl font-bold text-on-surface mb-2">{t('setup.recoveryTitle')}</h2>
           <p className="text-on-surface-variant mb-8">
-            Configure at least 2 recovery methods to restore your vault if all devices are lost.
+            {t('setup.recoveryBody')}
           </p>
 
           <div className="space-y-4 mb-8">
@@ -448,9 +448,9 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
                     )}
                   </div>
                   <div>
-                    <div className="font-body font-medium text-on-surface">Cloud backup</div>
+                    <div className="font-body font-medium text-on-surface">{t('setup.cloudBackup')}</div>
                     <div className="text-sm text-on-surface-variant">
-                      {recoverySteps.cloudBackup ? `Uploaded to ${selectedRemote}` : 'Upload a recovery share via rclone'}
+                      {recoverySteps.cloudBackup ? t('setup.uploadedTo', { remote: selectedRemote }) : t('setup.cloudTodo')}
                     </div>
                   </div>
                 </div>
@@ -460,7 +460,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
                       onClick={handleOpenCloudBackupPicker}
                       className="px-4 py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors"
                     >
-                      Enable
+                      {t('common.enable')}
                     </button>
                   </div>
                 )}
@@ -469,11 +469,11 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
               {!recoverySteps.cloudBackup && showCloudBackupPicker && (
                 <div className="mt-4 pt-4 border-t border-outline-variant/20 space-y-3">
                   {isLoadingRemotes ? (
-                    <p className="text-sm text-on-surface-variant">Looking for configured rclone remotes...</p>
+                    <p className="text-sm text-on-surface-variant">{t('recoverySettings.lookingRemotes')}</p>
                   ) : cloudRemotes && cloudRemotes.length > 0 ? (
                     <>
                       <label className="block text-xs font-label uppercase tracking-widest text-outline">
-                        Choose a remote
+                        {t('recoverySettings.chooseRemote')}
                       </label>
                       <select
                         value={selectedRemote}
@@ -489,30 +489,31 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
                           onClick={() => setShowCloudBackupPicker(false)}
                           className="flex-1 py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors"
                         >
-                          Cancel
+                          {t('common.cancel')}
                         </button>
                         <button
                           onClick={handleConfirmCloudBackup}
                           disabled={isSettingUpCloudBackup}
                           className="flex-1 py-2 bg-primary text-on-primary rounded-lg text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
                         >
-                          {isSettingUpCloudBackup ? 'Uploading...' : 'Upload share'}
+                          {isSettingUpCloudBackup ? t('recoverySettings.uploading') : t('recoverySettings.uploadShare')}
                         </button>
                       </div>
                     </>
                   ) : (
                     <>
                       <p className="text-sm text-on-surface-variant">
-                        No configured rclone remotes found. Install{' '}
-                        <span className="font-mono text-on-surface">rclone</span> and run{' '}
-                        <span className="font-mono text-on-surface">rclone config</span> to add one
-                        (Google Drive, S3, iCloud via WebDAV, etc.), then come back here.
+                        {t('recoverySettings.noRemotesBefore')}
+                        <span className="font-mono text-on-surface">rclone</span>
+                        {t('recoverySettings.noRemotesBetween')}
+                        <span className="font-mono text-on-surface">rclone config</span>
+                        {t('recoverySettings.noRemotesAfter')}
                       </p>
                       <button
                         onClick={() => setShowCloudBackupPicker(false)}
                         className="w-full py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors"
                       >
-                        Close
+                        {t('common.close')}
                       </button>
                     </>
                   )}
@@ -534,9 +535,9 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
                     )}
                   </div>
                   <div>
-                    <div className="font-body font-medium text-on-surface">Security Key</div>
+                    <div className="font-body font-medium text-on-surface">{t('setup.securityKey')}</div>
                     <div className="text-sm text-on-surface-variant">
-                      {recoverySteps.securityKey ? 'Passkey registered' : 'Passkey recovery enabled'}
+                      {recoverySteps.securityKey ? t('setup.passkeyRegistered') : t('setup.passkeyEnabled')}
                     </div>
                   </div>
                 </div>
@@ -546,7 +547,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
                     disabled={isSettingUpSecurityKey}
                     className="px-4 py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors"
                   >
-                    {isSettingUpSecurityKey ? 'Waiting...' : 'Enable'}
+                    {isSettingUpSecurityKey ? t('recoverySettings.waiting') : t('common.enable')}
                   </button>
                 )}
               </div>
@@ -566,9 +567,9 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
                     )}
                   </div>
                   <div>
-                    <div className="font-body font-medium text-on-surface">Trusted contact</div>
+                    <div className="font-body font-medium text-on-surface">{t('setup.trustedContact')}</div>
                     <div className="text-sm text-on-surface-variant">
-                      {recoverySteps.trustedContact ? 'Share sent' : 'Optional but recommended'}
+                      {recoverySteps.trustedContact ? t('setup.shareSent') : t('setup.optionalRecommended')}
                     </div>
                   </div>
                 </div>
@@ -578,7 +579,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
                       onClick={() => setShowTrustedContact(true)}
                       className="px-4 py-2 bg-surface-container-highest hover:bg-surface-bright rounded-lg text-sm transition-colors"
                     >
-                      Get my share
+                      {t('setup.getMyShare')}
                     </button>
                   </div>
                 )}
@@ -588,8 +589,8 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
 
           <div className="mb-6">
             <div className="flex justify-between text-sm text-on-surface-variant mb-2">
-              <span>Recovery setup progress</span>
-              <span>{publicationReady ? '2/2 complete' : `${requiredStepsCompleted}/2 required`}</span>
+              <span>{t('setup.recoveryProgress')}</span>
+              <span>{publicationReady ? t('setup.complete') : t('setup.required', { count: requiredStepsCompleted })}</span>
             </div>
             <div className="h-2 bg-surface-container-highest rounded-full overflow-hidden">
               <div
@@ -604,7 +605,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
             disabled={!publicationReady}
             className="w-full py-4 px-6 bg-gradient-to-r from-primary to-primary-dim text-on-primary font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Continue
+            {t('common.continue')}
           </button>
 
           {!publicationReady && (
@@ -614,32 +615,28 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
                   onClick={() => setConfirmingDefer(true)}
                   className="w-full py-3 px-6 text-sm text-on-surface-variant hover:text-on-surface transition-colors underline decoration-outline-variant underline-offset-4"
                 >
-                  Set this up later
+                  {t('setup.setUpLater')}
                 </button>
               ) : (
                 <div className="p-4 rounded-xl bg-error-container/20 border border-error/30">
                   <div className="text-sm text-on-surface mb-1 font-medium">
-                    Without recovery, a forgotten master password means the vault
-                    is gone.
+                    {t('setup.withoutRecovery')}
                   </div>
                   <div className="text-xs text-on-surface-variant mb-4">
-                    Not recoverable by support, by us, or by anyone — the whole
-                    design is that we cannot read it. You can finish this any
-                    time from Settings, and VELA will keep reminding you until
-                    you do.
+                    {t('setup.notRecoverable')}
                   </div>
                   <div className="flex gap-2">
                     <button
                       onClick={() => setConfirmingDefer(false)}
                       className="flex-1 py-2.5 px-4 rounded-lg bg-surface-container-highest text-on-surface text-sm hover:opacity-90 transition-opacity"
                     >
-                      Go back
+                      {t('setup.goBack')}
                     </button>
                     <button
                       onClick={handleDeferRecoverySetup}
                       className="flex-1 py-2.5 px-4 rounded-lg border border-error/50 text-error text-sm hover:bg-error-container/30 transition-colors"
                     >
-                      Continue without recovery
+                      {t('setup.continueWithout')}
                     </button>
                   </div>
                 </div>
@@ -659,7 +656,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
           className="absolute top-4 left-4 sm:top-6 sm:left-6 flex items-center gap-2 text-on-surface-variant hover:text-on-surface"
         >
           <span className="material-symbols-outlined">arrow_back</span>
-          Back
+          {t('common.back')}
         </button>
 
         <div className="max-w-lg w-full text-center my-auto">
@@ -667,16 +664,16 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
             <span className="material-symbols-outlined text-primary text-6xl" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
           </div>
           
-          <h2 className="font-headline text-3xl font-bold text-on-surface mb-8">You're all set.</h2>
+          <h2 className="font-headline text-3xl font-bold text-on-surface mb-8">{t('setup.allSet')}</h2>
 
           <div className="space-y-3 mb-8 text-left">
             <div className="flex items-center gap-3 p-3 bg-primary/5 rounded-lg">
               <span className="material-symbols-outlined text-primary">check</span>
-              <span className="text-on-surface">Vault created</span>
+              <span className="text-on-surface">{t('setup.vaultCreated')}</span>
             </div>
             <div className="flex items-center gap-3 p-3 bg-primary/5 rounded-lg">
               <span className="material-symbols-outlined text-primary">check</span>
-              <span className="text-on-surface">Recovery configured</span>
+              <span className="text-on-surface">{t('setup.recoveryConfigured')}</span>
             </div>
           </div>
 
@@ -684,7 +681,7 @@ export default function SetupScreen({ step, onStepChange, onComplete }: Props) {
             onClick={onComplete}
             className="w-full py-4 px-6 bg-gradient-to-r from-primary to-primary-dim text-on-primary font-bold rounded-xl hover:opacity-90 transition-opacity"
           >
-            Open my vault
+            {t('setup.openVault')}
           </button>
         </div>
       </main>

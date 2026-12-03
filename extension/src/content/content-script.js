@@ -36,6 +36,18 @@
   } = VelaAutofill;
 
   const MAX_DEEP_QUERY_RECURSION_DEPTH = 15;
+  const t = (key, substitutions) => {
+    if (globalThis.VelaI18n) return globalThis.VelaI18n.t(key, substitutions);
+    try {
+      const i18n = getBrowserAPI()?.i18n;
+      return (i18n && i18n.getMessage(key, substitutions)) || key;
+    } catch (_) {
+      return key;
+    }
+  };
+  // Escapes text for an HTML attribute value, including both quote kinds.
+  const escapeAttr = (text) =>
+    String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const AUTOFILL_ATTRIBUTES = {
     NAME: "name",
     CLASS: "class",
@@ -178,12 +190,12 @@
           sendResponse({ success: true });
           break;
         case "fillVaultItem": {
-          if (message.url !== location.href) { sendResponse({success:false, error:"The page changed."}); break; }
+          if (message.url !== location.href) { sendResponse({success:false, error:t("content_pageChanged")}); break; }
           const kind = message.itemType === "card" ? velaIsCardField : velaIsIdentityField;
           const fields = Array.from(document.querySelectorAll("input,select,textarea")).filter(el => kind(el) && velaVisibleField(el));
           const anchor = fields.includes(document.activeElement) ? document.activeElement : fields[0];
           const count = anchor ? (message.itemType === "card" ? velaFillCard(message.item, anchor) : velaFillIdentity(message.item, anchor, message.addressId)) : 0;
-          sendResponse({success:count > 0, error:count ? undefined : "No matching form fields on this page."});
+          sendResponse({success:count > 0, error:count ? undefined : t("content_noMatchingFields")});
           break;
         }
         case "fillCardPeer": {
@@ -676,15 +688,15 @@
 
   function velaPhishingWarningHtml() {
     if (velaHostRisk.level !== "warn") return "";
-    const detail = "It mixes writing systems to imitate another site's address.";
+    const detail = t("content_phishDetail");
     const shown =
       velaHostRisk.unicode && velaHostRisk.unicode !== globalThis.location.hostname
-        ? ` It decodes to <strong>${velaEscapeHtml(velaHostRisk.unicode)}</strong>.`
+        ? t("content_phishDecodes", [`<strong>${velaEscapeHtml(velaHostRisk.unicode)}</strong>`])
         : "";
     return `
       <div class="vela-dd-warning" data-vela-ui="true">
         <span class="vela-dd-warning-icon">⚠</span>
-        <span>This site's address may be impersonating another site. ${detail}${shown} VELA did not autofill.</span>
+        <span>${t("content_phishWarning", [detail, shown])}</span>
       </div>`;
   }
 
@@ -1500,7 +1512,7 @@
     icon.setAttribute("data-vela-ui", "true");
     icon.setAttribute("type", "button");
     icon.setAttribute("tabindex", "-1");
-    icon.setAttribute("title", "VELA – autofill");
+    icon.setAttribute("title", t("content_autofillTitle"));
     icon.className = "vela-field-icon";
     icon._velaField = field;
     icon.innerHTML = globalThis.VelaInstrument.icon(velaIsCardField(field) ? "card" : velaIsTotpInput(field) ? "key" : "shield", 14);
@@ -1579,7 +1591,7 @@
       gen.setAttribute("data-vela-ui", "true");
       gen.setAttribute("type", "button");
       gen.setAttribute("tabindex", "-1");
-      gen.setAttribute("title", "VELA – generate strong password");
+      gen.setAttribute("title", t("content_generateStrongTitle"));
       gen.className = "vela-field-icon vela-field-icon--gen";
       gen.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4L7 17M18.4 5.6L17 7"/><circle cx="12" cy="12" r="4"/></svg>`;
 
@@ -1632,7 +1644,7 @@
         </div>
         <div class="vela-dd-loading">
           <div class="vela-dd-spinner"></div>
-          <span>Searching vault…</span>
+          <span>${t("common_searchingVault")}</span>
         </div>`;
     } else if (logins && logins.requiresBiometric) {
       dd.innerHTML = `
@@ -1641,11 +1653,11 @@
           <span class="vela-dd-title">VELA</span>
         </div>
         <div class="vela-dd-empty">
-          Unlock VELA Desktop to show logins for <strong>${velaEscapeHtml(velaExtractDomain(location.href))}</strong>
+          ${t("content_unlockForLogins", [`<strong>${velaEscapeHtml(velaExtractDomain(location.href))}</strong>`])}
         </div>
         <button class="vela-dd-action-btn" data-vela-action="unlock-logins">
           <span class="vela-dd-action-icon">${globalThis.VelaInstrument.icon("lock",18)}</span>
-          Open VELA Desktop
+          ${t("common_openDesktop")}
         </button>`;
     } else if (isNewPassword) {
       dd.innerHTML = `
@@ -1655,22 +1667,22 @@
         </div>
         <button class="vela-dd-action-btn" data-vela-action="generate-password">
           <span class="vela-dd-action-icon">${globalThis.VelaInstrument.icon("dice",18)}</span>
-          Generate strong password
+          ${t("content_generateStrong")}
         </button>
         ${logins && logins.length > 0 ? `
         <div class="vela-dd-divider"></div>
-        <div class="vela-dd-section-label">Or fill existing login</div>
+        <div class="vela-dd-section-label">${t("content_orFillExisting")}</div>
         ${velaLoginListItems(logins)}` : ""}
         <div class="vela-dd-divider"></div>
         <button class="vela-dd-action-btn" data-vela-action="save-new">
           <span class="vela-dd-action-icon">${globalThis.VelaInstrument.icon("plus",18)}</span>
-          Save new account to VELA
+          ${t("content_saveNewAccount")}
         </button>`;
     } else if (logins && logins.length > 0) {
       dd.innerHTML = `
         <div class="vela-dd-header">
           <span class="vela-dd-logo">${velaShieldSvg(14)}</span>
-          <span class="vela-dd-title">FILL A LOGIN</span>
+          <span class="vela-dd-title">${t("content_fillALogin")}</span>
         </div>
         ${velaLoginListItems(logins)}`;
     } else {
@@ -1680,11 +1692,11 @@
           <span class="vela-dd-title">VELA</span>
         </div>
         <div class="vela-dd-empty">
-          No saved logins for <strong>${velaEscapeHtml(velaExtractDomain(location.href))}</strong>
+          ${t("content_noSavedLogins", [`<strong>${velaEscapeHtml(velaExtractDomain(location.href))}</strong>`])}
         </div>
         <button class="vela-dd-action-btn" data-vela-action="save-new">
           <span class="vela-dd-action-icon">${globalThis.VelaInstrument.icon("plus",18)}</span>
-          Add to VELA vault
+          ${t("content_addToVault")}
         </button>`;
     }
 
@@ -1766,7 +1778,7 @@
 
   function velaLoginListItems(logins) {
     return logins.map((login) => {
-      const name = velaEscapeHtml(login.name || velaExtractDomain(login.url || "") || "Login");
+      const name = velaEscapeHtml(login.name || velaExtractDomain(login.url || "") || t("common_loginFallback"));
       const user = velaEscapeHtml(login.username || "");
       const initial = name.charAt(0).toUpperCase();
       return `
@@ -1776,7 +1788,7 @@
             <div class="vela-dd-item-name">${name}</div>
             ${user ? `<div class="vela-dd-item-user">${user}</div>` : ""}
           </div>
-          <div class="vela-dd-item-fill-hint">Fill ↵</div>
+          <div class="vela-dd-item-fill-hint">${t("common_fillHint")}</div>
         </div>`;
     }).join("");
   }
@@ -1871,7 +1883,7 @@
 
   function velaCardListItems(cards) {
     return cards.map((card) => {
-      const name = velaEscapeHtml(card.name || "Card");
+      const name = velaEscapeHtml(card.name || t("common_cardFallback"));
       const digits = String(card.number || "").replace(/\D/g, "");
       const last4 = card.last4 || digits.slice(-4);
       const sub = [card.cardholderName, last4 ? `•••• ${last4}` : ""]
@@ -1883,9 +1895,9 @@
           <div class="vela-dd-item-info">
             <div class="vela-dd-item-name">${name}</div>
             ${sub ? `<div class="vela-dd-item-user">${sub}</div>` : ""}
-            ${card.exp ? `<div class="vela-card-expiry">EXP ${velaEscapeHtml(card.exp)}</div>` : ""}
+            ${card.exp ? `<div class="vela-card-expiry">${t("content_expPrefix", [velaEscapeHtml(card.exp)])}</div>` : ""}
           </div>
-          <div class="vela-dd-item-fill-hint">Fill ↵</div>
+          <div class="vela-dd-item-fill-hint">${t("common_fillHint")}</div>
         </div>`;
     }).join("");
   }
@@ -1904,18 +1916,18 @@
     const header = `
       <div class="vela-dd-header">
         <span class="vela-dd-logo">${velaShieldSvg(14)}</span>
-        <span class="vela-dd-title">PAYMENT CARDS</span>
+        <span class="vela-dd-title">${t("content_paymentCards")}</span>
       </div>`;
 
     if (cards === null) {
       dd.innerHTML = `${header}
         <div class="vela-dd-loading">
           <div class="vela-dd-spinner"></div>
-          <span>Searching vault…</span>
+          <span>${t("common_searchingVault")}</span>
         </div>`;
     } else if (!cards.length) {
       dd.innerHTML = `${header}
-        <div class="vela-dd-empty">No saved cards. Add one in VELA Desktop.</div>`;
+        <div class="vela-dd-empty">${t("content_noSavedCards")}</div>`;
     } else {
       dd.innerHTML = `${header}${velaCardListItems(cards)}`;
     }
@@ -2077,14 +2089,14 @@
     dd.className = "vela-inline-dropdown vela-autofill-animate-slide-up"; dd.dataset.velaUi = "true";
     if (velaDropdownEl) velaDropdownEl.remove();
     velaDropdownEl = dd;
-    dd.innerHTML = '<div class="vela-dd-header"><span class="vela-dd-title">IDENTITIES</span></div><div class="vela-dd-loading">Searching vault…</div>';
+    dd.innerHTML = `<div class="vela-dd-header"><span class="vela-dd-title">${t("common_identitiesHeader")}</span></div><div class="vela-dd-loading">${t("common_searchingVault")}</div>`;
     document.documentElement.appendChild(dd); velaPrepareDropdown(dd); velaPositionDropdown(field);
     let response;
     const pageUrl = location.href;
     try { response = await sendExtensionMessage("getIdentities", {url:pageUrl, userInitiated:false}); } catch (_) {}
     if (velaDropdownEl !== dd || velaActiveField !== field || location.href !== pageUrl) return;
     const choices = velaIdentityChoices(response?.success ? response.identities || [] : []);
-    dd.innerHTML = '<div class="vela-dd-header"><span class="vela-dd-title">IDENTITIES</span></div>' + (choices.length ? choices.map(({identity:i,address:a}, index) => `<div class="vela-dd-item" data-identity-index="${velaEscapeHtml(String(index))}"><div class="vela-dd-item-avatar">${globalThis.VelaInstrument.icon("user",18)}</div><div class="vela-dd-item-info"><div class="vela-dd-item-name">${velaEscapeHtml(i.name || [i.firstName,i.lastName].filter(Boolean).join(" "))}</div><div class="vela-dd-item-user">${velaEscapeHtml([a?.label,a?.line1,a?.city,i.email].filter(Boolean).join(" · "))}</div></div><div class="vela-dd-item-fill-hint">Fill ↵</div></div>`).join("") : `<div class="vela-dd-empty">${response?.requires_biometric ? "Unlock VELA Desktop and try again." : response?.success ? "No saved identities. Add one in VELA Desktop." : "Could not load identities. Open VELA Desktop and retry."}</div>`);
+    dd.innerHTML = `<div class="vela-dd-header"><span class="vela-dd-title">${t("common_identitiesHeader")}</span></div>` + (choices.length ? choices.map(({identity:i,address:a}, index) => `<div class="vela-dd-item" data-identity-index="${velaEscapeHtml(String(index))}"><div class="vela-dd-item-avatar">${globalThis.VelaInstrument.icon("user",18)}</div><div class="vela-dd-item-info"><div class="vela-dd-item-name">${velaEscapeHtml(i.name || [i.firstName,i.lastName].filter(Boolean).join(" "))}</div><div class="vela-dd-item-user">${velaEscapeHtml([a?.label,a?.line1,a?.city,i.email].filter(Boolean).join(" · "))}</div></div><div class="vela-dd-item-fill-hint">${t("common_fillHint")}</div></div>`).join("") : `<div class="vela-dd-empty">${response?.requires_biometric ? t("common_unlockDesktopRetry") : response?.success ? t("content_noSavedIdentities") : t("content_couldNotLoadIdentities")}</div>`);
     velaPrepareDropdown(dd); velaPositionDropdown(field);
     dd.querySelectorAll("[data-identity-index]").forEach(row => {
       row.addEventListener("mousedown", e => e.preventDefault());
@@ -2099,7 +2111,7 @@
       const response = await sendExtensionMessage(type === "card" ? "getCards" : "getIdentities", {url, userInitiated:true});
       if (velaDropdownEl !== dropdown || velaActiveField !== field || location.href !== url || !field.isConnected) return;
       const item = response?.success && response[type === "card" ? "cards" : "identities"]?.find(item => String(item.id) === String(id));
-      if (!item) { velaShowToast("Unlock VELA Desktop and try again.", true); return; }
+      if (!item) { velaShowToast(t("common_unlockDesktopRetry"), true); return; }
       velaHideDropdown();
       if (type === "card") {
         velaFillCard(item,field);
@@ -2107,7 +2119,7 @@
         // frames; fill the rest of the card where it lives.
         sendExtensionMessage("fillCardInFrames", {url, itemId:id}).catch(() => {});
       } else velaFillIdentity(item,field,addressId);
-    } catch (_) { velaShowToast("Could not fill this item. Try again.", true); }
+    } catch (_) { velaShowToast(t("content_couldNotFillItem"), true); }
     finally { delete dropdown.dataset.filling; }
   }
   /** Same autofill section, or the anchor has none (e.g. a plain email field
@@ -2122,7 +2134,7 @@
   function velaFillIdentity(identity, anchor, addressId) {
     const addresses = identity.addresses || [];
     // A chosen address that no longer exists is an error, not a cue to fill another one.
-    if (addressId && !addresses.some(a => a.id === addressId)) { velaShowToast("That address was removed. Choose it again.", true); return 0; }
+    if (addressId && !addresses.some(a => a.id === addressId)) { velaShowToast(t("content_addressRemoved"), true); return 0; }
     const address = addresses.find(a => a.id === addressId) || addresses[0] || {};
     const values = {...address, ...identity, fullName:[identity.firstName,identity.middleName,identity.lastName].filter(Boolean).join(" "), street:[address.line1,address.line2].filter(Boolean).join("\n")};
     try { values.countryName = new Intl.DisplayNames([document.documentElement.lang || "en"], {type:"region"}).of(address.countryCode); } catch (_) {}
@@ -2172,14 +2184,14 @@
     if (header) {
       const close = document.createElement("button");
       close.type = "button"; close.className = "vela-dd-close";
-      close.setAttribute("aria-label", "Close suggestions"); close.innerHTML = globalThis.VelaInstrument.icon("x",14);
+      close.setAttribute("aria-label", t("content_closeSuggestions")); close.innerHTML = globalThis.VelaInstrument.icon("x",14);
       close.addEventListener("mousedown", e => e.preventDefault());
       close.addEventListener("click", velaHideDropdown); header.appendChild(close);
     }
     const origin = document.createElement("div"); origin.className = "vela-dd-origin";
     origin.textContent = velaExtractDomain(location.href); dd.appendChild(origin);
     const footer = document.createElement("div"); footer.className = "vela-dd-footer";
-    footer.innerHTML = '<span>↑ ↓ Choose · ↵ Fill</span><button type="button">Open vault ↗</button>';
+    footer.innerHTML = `<span>${t("content_chooseFill")}</span><button type="button">${t("content_openVault")}</button>`;
     footer.querySelector("button").addEventListener("mousedown", e => e.preventDefault());
     footer.querySelector("button").addEventListener("click", () => sendExtensionMessage("openVault"));
     dd.appendChild(footer);
@@ -2219,7 +2231,7 @@
     clearInterval(velaTotpTimer); velaTotpTimer=null;
     velaDropdownEl?.remove(); velaActiveField=field;
     const dd=document.createElement("div"); dd.setAttribute("data-vela-ui","true"); dd.className="vela-inline-dropdown vela-autofill-animate-slide-up";
-    dd.innerHTML=`<div class="vela-dd-header"><span class="vela-dd-logo">${velaShieldSvg(14)}</span><span class="vela-dd-title">ONE-TIME CODE</span></div><div class="vela-dd-loading">Loading authenticator codes…</div>`;
+    dd.innerHTML=`<div class="vela-dd-header"><span class="vela-dd-logo">${velaShieldSvg(14)}</span><span class="vela-dd-title">${t("content_oneTimeCode")}</span></div><div class="vela-dd-loading">${t("content_loadingAuthCodes")}</div>`;
     document.documentElement.appendChild(dd); velaDropdownEl=dd; velaPrepareDropdown(dd); velaPositionDropdown(field);
     const alive=()=>velaDropdownEl===dd && dd.isConnected;
     let result;
@@ -2235,9 +2247,9 @@
       const item=document.createElement("div");item.className="vela-dd-item";item.setAttribute("role","option");item.tabIndex=0;
       const ttl=response.remainingSecs == null ? 30 : Math.max(0,Number(response.remainingSecs)||0);
       const entry={login,item,code:response.code,remaining:ttl,expiresAt:Date.now()+ttl*1000,pending:false}; entries.push(entry);
-      item.innerHTML=`<div class="vela-dd-item-info"><div class="vela-dd-item-name">${velaEscapeHtml(login.name || "Authenticator")}</div><div class="vela-dd-item-user">${velaEscapeHtml(login.username || "")}</div><div class="vela-dd-totp-code"><span class="vela-code-readout"></span><span class="vela-totp-timer"></span></div></div>`;
+      item.innerHTML=`<div class="vela-dd-item-info"><div class="vela-dd-item-name">${velaEscapeHtml(login.name || t("content_authenticatorFallback"))}</div><div class="vela-dd-item-user">${velaEscapeHtml(login.username || "")}</div><div class="vela-dd-totp-code"><span class="vela-code-readout"></span><span class="vela-totp-timer"></span></div></div>`;
       item.setAttribute("aria-selected","false");
-      const update=()=>{item.querySelector(".vela-code-readout").innerHTML=globalThis.VelaInstrument.dots(entry.code,4);const timer=item.querySelector(".vela-totp-timer");timer.textContent=entry.remaining+"s";timer.dataset.expiring=entry.remaining<6;}; entry.update=update;update();
+      const update=()=>{item.querySelector(".vela-code-readout").innerHTML=globalThis.VelaInstrument.dots(entry.code,4);const timer=item.querySelector(".vela-totp-timer");timer.textContent=t("content_seconds",[String(entry.remaining)]);timer.dataset.expiring=entry.remaining<6;}; entry.update=update;update();
       item.addEventListener("mousedown",e=>e.preventDefault());
       item.addEventListener("mouseenter",()=>{velaSelectedIndex=entries.indexOf(entry);velaUpdateSelection(entries.map(x=>x.item));});
       item.addEventListener("click",(e)=>{if(!velaIsUserActivation(e))return;if(!entry.code||entry.remaining<=0||Date.now()>=entry.expiresAt)return;const code=entry.code;velaHideDropdown();fillElement(field,code);});
@@ -2245,7 +2257,7 @@
       dd.insertBefore(item,dd.querySelector(".vela-dd-origin"));
     }
     if(!alive())return;
-    if(!entries.length){const empty=document.createElement("div");empty.className="vela-dd-empty";empty.textContent=result.requiresBiometric?"Unlock VELA Desktop to access your authenticator codes.":"No authenticator codes available for this site.";dd.insertBefore(empty,dd.querySelector(".vela-dd-origin"));}
+    if(!entries.length){const empty=document.createElement("div");empty.className="vela-dd-empty";empty.textContent=result.requiresBiometric?t("content_unlockForAuthCodes"):t("content_noAuthCodes");dd.insertBefore(empty,dd.querySelector(".vela-dd-origin"));}
     velaPositionDropdown(field);
     if(!entries.length)return;
     velaTotpTimer=setInterval(async()=>{
@@ -2283,15 +2295,15 @@
       <div class="vela-modal vela-autofill-animate-slide-up">
         <div class="vela-modal-header">
           <div class="vela-modal-logo">${velaShieldSvg(20)}</div>
-          <h2 class="vela-modal-title">Choose account</h2>
-          <button class="vela-modal-close" data-vela-action="close" title="Close">
+          <h2 class="vela-modal-title">${t("content_chooseAccount")}</h2>
+          <button class="vela-modal-close" data-vela-action="close" title="${escapeAttr(t("common_close"))}">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
-        <p class="vela-modal-subtitle">Multiple logins saved for <strong>${velaEscapeHtml(velaExtractDomain(location.href))}</strong></p>
+        <p class="vela-modal-subtitle">${t("content_multipleLogins", [`<strong>${velaEscapeHtml(velaExtractDomain(location.href))}</strong>`])}</p>
         <div class="vela-account-list">
           ${logins.map((login) => {
-            const name = velaEscapeHtml(login.name || velaExtractDomain(login.url || "") || "Login");
+            const name = velaEscapeHtml(login.name || velaExtractDomain(login.url || "") || t("common_loginFallback"));
             const user = velaEscapeHtml(login.username || "");
             const initial = name.charAt(0).toUpperCase();
             return `
@@ -2661,14 +2673,14 @@
       <div class="vela-save-bar-inner">
         <span class="vela-save-bar-logo">${velaShieldSvg(18)}</span>
         <span class="vela-save-bar-text">
-          <strong>${isRegistration ? "A new account. A place in your vault." : "Save this login to VELA?"}</strong><small>${velaEscapeHtml(velaExtractDomain(location.href))}${username ? " · " + velaEscapeHtml(username) : ""}</small>
+          <strong>${isRegistration ? t("content_newAccountPlace") : t("content_saveLoginQuestion")}</strong><small>${velaEscapeHtml(velaExtractDomain(location.href))}${username ? " · " + velaEscapeHtml(username) : ""}</small>
         </span>
         <div class="vela-save-bar-actions">
-          <button class="vela-save-bar-btn vela-save-bar-never" data-vela-action="never">Never for this site</button>
-          <button class="vela-save-bar-btn vela-save-bar-dismiss" data-vela-action="dismiss">Not now</button>
-          <button class="vela-save-bar-btn vela-save-bar-save" data-vela-action="save">Review & save</button>
+          <button class="vela-save-bar-btn vela-save-bar-never" data-vela-action="never">${t("content_neverForSite")}</button>
+          <button class="vela-save-bar-btn vela-save-bar-dismiss" data-vela-action="dismiss">${t("content_notNow")}</button>
+          <button class="vela-save-bar-btn vela-save-bar-save" data-vela-action="save">${t("content_reviewSave")}</button>
         </div>
-        <button class="vela-save-bar-close" data-vela-action="close" title="Close">
+        <button class="vela-save-bar-close" data-vela-action="close" title="${escapeAttr(t("common_close"))}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>`;
@@ -2706,13 +2718,13 @@
       <div class="vela-save-bar-inner">
         <span class="vela-save-bar-logo">${velaShieldSvg(18)}</span>
         <span class="vela-save-bar-text">
-          <strong>A new password. Same account.</strong><small>${velaEscapeHtml(name)} · ${velaEscapeHtml(velaExtractDomain(location.href))}</small>
+          <strong>${t("content_newPasswordSameAccount")}</strong><small>${velaEscapeHtml(name)} · ${velaEscapeHtml(velaExtractDomain(location.href))}</small>
         </span>
         <div class="vela-save-bar-actions">
-          <button class="vela-save-bar-btn vela-save-bar-dismiss" data-vela-action="dismiss">Not now</button>
-          <button class="vela-save-bar-btn vela-save-bar-save" data-vela-action="update">Review update</button>
+          <button class="vela-save-bar-btn vela-save-bar-dismiss" data-vela-action="dismiss">${t("content_notNow")}</button>
+          <button class="vela-save-bar-btn vela-save-bar-save" data-vela-action="update">${t("content_reviewUpdate")}</button>
         </div>
-        <button class="vela-save-bar-close" data-vela-action="close" title="Close">
+        <button class="vela-save-bar-close" data-vela-action="close" title="${escapeAttr(t("common_close"))}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>`;
@@ -2742,10 +2754,10 @@
 
   function velaConfirmNeverSave() {
     const overlay=document.createElement("div");overlay.className="vela-overlay";overlay.setAttribute("data-vela-ui","true");
-    overlay.innerHTML=`<div class="vela-modal"><div class="vela-modal-header"><h2 class="vela-modal-title">SITE PREFERENCE</h2><button class="vela-modal-close" aria-label="Close">${globalThis.VelaInstrument.icon("x")}</button></div><div class="vela-modal-intro">No more nudges here?</div><p class="vela-modal-subtitle">VELA will stop asking to save logins on ${velaEscapeHtml(velaExtractDomain(location.href))}. Your existing items and click-to-fill stay available.</p><div class="vela-modal-actions"><button class="vela-btn vela-btn-ghost" data-cancel>Cancel</button><button class="vela-btn vela-btn-primary" data-confirm>Turn off prompts</button></div></div>`;
+    overlay.innerHTML=`<div class="vela-modal"><div class="vela-modal-header"><h2 class="vela-modal-title">${t("content_sitePreference")}</h2><button class="vela-modal-close" aria-label="${t("common_close")}">${globalThis.VelaInstrument.icon("x")}</button></div><div class="vela-modal-intro">${t("content_noMoreNudges")}</div><p class="vela-modal-subtitle">${t("content_stopAsking", [velaEscapeHtml(velaExtractDomain(location.href))])}</p><div class="vela-modal-actions"><button class="vela-btn vela-btn-ghost" data-cancel>${t("common_cancel")}</button><button class="vela-btn vela-btn-primary" data-confirm>${t("content_turnOffPrompts")}</button></div></div>`;
     const close=()=>overlay.remove();overlay.querySelector(".vela-modal-close").onclick=close;overlay.querySelector("[data-cancel]").onclick=close;
     overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
-    overlay.querySelector("[data-confirm]").onclick=async()=>{const button=overlay.querySelector("[data-confirm]");button.disabled=true;try{await velaAddNeverSave(velaExtractDomain(location.href));velaHideSaveBar();close();velaShowToast("Save prompts turned off for this site.");}catch(_){button.disabled=false;velaShowToast("Could not save this preference. Try again.",true);}};
+    overlay.querySelector("[data-confirm]").onclick=async()=>{const button=overlay.querySelector("[data-confirm]");button.disabled=true;try{await velaAddNeverSave(velaExtractDomain(location.href));velaHideSaveBar();close();velaShowToast(t("content_promptsOff"));}catch(_){button.disabled=false;velaShowToast(t("content_prefFailed"),true);}};
     document.documentElement.appendChild(overlay);velaPrepareModal(overlay);
   }
 
@@ -2767,15 +2779,15 @@
       <div class="vela-modal vela-autofill-animate-slide-up">
         <div class="vela-modal-header">
           <div class="vela-modal-logo">${velaShieldSvg(20)}</div>
-          <h2 class="vela-modal-title">${isUpdate ? "Update in VELA" : "Save to VELA"}</h2>
-          <button class="vela-modal-close" data-vela-action="close" title="Close">
+          <h2 class="vela-modal-title">${isUpdate ? t("content_updateInVela") : t("content_saveToVela")}</h2>
+          <button class="vela-modal-close" data-vela-action="close" title="${escapeAttr(t("common_close"))}">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
         ${isUpdate ? `
         <div class="vela-modal-site-badge">
           <span class="vela-modal-site-icon">${velaEscapeHtml((updateLogin.name || domain).charAt(0).toUpperCase())}</span>
-          <span class="vela-modal-site-name">Updating ${velaEscapeHtml(updateLogin.name || domain)}</span>
+          <span class="vela-modal-site-name">${t("content_updating", [velaEscapeHtml(updateLogin.name || domain)])}</span>
         </div>` : `
         <div class="vela-modal-site-badge">
           <span class="vela-modal-site-icon">${domain.charAt(0).toUpperCase()}</span>
@@ -2783,29 +2795,29 @@
         </div>`}
         <div class="vela-save-fields">
           <div class="vela-save-field">
-            <label class="vela-save-label">Name</label>
-            <input class="vela-save-input" id="vela-save-name" data-vela-ui="true" type="text" value="${velaEscapeHtml(updateLogin ? (updateLogin.name || domain) : domain)}" placeholder="Login name"/>
+            <label class="vela-save-label">${t("content_name")}</label>
+            <input class="vela-save-input" id="vela-save-name" data-vela-ui="true" type="text" value="${velaEscapeHtml(updateLogin ? (updateLogin.name || domain) : domain)}" placeholder="${t("content_loginNamePlaceholder")}"/>
           </div>
           <div class="vela-save-field">
-            <label class="vela-save-label">Username / Email</label>
-            <input class="vela-save-input" id="vela-save-username" data-vela-ui="true" type="text" value="${velaEscapeHtml(username || (updateLogin ? updateLogin.username : "") || "")}" placeholder="Enter username"/>
+            <label class="vela-save-label">${t("content_usernameEmail")}</label>
+            <input class="vela-save-input" id="vela-save-username" data-vela-ui="true" type="text" value="${velaEscapeHtml(username || (updateLogin ? updateLogin.username : "") || "")}" placeholder="${t("content_enterUsername")}"/>
           </div>
           <div class="vela-save-field">
-            <label class="vela-save-label">Password</label>
+            <label class="vela-save-label">${t("content_password")}</label>
             <div class="vela-save-pw-wrap">
-              <input class="vela-save-input" id="vela-save-password" data-vela-ui="true" type="password" value="${velaEscapeHtml(password || "")}" placeholder="Enter password"/>
-              <button class="vela-save-pw-toggle" data-vela-action="toggle-pw" title="Show/hide password">
+              <input class="vela-save-input" id="vela-save-password" data-vela-ui="true" type="password" value="${velaEscapeHtml(password || "")}" placeholder="${t("content_enterPassword")}"/>
+              <button class="vela-save-pw-toggle" data-vela-action="toggle-pw" title="${escapeAttr(t("content_showHidePassword"))}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
-              <button class="vela-save-pw-gen" data-vela-action="open-gen" title="Generate password">
+              <button class="vela-save-pw-gen" data-vela-action="open-gen" title="${escapeAttr(t("content_generatePassword"))}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>
               </button>
             </div>
           </div>
         </div>
         <div class="vela-modal-actions">
-          <button class="vela-btn vela-btn-ghost" data-vela-action="close">Cancel</button>
-          <button class="vela-btn vela-btn-primary" data-vela-action="save">${isUpdate ? "Update Password" : "Save to Vault"}</button>
+          <button class="vela-btn vela-btn-ghost" data-vela-action="close">${t("common_cancel")}</button>
+          <button class="vela-btn vela-btn-primary" data-vela-action="save">${isUpdate ? t("content_updatePassword") : t("content_saveToVault")}</button>
         </div>
       </div>`;
 
@@ -2839,10 +2851,10 @@
         overlay.querySelector("#vela-save-password").classList.add("vela-input-error");
         return;
       }
-      const idleLabel = isUpdate ? "Update Password" : "Save to Vault";
+      const idleLabel = isUpdate ? t("content_updatePassword") : t("content_saveToVault");
       const saveBtn = overlay.querySelector("[data-vela-action='save']");
       saveBtn.disabled = true;
-      saveBtn.textContent = isUpdate ? "Updating…" : "Saving…";
+      saveBtn.textContent = isUpdate ? t("content_updatingEllipsis") : t("content_savingEllipsis");
       try {
         const payload = {
           name: name || velaExtractDomain(location.href),
@@ -2857,17 +2869,17 @@
         if (response && response.success) {
           close();
           velaClearPendingCapture();
-          velaShowToast(isUpdate ? "Password updated in VELA ✓" : "Saved to VELA vault ✓");
+          velaShowToast(isUpdate ? t("content_passwordUpdated") : t("content_savedToVault"));
         } else {
           saveBtn.disabled = false;
           saveBtn.textContent = idleLabel;
-          const reason = response && response.error ? response.error : "is VELA Desktop running?";
-          velaShowToast(`Failed to ${isUpdate ? "update" : "save"} – ${reason}`, true);
+          const reason = response && response.error ? response.error : t("content_desktopRunningQuestion");
+          velaShowToast(t(isUpdate ? "content_failedToUpdate" : "content_failedToSave", [reason]), true);
         }
       } catch (_) {
         saveBtn.disabled = false;
         saveBtn.textContent = idleLabel;
-        velaShowToast(`Failed to ${isUpdate ? "update" : "save"} – is VELA Desktop running?`, true);
+        velaShowToast(t(isUpdate ? "content_failedToUpdateDesktop" : "content_failedToSaveDesktop"), true);
       }
     });
   }
@@ -2893,20 +2905,20 @@
         <div class="vela-modal vela-autofill-animate-slide-up vela-gen-modal">
           <div class="vela-modal-header">
             <div class="vela-modal-logo">${velaShieldSvg(20)}</div>
-            <h2 class="vela-modal-title">Generate Password</h2>
-            <button class="vela-modal-close" data-vela-action="close" title="Close">
+            <h2 class="vela-modal-title">${t("content_generatePasswordTitle")}</h2>
+            <button class="vela-modal-close" data-vela-action="close" title="${escapeAttr(t("common_close"))}">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
 
-          <div class="vela-modal-intro">Make it hard to guess.</div>
+          <div class="vela-modal-intro">${t("content_makeHardToGuess")}</div>
           <div class="vela-gen-preview-wrap">
             <div class="vela-gen-preview" id="vela-gen-preview">${velaEscapeHtml(currentPassword)}</div>
             <div class="vela-gen-preview-actions">
-              <button class="vela-gen-icon-btn" data-vela-action="regenerate" title="Regenerate">
+              <button class="vela-gen-icon-btn" data-vela-action="regenerate" title="${escapeAttr(t("content_regenerate"))}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
               </button>
-              <button class="vela-gen-icon-btn" data-vela-action="copy" title="Copy to clipboard">
+              <button class="vela-gen-icon-btn" data-vela-action="copy" title="${escapeAttr(t("content_copyToClipboard"))}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               </button>
             </div>
@@ -2918,7 +2930,7 @@
 
           <div class="vela-gen-options">
             <div class="vela-gen-option-row vela-gen-length-row">
-              <label class="vela-gen-option-label">Length</label>
+              <label class="vela-gen-option-label">${t("content_length")}</label>
               <div class="vela-gen-length-control">
                 <input class="vela-gen-slider" id="vela-gen-length" data-vela-ui="true" type="range" min="8" max="64" value="${velaEscapeHtml(sliderLength)}" step="1"/>
                 <span class="vela-gen-length-value" id="vela-gen-length-val">${velaEscapeHtml(sliderLength)}</span>
@@ -2927,22 +2939,22 @@
 
             <div class="vela-gen-option-row">
               <label class="vela-gen-toggle-label">
-                <input class="vela-gen-checkbox" data-vela-ui="true" type="checkbox" data-opt="uppercase" aria-label="Uppercase letters" ${opts.uppercase ? "checked" : ""}/>
+                <input class="vela-gen-checkbox" data-vela-ui="true" type="checkbox" data-opt="uppercase" aria-label="${t("content_uppercaseLetters")}" ${opts.uppercase ? "checked" : ""}/>
                 <span class="vela-gen-checkbox-custom"></span>
                 <span>A–Z</span>
               </label>
               <label class="vela-gen-toggle-label">
-                <input class="vela-gen-checkbox" data-vela-ui="true" type="checkbox" data-opt="lowercase" aria-label="Lowercase letters" ${opts.lowercase ? "checked" : ""}/>
+                <input class="vela-gen-checkbox" data-vela-ui="true" type="checkbox" data-opt="lowercase" aria-label="${t("content_lowercaseLetters")}" ${opts.lowercase ? "checked" : ""}/>
                 <span class="vela-gen-checkbox-custom"></span>
                 <span>a–z</span>
               </label>
               <label class="vela-gen-toggle-label">
-                <input class="vela-gen-checkbox" data-vela-ui="true" type="checkbox" data-opt="numbers" aria-label="Numbers" ${opts.numbers ? "checked" : ""}/>
+                <input class="vela-gen-checkbox" data-vela-ui="true" type="checkbox" data-opt="numbers" aria-label="${t("content_numbers")}" ${opts.numbers ? "checked" : ""}/>
                 <span class="vela-gen-checkbox-custom"></span>
                 <span>0–9</span>
               </label>
               <label class="vela-gen-toggle-label">
-                <input class="vela-gen-checkbox" data-vela-ui="true" type="checkbox" data-opt="symbols" aria-label="Symbols" ${opts.symbols ? "checked" : ""}/>
+                <input class="vela-gen-checkbox" data-vela-ui="true" type="checkbox" data-opt="symbols" aria-label="${t("content_symbols")}" ${opts.symbols ? "checked" : ""}/>
                 <span class="vela-gen-checkbox-custom"></span>
                 <span>!@#</span>
               </label>
@@ -2953,8 +2965,8 @@
             <div class="vela-gen-divider"></div>
             <div class="vela-gen-alias-row">
               <div class="vela-gen-alias-info">
-                <label class="vela-gen-option-label">Email alias</label>
-                <span class="vela-gen-alias-hint" id="vela-gen-alias-hint">Hide your real address</span>
+                <label class="vela-gen-option-label">${t("content_emailAlias")}</label>
+                <span class="vela-gen-alias-hint" id="vela-gen-alias-hint">${t("content_hideRealAddress")}</span>
               </div>
               <button class="vela-btn vela-btn-ghost vela-gen-alias-btn" id="vela-gen-alias-btn">…</button>
             </div>
@@ -2962,8 +2974,8 @@
           </div>
 
           <div class="vela-modal-actions">
-            <button class="vela-btn vela-btn-ghost" data-vela-action="close">Cancel</button>
-            <button class="vela-btn vela-btn-primary" data-vela-action="use">Use this password</button>
+            <button class="vela-btn vela-btn-ghost" data-vela-action="close">${t("common_cancel")}</button>
+            <button class="vela-btn vela-btn-primary" data-vela-action="use">${t("content_useThisPassword")}</button>
           </div>
         </div>`;
 
@@ -2983,7 +2995,7 @@
 
       overlay.querySelector("[data-vela-action='copy']").addEventListener("click", () => {
         navigator.clipboard.writeText(currentPassword).catch(() => {});
-        velaShowToast("Password copied!");
+        velaShowToast(t("content_passwordCopied"));
       });
 
       overlay.querySelector("#vela-gen-length").addEventListener("input", (e) => {
@@ -3083,14 +3095,14 @@
     const showAlias = (alias) => {
       showResult(`
         <span class="vela-gen-alias-value">${velaEscapeHtml(alias)}</span>
-        <button class="vela-gen-icon-btn" data-vela-alias-copy title="Copy alias">
+        <button class="vela-gen-icon-btn" data-vela-alias-copy title="${escapeAttr(t("content_copyAlias"))}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
         </button>`);
       const copy = result.querySelector("[data-vela-alias-copy]");
       if (copy) {
         copy.addEventListener("click", () => {
           navigator.clipboard.writeText(alias).catch(() => {});
-          velaShowToast("Alias copied!");
+          velaShowToast(t("content_aliasCopied"));
         });
       }
     };
@@ -3107,7 +3119,7 @@
       if (mode !== "create") return;
       mode = "working";
       btn.disabled = true;
-      btn.textContent = "Creating…";
+      btn.textContent = t("content_creating");
       showResult("");
       const resp = await sendExtensionMessage("createEmailAlias", { url: location.href });
       if (!alive()) return;
@@ -3116,14 +3128,14 @@
         showAlias(resp.alias);
         velaApplyAliasToPage(resp.alias, targetField);
         mode = "create";
-        setRow(`Hide your real address with ${velaEscapeHtml(providerLabel)}`, "New alias", true);
+        setRow(t("content_hideAddressWith", [velaEscapeHtml(providerLabel)]), t("content_newAlias"), true);
       } else if (resp && resp.needsPermission) {
         mode = "connect";
-        setRow(`VELA lost permission to reach ${velaEscapeHtml(providerLabel)} — reconnect it in the popup`, "Open popup", true);
+        setRow(t("content_lostPermission", [velaEscapeHtml(providerLabel)]), t("content_openPopup"), true);
       } else {
-        showResult(`<span class="vela-gen-alias-error">${velaEscapeHtml(resp?.error || "Alias creation failed")}</span>`);
+        showResult(`<span class="vela-gen-alias-error">${velaEscapeHtml(resp?.error || t("content_aliasCreationFailed"))}</span>`);
         mode = "create";
-        setRow(`Hide your real address with ${velaEscapeHtml(providerLabel)}`, "Try again", true);
+        setRow(t("content_hideAddressWith", [velaEscapeHtml(providerLabel)]), t("content_tryAgain"), true);
       }
     });
 
@@ -3132,16 +3144,16 @@
       if (!provider || !provider.configured) {
         mode = "connect";
         providerLabel = "";
-        setRow("Connect addy.io, SimpleLogin or Firefox Relay in VELA's popup", "Connect", true);
+        setRow(t("content_connectProviders"), t("content_connect"), true);
         return;
       }
       mode = "create";
       providerLabel = provider.label;
-      setRow(`Hide your real address with ${velaEscapeHtml(providerLabel)}`, `Create with ${providerLabel}`, true);
+      setRow(t("content_hideAddressWith", [velaEscapeHtml(providerLabel)]), t("content_createWith", [providerLabel]), true);
     }).catch(() => {
       mode = "create";
       providerLabel = "";
-      setRow("Hide your real address", "Create", true);
+      setRow(t("content_hideRealAddress"), t("content_create"), true);
     });
   }
 
@@ -3184,7 +3196,7 @@
         filled = true;
       }
     }
-    if (filled) velaShowToast("Alias placed in the username field");
+    if (filled) velaShowToast(t("content_aliasPlaced"));
   }
 
   function velaGeneratePassword(opts) {
@@ -3226,11 +3238,11 @@
     if (/[^A-Za-z0-9]/.test(password)) score++;
 
     const levels = [
-      { max: 1, label: "Very weak", color: "var(--vela-error)" },
-      { max: 2, label: "Weak", color: "var(--vela-error)" },
-      { max: 3, label: "Fair", color: "var(--vela-violet)" },
-      { max: 4, label: "Good", color: "var(--vela-signal)" },
-      { max: 6, label: "Strong", color: "var(--vela-signal)" }
+      { max: 1, label: t("strength_veryWeak"), color: "var(--vela-error)" },
+      { max: 2, label: t("strength_weak"), color: "var(--vela-error)" },
+      { max: 3, label: t("strength_fair"), color: "var(--vela-violet)" },
+      { max: 4, label: t("strength_good"), color: "var(--vela-signal)" },
+      { max: 6, label: t("strength_strong"), color: "var(--vela-signal)" }
     ];
     const level = levels.find((l) => score <= l.max) || levels[levels.length - 1];
     const pct = Math.round((score / 6) * 100);

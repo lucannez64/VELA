@@ -96,7 +96,9 @@ struct AddEditItemView: View {
     }
 
     private var title: String {
-        isEditing ? "Edit \(kind.displayName.lowercased())" : "New \(kind.displayName.lowercased())"
+        isEditing
+            ? String(localized: "Edit \(kind.displayName.lowercased())")
+            : String(localized: "New \(kind.displayName.lowercased())")
     }
 
     var body: some View {
@@ -113,7 +115,7 @@ struct AddEditItemView: View {
                         .foregroundColor(ink.text)
                         .animation(nil, value: kind)
                     Spacer()
-                    InstrumentIconButton(icon: .x, label: "Cancel", iconSize: 17) { dismiss() }
+                    InstrumentIconButton(icon: .x, label: String(localized: "Cancel"), iconSize: 17) { dismiss() }
                         .accessibilityIdentifier("cancelButton")
                 }
                 .padding(.bottom, 14)
@@ -130,7 +132,7 @@ struct AddEditItemView: View {
                     .padding(.bottom, 4)
                 }
 
-                EditorField(label: kind == .secureNote ? "Title" : "Name", text: $name, id: "nameField", focus: $focus, chain: fieldOrder)
+                EditorField(label: kind == .secureNote ? String(localized: "Title") : String(localized: "Name"), text: $name, id: "nameField", focus: $focus, chain: fieldOrder)
 
                 Group {
                     switch kind {
@@ -138,9 +140,9 @@ struct AddEditItemView: View {
                     case .creditCard: cardFields
                     case .secureNote: noteFields
                     case .identity:
-                        EditorField(label: "First name", text: $firstName, id: "firstNameField", focus: $focus)
-                        EditorField(label: "Last name", text: $lastName, id: "lastNameField", focus: $focus)
-                        EditorField(label: "SSN", text: $ssn, id: "ssnField", focus: $focus, secret: true)
+                        EditorField(label: String(localized: "First name"), text: $firstName, id: "firstNameField", focus: $focus)
+                        EditorField(label: String(localized: "Last name"), text: $lastName, id: "lastNameField", focus: $focus)
+                        EditorField(label: String(localized: "SSN"), text: $ssn, id: "ssnField", focus: $focus, secret: true)
                         IdentityDetailsEditor(details: $identityDetails)
                     default: EmptyView()
                     }
@@ -148,7 +150,7 @@ struct AddEditItemView: View {
                 .transition(.opacity)
 
                 if kind != .secureNote {
-                    EditorField(label: "Notes", text: $notes, id: "notesField", focus: $focus, chain: fieldOrder, multiline: true)
+                    EditorField(label: String(localized: "Notes"), text: $notes, id: "notesField", focus: $focus, chain: fieldOrder, multiline: true)
                 }
 
                 RichFieldsSection(
@@ -185,10 +187,10 @@ struct AddEditItemView: View {
         // Sticky save bar: rides above the keyboard so it is always reachable.
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                InstrumentPill(text: isEditing ? "Save changes" : "Save item", icon: .check, style: .primary,
+                InstrumentPill(text: isEditing ? String(localized: "Save changes") : String(localized: "Save item"), icon: .check, style: .primary,
                                fullWidth: true, enabled: canSave) { save() }
                     .accessibilityIdentifier("saveButton")
-                FineText("Encrypted on this device before it syncs.", size: 9)
+                FineText(String(localized: "Encrypted on this device before it syncs."), size: 9)
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
@@ -211,10 +213,10 @@ struct AddEditItemView: View {
     }
 
     @ViewBuilder private var loginFields: some View {
-        EditorField(label: "Website", text: $url, id: "urlField", focus: $focus, chain: fieldOrder, keyboard: .URL)
-        EditorField(label: "Username or email", text: $username, id: "usernameField", focus: $focus, chain: fieldOrder, keyboard: .emailAddress)
-        EditorField(label: "Password", text: $password, id: "passwordField", focus: $focus, chain: fieldOrder, secret: true, mono: true) {
-            InstrumentIconButton(icon: .dice, label: "Generate password", size: 36, iconSize: 16, bordered: false, tint: ink.violet) {
+        EditorField(label: String(localized: "Website"), text: $url, id: "urlField", focus: $focus, chain: fieldOrder, keyboard: .URL)
+        EditorField(label: String(localized: "Username or email"), text: $username, id: "usernameField", focus: $focus, chain: fieldOrder, keyboard: .emailAddress)
+        EditorField(label: String(localized: "Password"), text: $password, id: "passwordField", focus: $focus, chain: fieldOrder, secret: true, mono: true) {
+            InstrumentIconButton(icon: .dice, label: String(localized: "Generate password"), size: 36, iconSize: 16, bordered: false, tint: ink.violet) {
                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                 withAnimation(.instrument(0.25)) {
                     password = InstrumentGenerator.password(length: Int(genLength), upper: genUppercase, lower: true,
@@ -223,21 +225,21 @@ struct AddEditItemView: View {
             }
             .accessibilityIdentifier("generateButton")
         }
-        EditorField(label: "Authenticator key (optional)", text: $totp, id: "totpField", focus: $focus, chain: fieldOrder, mono: true)
+        EditorField(label: String(localized: "Authenticator key (optional)"), text: $totp, id: "totpField", focus: $focus, chain: fieldOrder, mono: true)
     }
 
     @ViewBuilder private var cardFields: some View {
-        EditorField(label: "Cardholder name", text: $cardholder, id: "cardholderField", focus: $focus, chain: fieldOrder)
-        EditorField(label: "Card number", text: $number, id: "cardNumberField", focus: $focus, chain: fieldOrder, keyboard: .numberPad, mono: true)
+        EditorField(label: String(localized: "Cardholder name"), text: $cardholder, id: "cardholderField", focus: $focus, chain: fieldOrder)
+        EditorField(label: String(localized: "Card number"), text: $number, id: "cardNumberField", focus: $focus, chain: fieldOrder, keyboard: .numberPad, mono: true)
         HStack(spacing: 9) {
-            EditorField(label: "Expiry (MM/YY)", text: $exp, id: "expField", focus: $focus, chain: fieldOrder, keyboard: .numbersAndPunctuation, mono: true)
-            EditorField(label: "Security code", text: $cvv, id: "cvvField", focus: $focus, chain: fieldOrder, keyboard: .numberPad, secret: true, mono: true)
+            EditorField(label: String(localized: "Expiry (MM/YY)"), text: $exp, id: "expField", focus: $focus, chain: fieldOrder, keyboard: .numbersAndPunctuation, mono: true)
+            EditorField(label: String(localized: "Security code"), text: $cvv, id: "cvvField", focus: $focus, chain: fieldOrder, keyboard: .numberPad, secret: true, mono: true)
         }
-        EditorField(label: "PIN (optional)", text: $pin, id: "pinField", focus: $focus, chain: fieldOrder, keyboard: .numberPad, secret: true, mono: true)
+        EditorField(label: String(localized: "PIN (optional)"), text: $pin, id: "pinField", focus: $focus, chain: fieldOrder, keyboard: .numberPad, secret: true, mono: true)
     }
 
     @ViewBuilder private var noteFields: some View {
-        EditorField(label: "Note", text: $content, id: "contentField", focus: $focus, chain: fieldOrder, multiline: true)
+        EditorField(label: String(localized: "Note"), text: $content, id: "contentField", focus: $focus, chain: fieldOrder, multiline: true)
     }
 
     private func save() {

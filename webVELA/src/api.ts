@@ -2,6 +2,8 @@
 // the API, so all paths are relative (`connect-src 'self'` in the CSP).
 //
 // For local dev against a remote server, set `VITE_API_BASE`.
+import { t } from './i18n';
+
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
 
 export interface StartRequest {
@@ -20,7 +22,7 @@ export async function startSession(body: StartRequest): Promise<string> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`Could not start session (HTTP ${r.status})`);
+  if (!r.ok) throw new Error(t('api.startSessionFailed', { status: r.status }));
   return ((await r.json()) as { session_id: string }).session_id;
 }
 
@@ -40,14 +42,14 @@ export async function pollSession(id: string, pollSecret: string): Promise<PollR
   const r = await fetch(`${BASE}/web-session/${id}`, {
     headers: { 'X-Web-Session-Secret': pollSecret },
   });
-  if (!r.ok) throw new Error(`Poll failed (HTTP ${r.status})`);
+  if (!r.ok) throw new Error(t('api.pollFailed', { status: r.status }));
   return (await r.json()) as PollResponse;
 }
 
 /** A challenge for `POST /web-session/:id/token`; the server rejects it elsewhere. */
 export async function getChallenge(): Promise<string> {
   const r = await fetch(`${BASE}/auth/challenge?purpose=web_token`);
-  if (!r.ok) throw new Error(`Challenge failed (HTTP ${r.status})`);
+  if (!r.ok) throw new Error(t('api.challengeFailed', { status: r.status }));
   return ((await r.json()) as { challenge: string }).challenge;
 }
 
@@ -63,7 +65,7 @@ export async function getSessionToken(id: string, challenge: string, signature: 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ challenge, signature }),
   });
-  if (!r.ok) throw new Error(`Token request failed (HTTP ${r.status})`);
+  if (!r.ok) throw new Error(t('api.tokenFailed', { status: r.status }));
   return (await r.json()) as TokenResponse;
 }
 
@@ -149,20 +151,20 @@ export class AuthedSession {
   /** All vault chunks the server holds, keyed by chunk id. */
   async manifest(): Promise<Map<string, ChunkMeta>> {
     const r = await this.req('GET', '/vault/sync');
-    if (!r.ok) throw new Error(`Sync failed (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(t('api.syncFailed', { status: r.status }));
     const m = (await r.json()) as {
       epoch: number;
       chunks: { chunk_id: string; version: number; lamport_clock: number }[];
     };
-    if (!Number.isSafeInteger(m.epoch) || m.epoch < 1) throw new Error('Server returned an invalid vault epoch.');
+    if (!Number.isSafeInteger(m.epoch) || m.epoch < 1) throw new Error(t('api.invalidEpoch'));
     if (!this.epochPinned) {
       this.epoch = m.epoch;
       this.epochPinned = true;
     } else if (m.epoch !== this.epoch) {
       throw new Error(
         m.epoch < this.epoch
-          ? `The server offered vault key epoch ${m.epoch} after this page had already pinned epoch ${this.epoch}; refusing the downgrade.`
-          : `The vault key epoch changed to ${m.epoch} while this page was open (it was ${this.epoch}); reload this page and approve access again.`,
+          ? t('api.epochDowngrade', { offered: m.epoch, pinned: this.epoch })
+          : t('api.epochChanged', { current: m.epoch, previous: this.epoch }),
       );
     }
     const out = new Map<string, ChunkMeta>();
@@ -174,7 +176,7 @@ export class AuthedSession {
   async getChunk(chunkId: string): Promise<Uint8Array | null> {
     const r = await this.req('GET', `/vault/chunk/${chunkId}`);
     if (r.status === 404) return null;
-    if (!r.ok) throw new Error(`Chunk fetch failed (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(t('api.chunkFetchFailed', { status: r.status }));
     return new Uint8Array(await r.arrayBuffer());
   }
 
@@ -186,8 +188,8 @@ export class AuthedSession {
       'X-Lamport-Clock': String(lamport),
       'X-Vela-Epoch': String(this.epoch),
     });
-    if (r.status === 409) throw new Error('The vault changed on another device — reload to get the latest.');
-    if (!r.ok) throw new Error(`Save failed (HTTP ${r.status})`);
+    if (r.status === 409) throw new Error(t('api.vaultChanged'));
+    if (!r.ok) throw new Error(t('api.saveFailed', { status: r.status }));
     const body = (await r.json().catch(() => ({}))) as { version?: number };
     return body.version ?? ifMatch + 1;
   }
@@ -212,7 +214,7 @@ export class AuthedSession {
     });
     const renewed = r.headers.get('X-New-Token');
     if (renewed) this.token = renewed;
-    if (!r.ok || !r.body) throw new Error(`Event stream failed (HTTP ${r.status})`);
+    if (!r.ok || !r.body) throw new Error(t('api.eventStreamFailed', { status: r.status }));
 
     const reader = r.body.getReader();
     const decoder = new TextDecoder();

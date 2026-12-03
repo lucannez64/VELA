@@ -10,6 +10,7 @@ const path = require("path");
 function stub() {
   const on = { addListener() {} };
   globalThis.browser = {
+    i18n: require("./i18n-stub.cjs"),
     runtime: {
       onConnect: on,
       onMessage: on,

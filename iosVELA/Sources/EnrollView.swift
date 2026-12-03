@@ -142,7 +142,7 @@ struct EnrollView: View {
                     }
                 }
                 Section {
-                    Button(isV3Code ? "Continue" : "Join") {
+                    Button(isV3Code ? String(localized: "Continue") : String(localized: "Join")) {
                         // Which flow runs is decided by the code's own prefix,
                         // never guessed: a v2 and a v3 install have to keep
                         // enrolling each other until old builds age out.

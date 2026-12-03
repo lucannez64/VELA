@@ -16,24 +16,24 @@ struct DevicesView: View {
             ink.bg.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    BackHead(title: "More / Devices") { dismiss() }
+                    BackHead(title: String(localized: "More / Devices")) { dismiss() }
                         .arrive(0)
 
                     HStack(alignment: .center) {
-                        InstrumentHeading(eyebrow: "03 / This device",
-                                          title: "Your devices.",
-                                          subtitle: "Every device that can open your vault.")
-                        InstrumentIconButton(icon: .refresh, label: "Refresh") { vm.refresh() }
+                        InstrumentHeading(eyebrow: String(localized: "03 / This device"),
+                                          title: String(localized: "Your devices."),
+                                          subtitle: String(localized: "Every device that can open your vault."))
+                        InstrumentIconButton(icon: .refresh, label: String(localized: "Refresh")) { vm.refresh() }
                             .disabled(vm.busy)
                             .accessibilityIdentifier("refreshDevicesButton")
                     }
                     .arrive(1)
 
-                    GroupLabel(text: "01 / Enrolled devices")
+                    GroupLabel(text: String(localized: "01 / Enrolled devices"))
                         .arrive(2)
                     InstrumentGroup {
                         if vm.devices.isEmpty {
-                            FineText("No devices yet.").padding(15)
+                            FineText(String(localized: "No devices yet.")).padding(15)
                         } else {
                             ForEach(vm.devices.indices, id: \.self) { index in
                                 if index > 0 { GroupDivider() }
@@ -44,11 +44,11 @@ struct DevicesView: View {
                     .disabled(vm.busy)
                     .arrive(3)
 
-                    GroupLabel(text: "02 / Web sessions")
+                    GroupLabel(text: String(localized: "02 / Web sessions"))
                         .arrive(4)
                     InstrumentGroup {
                         if vm.webSessions.isEmpty {
-                            FineText("No active web sessions.").padding(15)
+                            FineText(String(localized: "No active web sessions.")).padding(15)
                         } else {
                             ForEach(vm.webSessions.indices, id: \.self) { index in
                                 if index > 0 { GroupDivider() }
@@ -96,9 +96,9 @@ struct DevicesView: View {
                         .font(InstrumentFont.body(10))
                         .foregroundColor(ink.muted)
                         .lineLimit(1)
-                    if isCurrent { InstrumentTag(text: "This device", kind: .ok) }
-                    if device.pending { InstrumentTag(text: "Pending", kind: .plain) }
-                    if device.revoked { InstrumentTag(text: "Revoked", kind: .risk) }
+                    if isCurrent { InstrumentTag(text: String(localized: "This device"), kind: .ok) }
+                    if device.pending { InstrumentTag(text: String(localized: "Pending"), kind: .plain) }
+                    if device.revoked { InstrumentTag(text: String(localized: "Revoked"), kind: .risk) }
                 }
             }
             Spacer(minLength: 8)
@@ -125,9 +125,9 @@ struct DevicesView: View {
                                   kind: readWrite ? TagKind.risk : TagKind.ok)
                 }
                 if let exp = session.expires_at {
-                    FineText("Expires \(exp.prefix(16).replacingOccurrences(of: "T", with: " "))", size: 10)
+                    FineText(String(localized: "Expires \(exp.prefix(16).replacingOccurrences(of: "T", with: " "))"), size: 10)
                 } else {
-                    FineText("No expiry set", size: 10)
+                    FineText(String(localized: "No expiry set"), size: 10)
                 }
             }
             Spacer(minLength: 8)

@@ -11,6 +11,7 @@ use gpui::{div, prelude::*, px, Context, EventEmitter, IntoElement, MouseButton,
 
 use crate::animation;
 use crate::fonts;
+use crate::i18n::{t, Key};
 use crate::icon::icon;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -33,6 +34,7 @@ impl NavView {
         NavView::Settings,
     ];
 
+    /// Stable English id used for element ids and animation keys.
     fn label(self) -> &'static str {
         match self {
             NavView::Vault => "Vault",
@@ -42,6 +44,21 @@ impl NavView {
             NavView::BreachMonitor => "Breach Monitor",
             NavView::Settings => "Settings",
         }
+    }
+
+    fn key(self) -> Key {
+        match self {
+            NavView::Vault => Key::NavVault,
+            NavView::Devices => Key::NavDevices,
+            NavView::Sharing => Key::NavSharing,
+            NavView::Audit => Key::NavAudit,
+            NavView::BreachMonitor => Key::NavBreachMonitor,
+            NavView::Settings => Key::NavSettings,
+        }
+    }
+
+    fn display(self) -> &'static str {
+        t(self.key())
     }
 
     fn icon_name(self) -> &'static str {
@@ -71,6 +88,8 @@ pub struct Sidebar {
 impl Sidebar {
     pub fn new(cx: &mut Context<Self>) -> Self {
         cx.observe_global::<crate::theme::ActiveTheme>(|_, cx| cx.notify())
+            .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
             .detach();
         Self {
             active: NavView::Vault,
@@ -123,14 +142,14 @@ impl Render for Sidebar {
                     .px_6()
                     .mb_6()
                     .child(
-                        fonts::tracked_text("VELA VAULT", px(12.), 0.1)
+                        fonts::tracked_text(t(Key::SidebarBrand), px(12.), 0.1)
                             .font_family(fonts::HEADLINE)
                             .font_weight(gpui::FontWeight::BLACK)
                             .text_xs()
                             .text_color(palette.primary),
                     )
                     .child(
-                        fonts::tracked_text("Zero-Knowledge Active", px(10.), -0.05)
+                        fonts::tracked_text(t(Key::SidebarZeroKnowledge), px(10.), -0.05)
                             .text_color(palette.outline)
                             .text_size(px(10.)),
                     ),
@@ -158,7 +177,7 @@ impl Render for Sidebar {
             } else {
                 (base_bg, base_text)
             };
-            let mut row = crate::ui::navigation_row(view.label(), selected, &palette)
+            let mut row = crate::ui::navigation_row(view.display(), selected, &palette)
                 .bg(bg)
                 .text_color(text_color)
                 .child(icon(view.icon_name(), px(18.), text_color));
@@ -168,7 +187,7 @@ impl Render for Sidebar {
                 row.justify_start().px_6()
             };
             if !collapsed {
-                row = row.child(view.label());
+                row = row.child(view.display());
             }
             if let Some(hover_t) = hover_t {
                 row = row.on_hover(move |is_hovered, _, cx| {
@@ -232,7 +251,7 @@ impl Render for Sidebar {
             .cursor_pointer()
             .child(icon("add", px(18.), palette.primary));
         if !collapsed {
-            add_item = add_item.child(fonts::tracked_text("Add Item", px(14.), 0.05));
+            add_item = add_item.child(fonts::tracked_text(t(Key::SidebarAddItem), px(14.), 0.05));
         }
         add_item = add_item
             .on_hover(move |is_hovered, _, cx| {
@@ -271,7 +290,11 @@ impl Render for Sidebar {
             .cursor_pointer()
             .child(icon("lock", px(18.), palette.on_surface));
         if !collapsed {
-            lock = lock.child(fonts::tracked_text("LOCK SESSION", px(12.), 0.1));
+            lock = lock.child(fonts::tracked_text(
+                t(Key::SidebarLockSession),
+                px(12.),
+                0.1,
+            ));
         }
         lock = lock
             .on_hover(move |is_hovered, _, cx| {

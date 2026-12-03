@@ -35,12 +35,12 @@ struct OverviewScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 InstrumentBrand(sync: sync, onLock: onLock).arrive(0)
-                InstrumentHeading(eyebrow: "Your private space", title: Greeting.now()).arrive(1)
+                InstrumentHeading(eyebrow: String(localized: "Your private space"), title: Greeting.now()).arrive(1)
                 hero.arrive(2, distance: 14)
                 HStack(spacing: 10) {
-                    InstrumentTile(icon: .star, title: "\(items.filter(\.favorite).count)", caption: "Favourites", action: onFavorites)
+                    InstrumentTile(icon: .star, title: "\(items.filter(\.favorite).count)", caption: String(localized: "Favourites"), action: onFavorites)
                         .accessibilityIdentifier("favoritesTile")
-                    InstrumentTile(icon: .dice, title: "Generate", caption: "Something hard to guess.", action: onGenerate)
+                    InstrumentTile(icon: .dice, title: String(localized: "Generate"), caption: String(localized: "Something hard to guess."), action: onGenerate)
                         .accessibilityIdentifier("generateTile")
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -49,8 +49,8 @@ struct OverviewScreen: View {
                 if !attention.isEmpty {
                     attentionCard(count: attention.count).padding(.top, 16).arrive(4)
                 }
-                SectionHead(label: "01 / Recently opened") {
-                    TextAction(text: "View all ↗", action: onVault)
+                SectionHead(label: String(localized: "01 / Recently opened")) {
+                    TextAction(text: String(localized: "View all ↗"), action: onVault)
                 }
                 .arrive(5)
                 if items.isEmpty {
@@ -79,7 +79,7 @@ struct OverviewScreen: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MonoLabel("One vault. Only yours.", color: Color(hex: 0xB2ACC3))
+            MonoLabel(String(localized: "One vault. Only yours."), color: Color(hex: 0xB2ACC3))
             Text("A little peace\nof mind.")
                 .font(InstrumentFont.display(29))
                 .tracking(-0.9)
@@ -89,7 +89,7 @@ struct OverviewScreen: View {
             HStack(alignment: .bottom) {
                 DotMatrix(value: countText, color: Color(hex: 0xE9DCFF))
                 Spacer(minLength: 12)
-                FineText("Items in your vault\nEncrypted on this device.", size: 10,
+                FineText(String(localized: "Items in your vault\nEncrypted on this device."), size: 10,
                          color: Color(rgba: 0xE6DDF5C7), alignment: .trailing)
             }
             .padding(.top, 26)
@@ -106,10 +106,10 @@ struct OverviewScreen: View {
             HStack(spacing: 10) {
                 InstrumentIcon(name: .shield, size: 20, color: ink.red)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(count == 1 ? "1 account needs attention" : "\(count) accounts need attention")
+                    Text(count == 1 ? String(localized: "1 account needs attention") : String(localized: "\(count) accounts need attention"))
                         .font(InstrumentFont.medium(14))
                         .foregroundColor(ink.text)
-                    FineText("A small check makes a difference.", size: 10)
+                    FineText(String(localized: "A small check makes a difference."), size: 10)
                 }
                 Spacer(minLength: 0)
                 InstrumentIcon(name: .chev, size: 16, color: ink.muted)
@@ -129,9 +129,9 @@ struct OverviewScreen: View {
             Text("A place for your essentials.")
                 .font(InstrumentFont.display(18))
                 .foregroundColor(ink.text)
-            FineText("Add a login, card or private note from your vault.", alignment: .center)
+            FineText(String(localized: "Add a login, card or private note from your vault."), alignment: .center)
                 .padding(.top, 12)
-            InstrumentPill(text: "Open vault", icon: .vault, action: onVault)
+            InstrumentPill(text: String(localized: "Open vault"), icon: .vault, action: onVault)
                 .padding(.top, 16)
         }
         .frame(maxWidth: .infinity)

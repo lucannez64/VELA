@@ -15,9 +15,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vela.android.R
 import com.vela.android.core.*
 import org.json.JSONObject
 import com.vela.android.core.VaultItem
@@ -54,36 +56,36 @@ fun VaultBrowserScreen(items: List<VaultItem>, itemCount: Int, onItemClick: (Vau
     Column(Modifier.fillMaxSize().background(VelaColors.SurfaceBase).padding(horizontal = 20.dp).padding(top = 4.dp)) {
         Box(Modifier.arrive(0)) { InstrumentBrand(onLock, syncState) }
         Row(Modifier.arrive(1), verticalAlignment = Alignment.CenterVertically) {
-            InstrumentHeading("01 / Your vault",
-                if (attentionOnly) "A little attention." else if (favoritesOnly) "Favourites." else "All the essentials.",
+            InstrumentHeading(stringResource(R.string.vault_heading_title),
+                if (attentionOnly) stringResource(R.string.vault_subtitle_attention) else if (favoritesOnly) stringResource(R.string.vault_subtitle_favourites) else stringResource(R.string.vault_subtitle_all),
                 modifier = Modifier.weight(1f))
-            InstrumentIconButton(InstrumentIcons.Plus, "Add item", onAddItem)
+            InstrumentIconButton(InstrumentIcons.Plus, stringResource(R.string.vault_add_item), onAddItem)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InstrumentPill("Collections", { showCollections = true })
-            if (organization.enabled) InstrumentPill(if(folder!=null || tag!=null) "Filtered · Change" else "All folders & tags",{scopePicker=true})
+            InstrumentPill(stringResource(R.string.vault_collections), { showCollections = true })
+            if (organization.enabled) InstrumentPill(if(folder!=null || tag!=null) stringResource(R.string.vault_filter_change) else stringResource(R.string.vault_all_folders_tags),{scopePicker=true})
         }
         SearchField(query, { query = it }, Modifier.padding(top = 0.dp).arrive(2))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 3.dp, bottom = 7.dp).arrive(3),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(null to "All", "Login" to "Logins", "Card" to "Cards", "Note" to "Notes", "Identity" to "Identities", "Passkey" to "Passkeys").forEach { (type, label) ->
-                InstrumentChip(label, type == selectedType && !favoritesOnly && !attentionOnly, {
+            listOf<Pair<String?, Int>>(null to R.string.vault_filter_all, "Login" to R.string.vault_filter_logins, "Card" to R.string.vault_filter_cards, "Note" to R.string.vault_filter_notes, "Identity" to R.string.vault_filter_identities, "Passkey" to R.string.vault_filter_passkeys).forEach { (type, labelRes) ->
+                InstrumentChip(stringResource(labelRes), type == selectedType && !favoritesOnly && !attentionOnly, {
                     selectedType = type; favoritesOnly = false; attentionOnly = false
                 })
             }
-            if (favoritesOnly) InstrumentChip("Favourites ×", true, { favoritesOnly = false })
-            if (attentionOnly) InstrumentChip("Attention ×", true, { attentionOnly = false })
+            if (favoritesOnly) InstrumentChip(stringResource(R.string.vault_filter_favourites_active), true, { favoritesOnly = false })
+            if (attentionOnly) InstrumentChip(stringResource(R.string.vault_filter_attention_active), true, { attentionOnly = false })
         }
-        SectionHead("Saved items", Modifier.arrive(4)) {
+        SectionHead(stringResource(R.string.vault_saved_items), Modifier.arrive(4)) {
             Text(filtered.size.toString().padStart(2, '0'), fontFamily = InstrumentMono, fontSize = 11.sp, color = VelaColors.Violet)
         }
         if (filtered.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 32.dp).arrive(5),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (items.isEmpty()) "A place for your essentials." else "No matches.", fontSize = 14.sp, color = VelaColors.TextPrimary)
+                Text(if (items.isEmpty()) stringResource(R.string.vault_empty_title) else stringResource(R.string.vault_no_matches), fontSize = 14.sp, color = VelaColors.TextPrimary)
                 Spacer(Modifier.height(12.dp))
-                InstrumentFine(if (items.isEmpty()) "Save your first login, card or private note." else "Try another name or item type.")
-                if (items.isEmpty()) { Spacer(Modifier.height(18.dp)); InstrumentPill("Add an item", onAddItem, icon = InstrumentIcons.Plus) }
+                InstrumentFine(if (items.isEmpty()) stringResource(R.string.vault_empty_hint) else stringResource(R.string.vault_no_matches_hint))
+                if (items.isEmpty()) { Spacer(Modifier.height(18.dp)); InstrumentPill(stringResource(R.string.vault_add_first_item), onAddItem, icon = InstrumentIcons.Plus) }
             }
         } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
             itemsIndexed(filtered, key = { _, it -> it.id }) { i, item ->
@@ -91,16 +93,16 @@ fun VaultBrowserScreen(items: List<VaultItem>, itemCount: Int, onItemClick: (Vau
             }
         }
     }
-    RichDialog(showCollections,"Collections",{showCollections=false}) { CollectionsManager(organization,onEnableCollections,onMutateOrganization) }
-    RichDialog(scopePicker,"Filter collections",{scopePicker=false}) {
-        InstrumentPill("Clear filters",{folder=null;tag=null;scopePicker=false},Modifier.fillMaxWidth())
-        SheetLabel("Folders")
-        InstrumentMenuRow(null,"Unfiled") {folder="";scopePicker=false}
+    RichDialog(showCollections,stringResource(R.string.vault_collections),{showCollections=false}) { CollectionsManager(organization,onEnableCollections,onMutateOrganization) }
+    RichDialog(scopePicker,stringResource(R.string.vault_filter_collections_title),{scopePicker=false}) {
+        InstrumentPill(stringResource(R.string.vault_clear_filters),{folder=null;tag=null;scopePicker=false},Modifier.fillMaxWidth())
+        SheetLabel(stringResource(R.string.vault_folders))
+        InstrumentMenuRow(null,stringResource(R.string.vault_unfiled)) {folder="";scopePicker=false}
         organization.folders.forEach {val f=JSONObject(it); val id=f.getString("id")
             InstrumentMenuRow(null,organization.folderPath(id)) {folder=id;scopePicker=false}
         }
-        InstrumentControlRow("Include subfolders") {InstrumentToggle(includeChildren,{includeChildren=it},"Include subfolders")}
-        SheetLabel("Tags")
+        InstrumentControlRow(stringResource(R.string.vault_include_subfolders)) {InstrumentToggle(includeChildren,{includeChildren=it},stringResource(R.string.vault_include_subfolders))}
+        SheetLabel(stringResource(R.string.vault_tags))
         organization.tags.forEach {val t=JSONObject(it);val id=t.getString("id")
             InstrumentMenuRow(null,t.getString("name")) {tag=id;scopePicker=false}
         }
@@ -113,7 +115,7 @@ fun VaultBrowserScreen(items: List<VaultItem>, itemCount: Int, onItemClick: (Vau
 
 /** Pill search field; the hairline turns violet while focused. */
 @Composable
-fun SearchField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "Search your vault") {
+fun SearchField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = stringResource(R.string.vault_search_placeholder)) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(99.dp)
     Row(

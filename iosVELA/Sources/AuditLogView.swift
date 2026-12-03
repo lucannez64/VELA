@@ -12,14 +12,14 @@ struct AuditLogView: View {
             ink.bg.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    BackHead(title: "More / Activity") { dismiss() }
+                    BackHead(title: String(localized: "More / Activity")) { dismiss() }
                         .arrive(0)
 
                     HStack(alignment: .center) {
-                        InstrumentHeading(eyebrow: "03 / This device",
-                                          title: "Recent activity.",
-                                          subtitle: "What happened in your vault, on this device.")
-                        TextAction(text: "Clear") { clear() }
+                        InstrumentHeading(eyebrow: String(localized: "03 / This device"),
+                                          title: String(localized: "Recent activity."),
+                                          subtitle: String(localized: "What happened in your vault, on this device."))
+                        TextAction(text: String(localized: "Clear")) { clear() }
                             .disabled(entries.isEmpty)
                             .opacity(entries.isEmpty ? 0.4 : 1)
                     }
@@ -27,7 +27,7 @@ struct AuditLogView: View {
 
                     InstrumentGroup {
                         if entries.isEmpty {
-                            FineText("No activity yet.").padding(15)
+                            FineText(String(localized: "No activity yet.")).padding(15)
                         } else {
                             ForEach(entries.indices, id: \.self) { index in
                                 if index > 0 { GroupDivider() }
@@ -73,7 +73,8 @@ struct AuditLogView: View {
     private func label(for action: String) -> String {
         let words = action.split(separator: "_").map(String.init)
         guard let first = words.first else { return action }
-        return ([first.capitalized] + words.dropFirst()).joined(separator: " ")
+        let generated = ([first.capitalized] + words.dropFirst()).joined(separator: " ")
+        return NSLocalizedString(generated, comment: "Audit log action")
     }
 
     private func displayDate(_ iso: String) -> String {

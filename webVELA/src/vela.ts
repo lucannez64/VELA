@@ -9,6 +9,8 @@ import init, {
   encrypt_vault_chunk_json,
   decrypt_admitted_vault_chunk_json,
 } from './wasm/vela_wasm_bridge.js';
+import { localizeCoreMessage } from '../../i18n/core-messages';
+import { language } from './i18n';
 
 let ready: Promise<void> | null = null;
 
@@ -20,7 +22,7 @@ export function initVela(): Promise<void> {
 
 function parse<T>(json: string): T {
   const v = JSON.parse(json) as T & { error?: string };
-  if (v.error) throw new Error(v.error);
+  if (v.error) throw new Error(localizeCoreMessage(v.error, language));
   return v;
 }
 

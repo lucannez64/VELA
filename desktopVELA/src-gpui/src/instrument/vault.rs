@@ -2,15 +2,21 @@
 
 use std::sync::Arc;
 
-use gpui::{div, prelude::*, px, uniform_list, AnimationExt, Context, FontWeight, IntoElement, MouseButton, SharedString, Window};
+use gpui::{
+    div, prelude::*, px, uniform_list, AnimationExt, Context, FontWeight, IntoElement, MouseButton,
+    SharedString, Window,
+};
 use vela_desktop_core::vault::VaultItem;
 
 use super::analysis::Kind;
 use super::dot_matrix::{dot_text, DotStyle};
-use super::shell::{ago, heading, icon_btn, pill, strength_color, subtitle, InstrumentShell, ListKind, Sort};
+use super::icons::icon;
+use super::shell::{
+    ago, heading, icon_btn, pill, strength_color, subtitle, InstrumentShell, ListKind, Sort,
+};
 use super::{alpha, anim_id, avatar, mono, paint, stagger, tag, TagKind, Tok};
 use crate::fonts;
-use super::icons::icon;
+use crate::i18n::{t as tr, tf, Key};
 
 const ROW_H: f32 = 58.;
 const DETAIL_W: f32 = 432.;
@@ -38,7 +44,9 @@ impl InstrumentShell {
                 }
                 let item = &items[f.index];
                 item.name().to_lowercase().contains(query)
-                    || item.username().is_some_and(|u| u.to_lowercase().contains(query))
+                    || item
+                        .username()
+                        .is_some_and(|u| u.to_lowercase().contains(query))
                     || item.url().is_some_and(|u| u.to_lowercase().contains(query))
             })
             .map(|(slot, _)| slot)
@@ -55,7 +63,12 @@ impl InstrumentShell {
         self.rows = Arc::new(rows);
     }
 
-    pub(super) fn render_vault(&mut self, window: &mut Window, t: &Tok, cx: &mut Context<Self>) -> gpui::AnyElement {
+    pub(super) fn render_vault(
+        &mut self,
+        window: &mut Window,
+        t: &Tok,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
         let width = f32::from(window.viewport_size().width);
         let side_by_side = width >= 1240.;
         let list = self.render_list(width < 760., t, cx);
@@ -104,8 +117,18 @@ impl InstrumentShell {
         }
     }
 
-    fn filter_chip(&self, id: &'static str, label: &str, active: bool, t: &Tok) -> gpui::Stateful<gpui::Div> {
-        let (bg, fg) = if active { (t.primary_bg, t.primary_fg) } else { (alpha(t.panel, 0.), t.muted) };
+    fn filter_chip(
+        &self,
+        id: &'static str,
+        label: &str,
+        active: bool,
+        t: &Tok,
+    ) -> gpui::Stateful<gpui::Div> {
+        let (bg, fg) = if active {
+            (t.primary_bg, t.primary_fg)
+        } else {
+            (alpha(t.panel, 0.), t.muted)
+        };
         let hover = t.text;
         div()
             .id(id)
@@ -127,22 +150,30 @@ impl InstrumentShell {
     fn render_list(&mut self, compact: bool, t: &Tok, cx: &mut Context<Self>) -> impl IntoElement {
         let count = self.rows.len();
         let crumb = match (self.list_kind, self.risk_only) {
-            (_, true) => "Vault / Needs attention",
-            (ListKind::Favorites, _) => "Vault / Favourites",
-            (ListKind::Of(Kind::Login), _) => "Vault / Logins",
-            (ListKind::Of(Kind::Card), _) => "Vault / Cards",
-            (ListKind::Of(Kind::Note), _) => "Vault / Notes",
-            (ListKind::Of(Kind::Identity), _) => "Vault / Identities",
-            (ListKind::Of(Kind::Passkey), _) => "Vault / Passkeys",
-            _ => "Vault / All items",
+            (_, true) => tr(Key::VaultCrumbAttention),
+            (ListKind::Favorites, _) => tr(Key::VaultCrumbFavorites),
+            (ListKind::Of(Kind::Login), _) => tr(Key::VaultCrumbLogins),
+            (ListKind::Of(Kind::Card), _) => tr(Key::VaultCrumbCards),
+            (ListKind::Of(Kind::Note), _) => tr(Key::VaultCrumbNotes),
+            (ListKind::Of(Kind::Identity), _) => tr(Key::VaultCrumbIdentities),
+            (ListKind::Of(Kind::Passkey), _) => tr(Key::VaultCrumbPasskeys),
+            _ => tr(Key::VaultCrumbAll),
         };
         let kinds: [(&'static str, &'static str, ListKind); 6] = [
-            ("f-all", "All", ListKind::All),
-            ("f-login", "Logins", ListKind::Of(Kind::Login)),
-            ("f-card", "Cards", ListKind::Of(Kind::Card)),
-            ("f-note", "Notes", ListKind::Of(Kind::Note)),
-            ("f-identity", "Identities", ListKind::Of(Kind::Identity)),
-            ("f-passkey", "Passkeys", ListKind::Of(Kind::Passkey)),
+            ("f-all", tr(Key::FilterAll), ListKind::All),
+            ("f-login", tr(Key::FilterLogins), ListKind::Of(Kind::Login)),
+            ("f-card", tr(Key::FilterCards), ListKind::Of(Kind::Card)),
+            ("f-note", tr(Key::FilterNotes), ListKind::Of(Kind::Note)),
+            (
+                "f-identity",
+                tr(Key::FilterIdentities),
+                ListKind::Of(Kind::Identity),
+            ),
+            (
+                "f-passkey",
+                tr(Key::FilterPasskeys),
+                ListKind::Of(Kind::Passkey),
+            ),
         ];
         let mut seg = div()
             .flex()
@@ -154,13 +185,16 @@ impl InstrumentShell {
             .border_1()
             .border_color(t.line);
         for (id, label, kind) in kinds {
-            let active = self.list_kind == kind || (kind == ListKind::All && self.list_kind == ListKind::Favorites);
-            seg = seg.child(self.filter_chip(id, label, active, t).on_click(cx.listener(move |this, _, _, cx| {
-                this.list_kind = kind;
-                this.refresh_rows(cx);
-                this.anim_gen += 1;
-                cx.notify();
-            })));
+            let active = self.list_kind == kind
+                || (kind == ListKind::All && self.list_kind == ListKind::Favorites);
+            seg = seg.child(self.filter_chip(id, label, active, t).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.list_kind = kind;
+                    this.refresh_rows(cx);
+                    this.anim_gen += 1;
+                    cx.notify();
+                },
+            )));
         }
         let risk_on = self.risk_only;
         let at_risk = self.analysis.at_risk;
@@ -175,13 +209,17 @@ impl InstrumentShell {
             .gap(px(7.))
             .border_1()
             .border_color(if risk_on { alpha(t.risk, 0.45) } else { t.line })
-            .bg(if risk_on { alpha(t.risk, 0.10) } else { t.panel2 })
+            .bg(if risk_on {
+                alpha(t.risk, 0.10)
+            } else {
+                t.panel2
+            })
             .text_color(if risk_on { t.risk } else { t.muted })
             .text_size(px(12.5))
             .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
             .child(div().size(px(6.)).rounded_full().bg(t.risk))
-            .child(format!("At risk · {at_risk}"))
+            .child(tf(Key::AtRiskCount, &[("count", &at_risk.to_string())]))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.risk_only = !this.risk_only;
                 this.refresh_rows(cx);
@@ -205,9 +243,9 @@ impl InstrumentShell {
         let collections_label = if collections_filtered {
             collection_label
         } else if collections_active {
-            "Folders & tags".to_string()
+            tr(Key::FoldersAndTags).to_string()
         } else {
-            "Set up collections".to_string()
+            tr(Key::SetUpCollections).to_string()
         };
         let panel = self.organization_panel.clone();
         let collections = div()
@@ -230,7 +268,11 @@ impl InstrumentShell {
             } else {
                 t.panel2
             })
-            .text_color(if collections_filtered { t.violet } else { t.muted })
+            .text_color(if collections_filtered {
+                t.violet
+            } else {
+                t.muted
+            })
             .text_size(px(12.5))
             .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
@@ -247,12 +289,19 @@ impl InstrumentShell {
             .child(crate::icon::icon(
                 "expand_more",
                 px(16.),
-                if collections_filtered { t.violet } else { t.muted },
+                if collections_filtered {
+                    t.violet
+                } else {
+                    t.muted
+                },
             ))
             .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                 panel.update(cx, |panel, cx| panel.open_picker(cx));
             });
-        let scope_control = crate::views::organization_panel::OrganizationPanel::scope_control(&self.organization_panel, cx);
+        let scope_control = crate::views::organization_panel::OrganizationPanel::scope_control(
+            &self.organization_panel,
+            cx,
+        );
         let header = div()
             .flex()
             .flex_col()
@@ -265,18 +314,42 @@ impl InstrumentShell {
                     .flex()
                     .items_end()
                     .gap(px(14.))
-                    .child(div().flex().flex_col().gap(px(8.)).child(mono(crumb, t.muted)).child(heading("Vault", 34., t)))
-                    .child(div().pb(px(3.)).child(dot_text(format!("{count:02}"), DotStyle::new(5., t.text).gradient(t.grad))))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.))
+                            .child(mono(crumb, t.muted))
+                            .child(heading(tr(Key::VaultHeading), 34., t)),
+                    )
+                    .child(div().pb(px(3.)).child(dot_text(
+                        format!("{count:02}"),
+                        DotStyle::new(5., t.text).gradient(t.grad),
+                    )))
                     .child(div().flex_1())
                     .child(sort),
             )
-            .child(div().flex().flex_wrap().items_center().gap(px(6.)).child(seg).child(risk_chip))
-            .child(div().flex().flex_wrap().items_center().gap(px(10.))
-                .child(collections)
-                .when_some(scope_control, |d, control| d.child(control))
-                // Header-mode panel renders no control; keep it mounted so its
-                // deferred dialog can appear above the vault.
-                .child(div().child(self.organization_panel.clone())));
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(seg)
+                    .child(risk_chip),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(collections)
+                    .when_some(scope_control, |d, control| d.child(control))
+                    // Header-mode panel renders no control; keep it mounted so its
+                    // deferred dialog can appear above the vault.
+                    .child(div().child(self.organization_panel.clone())),
+            );
 
         let cols = div()
             .flex()
@@ -287,14 +360,40 @@ impl InstrumentShell {
             .border_t_1()
             .border_b_1()
             .border_color(t.line)
-            .child(div().flex_1().child(mono("Name", t.faint)))
-            .when(!compact, |d| d.child(div().debug_selector(|| "vault-heading-type".into()).w(px(84.)).flex_shrink_0().child(mono("Type", t.faint))))
-            .child(div().w(px(70.)).flex_shrink_0().child(mono("Strength", t.faint)))
-            .when(!compact, |d| d.child(div().w(px(56.)).flex_shrink_0().flex().justify_end().child(mono("Changed", t.faint))))
+            .child(div().flex_1().child(mono(tr(Key::ColumnName), t.faint)))
+            .when(!compact, |d| {
+                d.child(
+                    div()
+                        .debug_selector(|| "vault-heading-type".into())
+                        .w(px(84.))
+                        .flex_shrink_0()
+                        .child(mono(tr(Key::ColumnType), t.faint)),
+                )
+            })
+            .child(
+                div()
+                    .w(px(70.))
+                    .flex_shrink_0()
+                    .child(mono(tr(Key::ColumnStrength), t.faint)),
+            )
+            .when(!compact, |d| {
+                d.child(
+                    div()
+                        .w(px(56.))
+                        .flex_shrink_0()
+                        .flex()
+                        .justify_end()
+                        .child(mono(tr(Key::ColumnChanged), t.faint)),
+                )
+            })
             .child(div().w(px(30.)).flex_shrink_0());
 
         let body: gpui::AnyElement = if !self.loaded {
-            div().p(px(40.)).text_color(t.muted).child("Loading…").into_any_element()
+            div()
+                .p(px(40.))
+                .text_color(t.muted)
+                .child(tr(Key::LoadingEllipsis))
+                .into_any_element()
         } else if count == 0 {
             div()
                 .flex()
@@ -302,8 +401,12 @@ impl InstrumentShell {
                 .items_center()
                 .gap(px(6.))
                 .p(px(60.))
-                .child(heading("Nothing here.", 18., t))
-                .child(div().text_color(t.muted).child(if self.risk_only { "Every login is healthy." } else { "Try another search or type." }))
+                .child(heading(tr(Key::NothingHere), 18., t))
+                .child(div().text_color(t.muted).child(if self.risk_only {
+                    tr(Key::EveryLoginHealthy)
+                } else {
+                    tr(Key::TryAnotherSearch)
+                }))
                 .into_any_element()
         } else {
             let rows = self.rows.clone();
@@ -326,12 +429,16 @@ impl InstrumentShell {
                             old: f.old,
                             risk: f.at_risk(),
                             copy: match item {
-                                VaultItem::Login { pass, .. } if !pass.is_empty() => Some("Password"),
-                                VaultItem::CreditCard { .. } => Some("Card number"),
+                                VaultItem::Login { pass, .. } if !pass.is_empty() => {
+                                    Some(tr(Key::LabelPassword))
+                                }
+                                VaultItem::CreditCard { .. } => Some(tr(Key::LabelCardNumber)),
                                 _ => None,
                             },
                             url: match item {
-                                VaultItem::Login { url, .. } if !url.is_empty() => Some(url.clone()),
+                                VaultItem::Login { url, .. } if !url.is_empty() => {
+                                    Some(url.clone())
+                                }
                                 _ => None,
                             },
                         }
@@ -345,11 +452,22 @@ impl InstrumentShell {
                     .map(|ix| {
                         let r = &data[ix];
                         let is_sel = selected.as_deref() == Some(r.id.as_str());
-                        let row = vault_row(r, ix, is_sel, compact, &tk, entity.clone(), &favicon_cache, cx);
+                        let row = vault_row(
+                            r,
+                            ix,
+                            is_sel,
+                            compact,
+                            &tk,
+                            entity.clone(),
+                            &favicon_cache,
+                            cx,
+                        );
                         if ix < 14 {
-                            row.with_animation(anim_id("vault-row", gen * 1000 + ix as u64), stagger(ix, 28, 320), |el, d| {
-                                el.opacity(d).left(px(10. * (1. - d)))
-                            })
+                            row.with_animation(
+                                anim_id("vault-row", gen * 1000 + ix as u64),
+                                stagger(ix, 28, 320),
+                                |el, d| el.opacity(d).left(px(10. * (1. - d))),
+                            )
                             .into_any_element()
                         } else {
                             row.into_any_element()
@@ -398,8 +516,13 @@ impl InstrumentShell {
                 .justify_center()
                 .gap(px(10.))
                 .child(dot_text("VELA", DotStyle::new(5., t.text).gradient(t.grad)))
-                .child(heading("Pick an item", 18., t).mt(px(10.)))
-                .child(div().text_color(t.muted).text_size(px(13.)).child("Details, codes and fixes appear here."))
+                .child(heading(tr(Key::PickAnItem), 18., t).mt(px(10.)))
+                .child(
+                    div()
+                        .text_color(t.muted)
+                        .text_size(px(13.))
+                        .child(tr(Key::DetailsHere)),
+                )
                 .into_any_element();
         };
         let item = item.clone();
@@ -410,13 +533,24 @@ impl InstrumentShell {
 
         let mut reasons = Vec::new();
         if fact.reused_with > 0 {
-            reasons.push((format!("Same password as {} other login{}.", fact.reused_with, if fact.reused_with == 1 { "" } else { "s" }), "Reused", TagKind::Warn));
+            reasons.push((
+                tf(
+                    Key::ReasonReused,
+                    &[("count", &fact.reused_with.to_string())],
+                ),
+                tr(Key::TagReused),
+                TagKind::Warn,
+            ));
         }
         if fact.weak {
-            reasons.push(("Easy to guess.".into(), "Weak", TagKind::Risk));
+            reasons.push((tr(Key::ReasonWeak).into(), tr(Key::TagWeak), TagKind::Risk));
         }
         if fact.old {
-            reasons.push((format!("Unchanged for {}.", ago(fact.age_days)), "Over 1 year", TagKind::Plain));
+            reasons.push((
+                tf(Key::ReasonOld, &[("age", &ago(fact.age_days))]),
+                tr(Key::TagOld),
+                TagKind::Plain,
+            ));
         }
 
         let top = div()
@@ -427,17 +561,34 @@ impl InstrumentShell {
             .child(mono(fact.kind.label(), t.muted))
             .child(div().flex_1())
             .child(
-                icon_btn("d-fav", if item.favorite() { "star" } else { "star_outline" }, t)
-                    .when(item.favorite(), |d| d.text_color(t.signal))
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_favorite(cx))),
+                icon_btn(
+                    "d-fav",
+                    if item.favorite() {
+                        "star"
+                    } else {
+                        "star_outline"
+                    },
+                    t,
+                )
+                .when(item.favorite(), |d| d.text_color(t.signal))
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_favorite(cx))),
             )
             // Same rules as the classic detail: a passkey's private key never
             // reaches an editor or a share, and received shares are read-only.
             .when(!is_passkey && !is_received_share, |el| {
-                el.child(icon_btn("d-share", "share", t).on_click(cx.listener(|this, _, _, cx| this.share_selected(cx))))
-                    .child(icon_btn("d-edit", "edit", t).on_click(cx.listener(|this, _, _, cx| this.edit_selected(cx))))
+                el.child(
+                    icon_btn("d-share", "share", t)
+                        .on_click(cx.listener(|this, _, _, cx| this.share_selected(cx))),
+                )
+                .child(
+                    icon_btn("d-edit", "edit", t)
+                        .on_click(cx.listener(|this, _, _, cx| this.edit_selected(cx))),
+                )
             })
-            .child(icon_btn("d-close", "close", t).on_click(cx.listener(|this, _, _, cx| this.select(None, cx))));
+            .child(
+                icon_btn("d-close", "close", t)
+                    .on_click(cx.listener(|this, _, _, cx| this.select(None, cx))),
+            );
 
         let url = item.url().filter(|u| !u.is_empty()).map(str::to_string);
         let detail_weak = cx.weak_entity();
@@ -446,8 +597,20 @@ impl InstrumentShell {
             .items_center()
             .gap(px(16.))
             .mb(px(18.))
-            .child(super::favicon_avatar(item.url(), item.name(), 58., t, &self.favicon_cache, cx,
-                { let weak = detail_weak; move |cx| { weak.update(cx, |_, cx| cx.notify()).ok(); } }))
+            .child(super::favicon_avatar(
+                item.url(),
+                item.name(),
+                58.,
+                t,
+                &self.favicon_cache,
+                cx,
+                {
+                    let weak = detail_weak;
+                    move |cx| {
+                        weak.update(cx, |_, cx| cx.notify()).ok();
+                    }
+                },
+            ))
             .child(
                 div()
                     .min_w_0()
@@ -466,7 +629,11 @@ impl InstrumentShell {
                                 .truncate()
                                 .child(format!("{u} ↗"))
                                 .on_click(move |_, _, _| {
-                                    let target = if open.contains("://") { open.clone() } else { format!("https://{open}") };
+                                    let target = if open.contains("://") {
+                                        open.clone()
+                                    } else {
+                                        format!("https://{open}")
+                                    };
                                     let _ = open::that(target);
                                 }),
                         )
@@ -484,12 +651,33 @@ impl InstrumentShell {
                 .bg(t.violet_bg)
                 .border_1()
                 .border_color(t.violet_line)
-                .child(div().flex().items_center().gap(px(7.)).child(icon("auto_awesome", px(13.), t.violet)).child(mono("VELA noticed", t.violet)))
-                .child(div().font_weight(FontWeight::MEDIUM).child(reasons.iter().map(|r| r.0.as_str()).collect::<Vec<_>>().join(" ")))
-                .child(div().flex().flex_wrap().gap(px(6.)).children(reasons.iter().map(|r| tag(r.1, r.2, t))))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(7.))
+                        .child(icon("auto_awesome", px(13.), t.violet))
+                        .child(mono(tr(Key::VelaNoticed), t.violet)),
+                )
+                .child(
+                    div().font_weight(FontWeight::MEDIUM).child(
+                        reasons
+                            .iter()
+                            .map(|r| r.0.as_str())
+                            .collect::<Vec<_>>()
+                            .join(" "),
+                    ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(6.))
+                        .children(reasons.iter().map(|r| tag(r.1, r.2, t))),
+                )
                 .child(
                     div().child(
-                        pill("d-fix", "Change password", true, t)
+                        pill("d-fix", tr(Key::ChangePassword), true, t)
                             .h(px(34.))
                             .child(icon("casino", px(15.), t.primary_fg))
                             .on_click(cx.listener(|this, _, _, cx| this.edit_selected(cx))),
@@ -502,51 +690,153 @@ impl InstrumentShell {
         match &item {
             VaultItem::Login { username, pass, .. } => {
                 if !username.is_empty() {
-                    fields = fields.row("Username", username.clone(), false, Some(("Username", username.clone())), cx);
+                    fields = fields.row(
+                        tr(Key::FieldUsername),
+                        username.clone(),
+                        false,
+                        Some((tr(Key::FieldUsername), username.clone())),
+                        cx,
+                    );
                 }
                 if !pass.is_empty() {
-                    let shown = if reveal { pass.clone() } else { "•".repeat(pass.chars().count().min(16)) };
-                    fields = fields.secret_row("Password", shown, reveal, ("Password", pass.clone()), cx);
+                    let shown = if reveal {
+                        pass.clone()
+                    } else {
+                        "•".repeat(pass.chars().count().min(16))
+                    };
+                    fields = fields.secret_row(
+                        tr(Key::LabelPassword),
+                        shown,
+                        reveal,
+                        (tr(Key::LabelPassword), pass.clone()),
+                        cx,
+                    );
                     if let Some(level) = fact.strength {
                         fields = fields.meter(level);
                     }
                 }
             }
-            VaultItem::CreditCard { number, exp, cvv, cardholder_name, .. } => {
+            VaultItem::CreditCard {
+                number,
+                exp,
+                cvv,
+                cardholder_name,
+                ..
+            } => {
                 let digits: String = number.chars().filter(|c| c.is_ascii_digit()).collect();
-                let last: String = digits.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect();
-                let grouped = digits.as_bytes().chunks(4).map(|c| String::from_utf8_lossy(c).to_string()).collect::<Vec<_>>().join(" ");
-                let shown = if reveal { grouped } else { format!("•••• •••• •••• {last}") };
-                fields = fields.secret_row("Number", shown, reveal, ("Card number", digits.clone()), cx);
-                fields = fields.row("Expires", exp.clone(), true, None, cx);
+                let last: String = digits
+                    .chars()
+                    .rev()
+                    .take(4)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect();
+                let grouped = digits
+                    .as_bytes()
+                    .chunks(4)
+                    .map(|c| String::from_utf8_lossy(c).to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let shown = if reveal {
+                    grouped
+                } else {
+                    format!("•••• •••• •••• {last}")
+                };
+                fields = fields.secret_row(
+                    tr(Key::FieldNumber),
+                    shown,
+                    reveal,
+                    (tr(Key::LabelCardNumber), digits.clone()),
+                    cx,
+                );
+                fields = fields.row(tr(Key::FieldExpires), exp.clone(), true, None, cx);
                 if !cvv.is_empty() {
-                    fields = fields.row("Security code", if reveal { cvv.clone() } else { "•••".into() }, true, Some(("Security code", cvv.clone())), cx);
+                    fields = fields.row(
+                        tr(Key::FieldSecurityCode),
+                        if reveal {
+                            cvv.clone()
+                        } else {
+                            "•••".into()
+                        },
+                        true,
+                        Some((tr(Key::FieldSecurityCode), cvv.clone())),
+                        cx,
+                    );
                 }
                 if let Some(holder) = cardholder_name.as_ref().filter(|h| !h.is_empty()) {
-                    fields = fields.row("Cardholder", holder.clone(), false, None, cx);
+                    fields = fields.row(tr(Key::FieldCardholder), holder.clone(), false, None, cx);
                 }
             }
-            VaultItem::Passkey { user_name, rp_id, rp_name, .. } => {
+            VaultItem::Passkey {
+                user_name,
+                rp_id,
+                rp_name,
+                ..
+            } => {
                 if !user_name.is_empty() {
-                    fields = fields.row("Account", user_name.clone(), false, Some(("Account", user_name.clone())), cx);
+                    fields = fields.row(
+                        tr(Key::FieldAccount),
+                        user_name.clone(),
+                        false,
+                        Some((tr(Key::FieldAccount), user_name.clone())),
+                        cx,
+                    );
                 }
-                let site = if rp_name.is_empty() { rp_id.clone() } else { format!("{rp_name} · {rp_id}") };
-                fields = fields.row("Site", site, false, None, cx);
-                fields = fields.row("Signs in", "With this passkey, no password".into(), false, None, cx);
+                let site = if rp_name.is_empty() {
+                    rp_id.clone()
+                } else {
+                    format!("{rp_name} · {rp_id}")
+                };
+                fields = fields.row(tr(Key::FieldSite), site, false, None, cx);
+                fields = fields.row(
+                    tr(Key::FieldSignsIn),
+                    tr(Key::FieldPasskeyNoPassword).into(),
+                    false,
+                    None,
+                    cx,
+                );
             }
             VaultItem::SecureNote { content, .. } => {
                 fields = fields.note(content.clone());
             }
-            VaultItem::Identity { first_name, last_name, ssn, .. } => {
-                fields = fields.row("Full name", format!("{first_name} {last_name}").trim().to_string(), false, None, cx);
+            VaultItem::Identity {
+                first_name,
+                last_name,
+                ssn,
+                ..
+            } => {
+                fields = fields.row(
+                    tr(Key::FieldFullName),
+                    format!("{first_name} {last_name}").trim().to_string(),
+                    false,
+                    None,
+                    cx,
+                );
                 if !ssn.is_empty() {
-                    fields = fields.secret_row("ID number", if reveal { ssn.clone() } else { "••••••••".into() }, reveal, ("ID number", ssn.clone()), cx);
+                    fields = fields.secret_row(
+                        tr(Key::FieldIdNumber),
+                        if reveal {
+                            ssn.clone()
+                        } else {
+                            "••••••••".into()
+                        },
+                        reveal,
+                        (tr(Key::FieldIdNumber), ssn.clone()),
+                        cx,
+                    );
                 }
             }
             _ => {}
         }
         if let Some(u) = &url {
-            fields = fields.row("Website", u.clone(), false, Some(("Website", u.clone())), cx);
+            fields = fields.row(
+                tr(Key::FieldWebsite),
+                u.clone(),
+                false,
+                Some((tr(Key::FieldWebsite), u.clone())),
+                cx,
+            );
         }
 
         let totp = self.totp.as_ref().map(|code| {
@@ -569,15 +859,52 @@ impl InstrumentShell {
                         .relative()
                         .size(px(44.))
                         .child(paint::ring(*t, frac, 44.))
-                        .child(div().absolute().inset_0().flex().items_center().justify_center().font_family(fonts::MONO).text_size(px(11.)).child(code.remaining.to_string())),
+                        .child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .font_family(fonts::MONO)
+                                .text_size(px(11.))
+                                .child(code.remaining.to_string()),
+                        ),
                 )
-                .child(div().flex_1().flex().flex_col().gap(px(8.)).child(mono("One-time code", t.muted)).child(dot_text(pretty, DotStyle::new(5., t.text).off(alpha(t.text, 0.07)))))
-                .child(icon_btn("d-copy-totp", "content_copy", t).on_click(cx.listener(move |this, _, _, cx| this.copy("One-time code", &raw, cx))))
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .child(mono(tr(Key::FieldOneTimeCode), t.muted))
+                        .child(dot_text(
+                            pretty,
+                            DotStyle::new(5., t.text).off(alpha(t.text, 0.07)),
+                        )),
+                )
+                .child(
+                    icon_btn("d-copy-totp", "content_copy", t).on_click(cx.listener(
+                        move |this, _, _, cx| this.copy(tr(Key::FieldOneTimeCode), &raw, cx),
+                    )),
+                )
         });
 
-        let notes = item.notes().filter(|n| !n.trim().is_empty() && !matches!(item, VaultItem::SecureNote { .. })).map(|n| {
-            div().p(px(14.)).mb(px(12.)).rounded(px(16.)).bg(t.panel2).border_1().border_color(t.line).text_size(px(13.)).line_height(px(21.)).child(n.to_string())
-        });
+        let notes = item
+            .notes()
+            .filter(|n| !n.trim().is_empty() && !matches!(item, VaultItem::SecureNote { .. }))
+            .map(|n| {
+                div()
+                    .p(px(14.))
+                    .mb(px(12.))
+                    .rounded(px(16.))
+                    .bg(t.panel2)
+                    .border_1()
+                    .border_color(t.line)
+                    .text_size(px(13.))
+                    .line_height(px(21.))
+                    .child(n.to_string())
+            });
 
         let confirm = self.confirm_delete;
         let meta = div()
@@ -588,20 +915,54 @@ impl InstrumentShell {
             .rounded(px(16.))
             .border_1()
             .border_color(t.line2)
-            .child(kv("Changed", if fact.age_days < 1 { "Today".into() } else { format!("{} ago", ago(fact.age_days)) }, t))
-            .child(kv("Created", item.created_at().format("%d %b %Y").to_string(), t))
+            .child(kv(
+                tr(Key::ColumnChanged),
+                if fact.age_days < 1 {
+                    tr(Key::Today).into()
+                } else {
+                    tf(Key::AgoDaysLong, &[("age", &ago(fact.age_days))])
+                },
+                t,
+            ))
+            .child(kv(
+                tr(Key::MetaCreated),
+                {
+                    let created = item.created_at();
+                    created
+                        .format(&crate::i18n::date_pattern(
+                            &created,
+                            "%d %b %Y",
+                            "%-d %b %Y",
+                        ))
+                        .to_string()
+                },
+                t,
+            ))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .pt(px(6.))
-                    .child(mono("Delete", t.faint))
+                    .child(mono(tr(Key::Delete), t.faint))
                     .child(div().flex_1())
                     .child(
-                        pill("d-delete", if confirm { "Confirm delete" } else { "Delete item" }, false, t)
-                            .h(px(32.))
-                            .when(confirm, |d| d.bg(alpha(t.risk, 0.14)).border_color(alpha(t.risk, 0.45)).text_color(t.risk))
-                            .on_click(cx.listener(|this, _, _, cx| this.delete_selected(cx))),
+                        pill(
+                            "d-delete",
+                            if confirm {
+                                tr(Key::ConfirmDelete)
+                            } else {
+                                tr(Key::DeleteItem)
+                            },
+                            false,
+                            t,
+                        )
+                        .h(px(32.))
+                        .when(confirm, |d| {
+                            d.bg(alpha(t.risk, 0.14))
+                                .border_color(alpha(t.risk, 0.45))
+                                .text_color(t.risk)
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| this.delete_selected(cx))),
                     ),
             );
 
@@ -615,7 +976,9 @@ impl InstrumentShell {
                     .children(totp)
                     .children(notes)
                     .child(meta)
-                    .with_animation(anim_id("detail", gen), stagger(0, 0, 300), |el, d| el.opacity(d).left(px(14. * (1. - d)))),
+                    .with_animation(anim_id("detail", gen), stagger(0, 0, 300), |el, d| {
+                        el.opacity(d).left(px(14. * (1. - d)))
+                    }),
             )
             .into_any_element()
     }
@@ -634,8 +997,16 @@ struct RowData {
     url: Option<String>,
 }
 
-fn vault_row(r: &RowData, ix: usize, selected: bool, compact: bool, t: &Tok, entity: gpui::WeakEntity<InstrumentShell>,
-    favicon_cache: &crate::favicon_ui::FaviconCache, app: &mut gpui::App) -> gpui::Stateful<gpui::Div> {
+fn vault_row(
+    r: &RowData,
+    ix: usize,
+    selected: bool,
+    compact: bool,
+    t: &Tok,
+    entity: gpui::WeakEntity<InstrumentShell>,
+    favicon_cache: &crate::favicon_ui::FaviconCache,
+    app: &mut gpui::App,
+) -> gpui::Stateful<gpui::Div> {
     let id = r.id.clone();
     let hover = t.panel2;
     let strength: gpui::AnyElement = match r.strength {
@@ -667,7 +1038,9 @@ fn vault_row(r: &RowData, ix: usize, selected: bool, compact: bool, t: &Tok, ent
         .items_center()
         .gap(px(14.))
         .cursor_pointer()
-        .when(selected, |d| d.bg(t.panel3).border_1().border_color(t.line2))
+        .when(selected, |d| {
+            d.bg(t.panel3).border_1().border_color(t.line2)
+        })
         .when(!selected, move |d| d.hover(move |s| s.bg(hover)))
         .on_click({
             let entity = entity.clone();
@@ -685,56 +1058,114 @@ fn vault_row(r: &RowData, ix: usize, selected: bool, compact: bool, t: &Tok, ent
                 .gap(px(12.))
                 .child({
                     let weak = entity.clone();
-                    super::favicon_avatar(r.url.as_deref(), &r.name, 36., t, favicon_cache, app,
-                        move |cx| { weak.update(cx, |_, cx| cx.notify()).ok(); })
+                    super::favicon_avatar(
+                        r.url.as_deref(),
+                        &r.name,
+                        36.,
+                        t,
+                        favicon_cache,
+                        app,
+                        move |cx| {
+                            weak.update(cx, |_, cx| cx.notify()).ok();
+                        },
+                    )
                 })
-                .when(r.risk, |d| d.child(div().size(px(6.)).ml(px(-6.)).rounded_full().bg(t.risk)))
+                .when(r.risk, |d| {
+                    d.child(div().size(px(6.)).ml(px(-6.)).rounded_full().bg(t.risk))
+                })
                 .child(
                     div()
-                        .flex_1().min_w_0().overflow_hidden()
-                        .child(div().font_weight(FontWeight::MEDIUM).text_size(px(13.5)).truncate().child(r.name.clone()))
-                        .child(div().text_size(px(12.)).text_color(t.muted).truncate().child(r.sub.clone())),
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_size(px(13.5))
+                                .truncate()
+                                .child(r.name.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(t.muted)
+                                .truncate()
+                                .child(r.sub.clone()),
+                        ),
                 ),
         )
-        .when(!compact, |d| d.child(div().debug_selector(move || format!("vault-type-{ix}")).w(px(84.)).flex_shrink_0().child(mono(r.kind, t.muted))))
-        .child(div().w(px(70.)).flex_shrink_0().child(strength))
-        .when(!compact, |d| d.child(div().w(px(56.)).flex_shrink_0().flex().justify_end().child(mono(r.age.clone(), if r.old { t.warn } else { t.muted }))))
-        .child(div().w(px(30.)).flex_shrink_0().when_some(r.copy, |d, label| {
+        .when(!compact, |d| {
             d.child(
                 div()
-                    .id(gpui::ElementId::NamedInteger("row-copy".into(), ix as u64))
-                    .size(px(30.))
-                    .rounded(px(9.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .hover({
-                        let c = t.panel;
-                        move |s| s.bg(c)
-                    })
-                    .child(icon("content_copy", px(15.), t.muted))
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        let id = copy_id.clone();
-                        copy_entity
-                            .update(cx, |this, cx| {
-                                let value = this.items.iter().find(|i| i.id() == id).and_then(|i| match i {
-                                    VaultItem::Login { pass, .. } => Some(pass.clone()),
-                                    VaultItem::CreditCard { number, .. } => Some(number.clone()),
-                                    _ => None,
-                                });
-                                if let Some(v) = value {
-                                    this.copy(label, &v, cx);
-                                }
-                            })
-                            .ok();
-                    }),
+                    .debug_selector(move || format!("vault-type-{ix}"))
+                    .w(px(84.))
+                    .flex_shrink_0()
+                    .child(mono(r.kind, t.muted)),
             )
-        }))
+        })
+        .child(div().w(px(70.)).flex_shrink_0().child(strength))
+        .when(!compact, |d| {
+            d.child(
+                div()
+                    .w(px(56.))
+                    .flex_shrink_0()
+                    .flex()
+                    .justify_end()
+                    .child(mono(r.age.clone(), if r.old { t.warn } else { t.muted })),
+            )
+        })
+        .child(
+            div()
+                .w(px(30.))
+                .flex_shrink_0()
+                .when_some(r.copy, |d, label| {
+                    d.child(
+                        div()
+                            .id(gpui::ElementId::NamedInteger("row-copy".into(), ix as u64))
+                            .size(px(30.))
+                            .rounded(px(9.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .hover({
+                                let c = t.panel;
+                                move |s| s.bg(c)
+                            })
+                            .child(icon("content_copy", px(15.), t.muted))
+                            .on_click(move |_, _, cx| {
+                                cx.stop_propagation();
+                                let id = copy_id.clone();
+                                copy_entity
+                                    .update(cx, |this, cx| {
+                                        let value = this
+                                            .items
+                                            .iter()
+                                            .find(|i| i.id() == id)
+                                            .and_then(|i| match i {
+                                                VaultItem::Login { pass, .. } => Some(pass.clone()),
+                                                VaultItem::CreditCard { number, .. } => {
+                                                    Some(number.clone())
+                                                }
+                                                _ => None,
+                                            });
+                                        if let Some(v) = value {
+                                            this.copy(label, &v, cx);
+                                        }
+                                    })
+                                    .ok();
+                            }),
+                    )
+                }),
+        )
 }
 
 fn kv(label: &'static str, value: String, t: &Tok) -> gpui::Div {
-    div().flex().items_center().gap(px(18.)).child(div().w(px(70.)).flex_shrink_0().child(mono(label, t.faint))).child(div().text_size(px(12.5)).child(value))
+    div()
+        .flex()
+        .items_center()
+        .gap(px(18.))
+        .child(div().w(px(70.)).flex_shrink_0().child(mono(label, t.faint)))
+        .child(div().text_size(px(12.5)).child(value))
 }
 
 struct FieldGroup {
@@ -746,7 +1177,14 @@ struct FieldGroup {
 impl FieldGroup {
     fn new(t: &Tok) -> Self {
         Self {
-            el: div().flex().flex_col().mb(px(12.)).rounded(px(16.)).bg(t.panel2).border_1().border_color(t.line),
+            el: div()
+                .flex()
+                .flex_col()
+                .mb(px(12.))
+                .rounded(px(16.))
+                .bg(t.panel2)
+                .border_1()
+                .border_color(t.line),
             t: *t,
             n: 0,
         }
@@ -791,12 +1229,14 @@ impl FieldGroup {
     ) -> Self {
         let t = self.t;
         let n = self.n;
-        let row = self.base(label, value, mono_value).when_some(copy, |d, (what, v)| {
-            d.child(
-                icon_btn(format!("d-copy-{n}"), "content_copy", &t)
-                    .on_click(cx.listener(move |this, _, _, cx| this.copy(what, &v, cx))),
-            )
-        });
+        let row = self
+            .base(label, value, mono_value)
+            .when_some(copy, |d, (what, v)| {
+                d.child(
+                    icon_btn(format!("d-copy-{n}"), "content_copy", &t)
+                        .on_click(cx.listener(move |this, _, _, cx| this.copy(what, &v, cx))),
+                )
+            });
         self.el = self.el.child(row);
         self
     }
@@ -814,12 +1254,24 @@ impl FieldGroup {
         let row = self
             .base(label, shown, true)
             .child(
-                icon_btn(format!("d-reveal-{n}"), if revealed { "visibility_off" } else { "visibility" }, &t).on_click(cx.listener(|this, _, _, cx| {
+                icon_btn(
+                    format!("d-reveal-{n}"),
+                    if revealed {
+                        "visibility_off"
+                    } else {
+                        "visibility"
+                    },
+                    &t,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
                     this.reveal = !this.reveal;
                     cx.notify();
                 })),
             )
-            .child(icon_btn(format!("d-copy-{n}"), "content_copy", &t).on_click(cx.listener(move |this, _, _, cx| this.copy(what, &value, cx))));
+            .child(
+                icon_btn(format!("d-copy-{n}"), "content_copy", &t)
+                    .on_click(cx.listener(move |this, _, _, cx| this.copy(what, &value, cx))),
+            );
         self.el = self.el.child(row);
         self
     }
@@ -827,7 +1279,13 @@ impl FieldGroup {
     fn meter(mut self, level: u8) -> Self {
         let t = self.t;
         let color = strength_color(level, &t);
-        let label = ["Very weak", "Weak", "Fair", "Good", "Strong"][level as usize];
+        let label = [
+            tr(Key::StrengthVeryWeak),
+            tr(Key::StrengthWeak),
+            tr(Key::StrengthFair),
+            tr(Key::StrengthGood),
+            tr(Key::StrengthStrong),
+        ][level as usize];
         let lit = (level as usize + 1) * 4;
         self.el = self.el.child(
             div()
@@ -837,9 +1295,19 @@ impl FieldGroup {
                 .px(px(14.))
                 .pb(px(12.))
                 .mt(px(-4.))
-                .child(div().flex_1().flex().gap(px(3.)).children((0..20).map(move |k| {
-                    div().size(px(8.)).rounded_full().bg(if k < lit { color } else { t.panel3 })
-                })))
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .gap(px(3.))
+                        .children((0..20).map(move |k| {
+                            div().size(px(8.)).rounded_full().bg(if k < lit {
+                                color
+                            } else {
+                                t.panel3
+                            })
+                        })),
+                )
                 .child(mono(label, t.muted)),
         );
         self
@@ -847,7 +1315,13 @@ impl FieldGroup {
 
     fn note(mut self, text: String) -> Self {
         self.n += 1;
-        self.el = self.el.child(div().p(px(14.)).text_size(px(13.5)).line_height(px(22.)).child(text));
+        self.el = self.el.child(
+            div()
+                .p(px(14.))
+                .text_size(px(13.5))
+                .line_height(px(22.))
+                .child(text),
+        );
         self
     }
 
@@ -863,17 +1337,28 @@ impl FieldGroup {
 #[cfg(test)]
 mod interaction_tests {
     use super::*;
-    use gpui::{size, Modifiers, TestAppContext};
     use crate::modal_test_support as fixture;
+    use gpui::{size, Modifiers, TestAppContext};
 
     #[gpui::test]
     fn detail_reveal_and_copy_do_not_dismiss_the_sheet(cx: &mut TestAppContext) {
         let demo = crate::demo::DemoVault::new().unwrap();
-        let id = demo.state.vault.read().items.iter().find(|i|i.name()=="Personal email").unwrap().id().to_string();
+        let id = demo
+            .state
+            .vault
+            .read()
+            .items
+            .iter()
+            .find(|i| i.name() == "Personal email")
+            .unwrap()
+            .id()
+            .to_string();
         cx.update(|cx| {
             cx.set_global(crate::demo::DemoMode);
             crate::clipboard::set_clear_seconds(cx, 0);
-            cx.set_global(crate::instrument::ActiveInterface(crate::instrument::InterfaceMode::Instrument));
+            cx.set_global(crate::instrument::ActiveInterface(
+                crate::instrument::InterfaceMode::Instrument,
+            ));
         });
         let (shell, cx) = cx.add_window_view(|_, cx| {
             fixture::fonts(cx);
@@ -881,26 +1366,33 @@ mod interaction_tests {
         });
         cx.run_until_parked();
         for width in [1024., 390., 1440.] {
-            cx.simulate_resize(size(px(width),px(820.)));
-            shell.update(cx,|shell,cx|shell.open_item(id.clone(),cx));
+            cx.simulate_resize(size(px(width), px(820.)));
+            shell.update(cx, |shell, cx| shell.open_item(id.clone(), cx));
             cx.run_until_parked();
-            assert!(!shell.read_with(cx,|shell,_|shell.reveal));
-            for (button, revealed) in [("d-reveal-1",true),("d-copy-1",true),("d-reveal-1",false)] {
-                let bounds=fixture::bounds(cx,button);
-                assert!(bounds.left()>=px(0.) && bounds.right()<=px(width));
-                cx.simulate_mouse_move(bounds.center(),None,Modifiers::default());
-                cx.simulate_click(bounds.center(),Modifiers::default());
+            assert!(!shell.read_with(cx, |shell, _| shell.reveal));
+            for (button, revealed) in [
+                ("d-reveal-1", true),
+                ("d-copy-1", true),
+                ("d-reveal-1", false),
+            ] {
+                let bounds = fixture::bounds(cx, button);
+                assert!(bounds.left() >= px(0.) && bounds.right() <= px(width));
+                cx.simulate_mouse_move(bounds.center(), None, Modifiers::default());
+                cx.simulate_click(bounds.center(), Modifiers::default());
                 cx.run_until_parked();
-                assert_eq!(shell.read_with(cx,|shell,_|shell.selected.clone()),Some(id.clone()));
-                assert_eq!(shell.read_with(cx,|shell,_|shell.reveal),revealed);
+                assert_eq!(
+                    shell.read_with(cx, |shell, _| shell.selected.clone()),
+                    Some(id.clone())
+                );
+                assert_eq!(shell.read_with(cx, |shell, _| shell.reveal), revealed);
             }
-            let dock=fixture::bounds(cx,"instrument-dock");
-            assert!(dock.bottom()<=px(820.) && dock.right()<=px(width));
-            let close=fixture::bounds(cx,"d-close");
-            cx.simulate_mouse_move(close.center(),None,Modifiers::default());
-            cx.simulate_click(close.center(),Modifiers::default());
+            let dock = fixture::bounds(cx, "instrument-dock");
+            assert!(dock.bottom() <= px(820.) && dock.right() <= px(width));
+            let close = fixture::bounds(cx, "d-close");
+            cx.simulate_mouse_move(close.center(), None, Modifiers::default());
+            cx.simulate_click(close.center(), Modifiers::default());
             cx.run_until_parked();
-            assert!(shell.read_with(cx,|shell,_|shell.selected.is_none()));
+            assert!(shell.read_with(cx, |shell, _| shell.selected.is_none()));
         }
     }
 }
@@ -908,24 +1400,31 @@ mod interaction_tests {
 #[cfg(test)]
 mod column_tests {
     use super::*;
-    use gpui::{size,TestAppContext};
     use crate::modal_test_support as ui;
+    use gpui::{size, TestAppContext};
     #[gpui::test]
-    fn rows_with_different_lengths_share_the_header_columns(cx:&mut TestAppContext){
-        let demo=crate::demo::DemoVault::new().unwrap();
-        cx.update(|cx|cx.set_global(crate::demo::DemoMode));
-        let (shell,cx)=cx.add_window_view(|_,cx|{ui::fonts(cx);InstrumentShell::new(demo.state.clone(),cx)});
+    fn rows_with_different_lengths_share_the_header_columns(cx: &mut TestAppContext) {
+        let demo = crate::demo::DemoVault::new().unwrap();
+        cx.update(|cx| cx.set_global(crate::demo::DemoMode));
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            ui::fonts(cx);
+            InstrumentShell::new(demo.state.clone(), cx)
+        });
         cx.run_until_parked();
-        shell.update(cx,|shell,cx|shell.open_list(ListKind::All,false,cx));
-        for width in [945.,1440.] {
-            cx.simulate_resize(size(px(width),px(1025.)));
+        shell.update(cx, |shell, cx| shell.open_list(ListKind::All, false, cx));
+        for width in [945., 1440.] {
+            cx.simulate_resize(size(px(width), px(1025.)));
             cx.run_until_parked();
-            let header=ui::bounds(cx,"vault-heading-type");
+            let header = ui::bounds(cx, "vault-heading-type");
             for index in 0..8 {
-                let selector: &'static str=Box::leak(format!("vault-type-{index}").into_boxed_str());
-                let column=ui::bounds(cx,selector);
-                assert!((f32::from(column.left())-f32::from(header.left())).abs()<=1.,"type column drifts at width {width}, row {index}: {column:?} vs {header:?}");
-                assert_eq!(column.size.width,header.size.width);
+                let selector: &'static str =
+                    Box::leak(format!("vault-type-{index}").into_boxed_str());
+                let column = ui::bounds(cx, selector);
+                assert!(
+                    (f32::from(column.left()) - f32::from(header.left())).abs() <= 1.,
+                    "type column drifts at width {width}, row {index}: {column:?} vs {header:?}"
+                );
+                assert_eq!(column.size.width, header.size.width);
             }
         }
     }
@@ -965,10 +1464,17 @@ mod collection_tests {
             shell.read_with(cx, |shell, cx| {
                 let panel = shell.organization_panel.read(cx);
                 let vault = demo.state.vault.read();
-                let expected = vault.items.iter().filter(|item| panel.matches(item, &vault.organization)).count();
+                let expected = vault
+                    .items
+                    .iter()
+                    .filter(|item| panel.matches(item, &vault.organization))
+                    .count();
                 assert!(expected > 0 && expected < all);
                 assert_eq!(shell.rows.len(), expected);
-                assert_eq!(panel.new_item_organization().folder_id, Some(folder.to_string()));
+                assert_eq!(
+                    panel.new_item_organization().folder_id,
+                    Some(folder.to_string())
+                );
             });
             // Add a tag filter to the selected folder, then clear both via All items.
             let picker = ui::bounds(cx, "collections");
@@ -981,7 +1487,14 @@ mod collection_tests {
             shell.read_with(cx, |shell, cx| {
                 let panel = shell.organization_panel.read(cx);
                 let vault = demo.state.vault.read();
-                assert_eq!(shell.rows.len(), vault.items.iter().filter(|item| panel.matches(item, &vault.organization)).count());
+                assert_eq!(
+                    shell.rows.len(),
+                    vault
+                        .items
+                        .iter()
+                        .filter(|item| panel.matches(item, &vault.organization))
+                        .count()
+                );
                 assert_eq!(panel.new_item_organization().tag_ids, Some(vec![tag]));
             });
             let picker = ui::bounds(cx, "collections");

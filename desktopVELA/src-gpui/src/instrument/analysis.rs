@@ -12,6 +12,8 @@ use chrono::{DateTime, Utc};
 use vela_desktop_core::commands::vault::calculate_password_strength;
 use vela_desktop_core::vault::{ItemType, VaultItem};
 
+use crate::i18n::{t, Key};
+
 pub const OLD_AFTER_DAYS: i64 = 365;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,11 +40,11 @@ impl Kind {
 
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Login => "Login",
-            Kind::Card => "Card",
-            Kind::Note => "Note",
-            Kind::Identity => "Identity",
-            Kind::Passkey => "Passkey",
+            Kind::Login => t(Key::KindLogin),
+            Kind::Card => t(Key::KindCard),
+            Kind::Note => t(Key::KindNote),
+            Kind::Identity => t(Key::KindIdentity),
+            Kind::Passkey => t(Key::KindPasskey),
         }
     }
 }
@@ -134,7 +136,8 @@ pub fn analyze(items: &[VaultItem], now: DateTime<Utc>) -> Analysis {
         } else {
             0
         };
-        let has_totp = matches!(item, VaultItem::Login { totp: Some(s), .. } if !s.trim().is_empty());
+        let has_totp =
+            matches!(item, VaultItem::Login { totp: Some(s), .. } if !s.trim().is_empty());
         let facts = Facts {
             index,
             kind,

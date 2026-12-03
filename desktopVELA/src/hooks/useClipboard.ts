@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import { useApp } from '../context/AppContext';
+import { t } from '../i18n';
 
 // Copies go through our own `copy_secret` command rather than
 // @tauri-apps/plugin-clipboard-manager: the plugin writes plain text, which
@@ -21,13 +22,13 @@ import { useApp } from '../context/AppContext';
 export function useClipboard() {
   const { showToast, settings, clipboardTimer, setClipboardTimer } = useApp();
 
-  const copyToClipboard = useCallback(async (text: string, label: string = 'Value') => {
+  const copyToClipboard = useCallback(async (text: string, label: string = t('clipboard.defaultLabel')) => {
     try {
       await invoke('copy_secret', { text });
 
       const clearDelay = (settings?.clipboard_clear_seconds ?? 30) * 1000;
 
-      showToast(`${label} copied (clears in ${clearDelay / 1000}s)`, 'success');
+      showToast(t('clipboard.copied', { label, seconds: clearDelay / 1000 }), 'success');
 
       if (clipboardTimer) {
         clearTimeout(clipboardTimer);
@@ -36,7 +37,7 @@ export function useClipboard() {
       const timer = setTimeout(async () => {
         try {
           if (await invoke<boolean>('clear_clipboard')) {
-            showToast('Clipboard cleared', 'info');
+            showToast(t('clipboard.cleared'), 'info');
           }
         } catch (e) {
           console.error('Failed to clear clipboard:', e);
@@ -47,7 +48,7 @@ export function useClipboard() {
       setClipboardTimer(timer);
     } catch (e) {
       console.error('Failed to copy to clipboard:', e);
-      showToast('Failed to copy', 'error');
+      showToast(t('clipboard.failed'), 'error');
     }
   }, [settings, showToast, clipboardTimer, setClipboardTimer]);
 

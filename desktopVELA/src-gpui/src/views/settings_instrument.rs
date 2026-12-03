@@ -1,17 +1,18 @@
 //! Direction 04: one scrolling page, seven anchored sections and compact controls.
 use super::*;
+use crate::i18n::{t as tr, Key};
 use crate::instrument::shell::pill;
 use crate::instrument::{alpha, mono, page, tile, tokens, Tok};
 use gpui::ScrollHandle;
 
-const SECTIONS: [&str; 7] = [
-    "General",
-    "Security",
-    "Sync",
-    "Browser extension",
-    "Recovery",
-    "Backup & export",
-    "Danger zone",
+const SECTIONS: [Key; 7] = [
+    Key::SettingsGeneral,
+    Key::SettingsSecurity,
+    Key::SettingsSync,
+    Key::SettingsBrowserExtension,
+    Key::SettingsRecovery,
+    Key::SettingsBackupExport,
+    Key::SettingsDangerZone,
 ];
 fn section(index: usize, t: &Tok) -> gpui::Stateful<gpui::Div> {
     tile(t)
@@ -22,7 +23,7 @@ fn section(index: usize, t: &Tok) -> gpui::Stateful<gpui::Div> {
         .flex_col()
         .child(
             mono(
-                format!("{:02} / {}", index + 1, SECTIONS[index]),
+                format!("{:02} / {}", index + 1, tr(SECTIONS[index])),
                 if index == 6 { t.risk } else { t.muted },
             )
             .mb(px(16.)),
@@ -103,6 +104,10 @@ fn options(
                         match key {
                             "idle" => settings.auto_lock_minutes = n,
                             "clip" => settings.clipboard_clear_seconds = n,
+                            "lang" => {
+                                settings.language =
+                                    crate::views::settings_screen::language_from_code(n)
+                            }
                             _ => settings.background_sync_minutes = n,
                         };
                         this.save(settings, cx);
@@ -194,7 +199,7 @@ impl SettingsScreen {
                     .text_size(px(13.))
                     .hover(|el| el.bg(t.panel2).text_color(t.text))
                     .child(mono(format!("{:02}", index + 1), t.faint))
-                    .child(*label)
+                    .child(tr(*label))
                     .on_click(cx.listener(move |_, _, _, cx| {
                         scroll.scroll_to_top_of_item(index);
                         cx.notify();
@@ -263,7 +268,17 @@ impl SettingsScreen {
                                 .text_size(px(13.))
                                 .child(crate::instrument::theme_name(id)),
                         )
-                        .child(mono(if tk.dark { "Dark" } else { "Light" }, t.muted).mt(px(4.)))
+                        .child(
+                            mono(
+                                if tk.dark {
+                                    tr(Key::ThemeDark)
+                                } else {
+                                    tr(Key::ThemeLight)
+                                },
+                                t.muted,
+                            )
+                            .mt(px(4.)),
+                        )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(mut settings) = this.settings.clone() {
                                 settings.theme = id.to_setting();
@@ -290,7 +305,7 @@ impl SettingsScreen {
                         .w(px(170.)),
                 )
                 .child(
-                    pill("shortcut-save", "Save", false, &t)
+                    pill("shortcut-save", tr(Key::Save), false, &t)
                         .h(px(32.))
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Some(mut settings) = this.settings.clone() {
@@ -316,7 +331,7 @@ impl SettingsScreen {
                         .child(settings.quick_search_shortcut.clone()),
                 )
                 .child(
-                    pill("edit-shortcut", "Change", false, &t)
+                    pill("edit-shortcut", tr(Key::Change), false, &t)
                         .h(px(32.))
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Some(settings) = &this.settings {
@@ -331,35 +346,128 @@ impl SettingsScreen {
                 .into_any_element()
         };
         let general = section(0, &t)
-            .child(div().text_size(px(14.)).child("Appearance"))
+            .child(div().text_size(px(14.)).child(tr(Key::Appearance)))
             .child(
                 div()
                     .text_size(px(12.5))
                     .text_color(t.muted)
                     .mt(px(5.))
-                    .child("Choose how VELA looks on this device."),
+                    .child(tr(Key::AppearanceHint)),
             )
             .child(theme_rows)
             .child(row(
-                "Quick search shortcut",
-                "Opens search from anywhere.",
+                tr(Key::LanguageTitle),
+                tr(Key::LanguageHint),
+                options(
+                    "lang",
+                    &crate::views::settings_screen::LANGUAGE_OPTIONS
+                        .iter()
+                        .map(|&(n, key)| (n, tr(key)))
+                        .collect::<Vec<_>>(),
+                    crate::views::settings_screen::language_code(settings.language),
+                    &t,
+                    cx,
+                ),
+                compact,
+                &t,
+            ))
+            .child(row(
+                tr(Key::QuickSearchShortcut),
+                tr(Key::QuickSearchShortcutHint),
                 shortcut,
                 compact,
                 &t,
             ));
-        let security=section(1, &t)
-            .child(row("Auto-lock after idle","Locks the vault when you step away.",options("idle",&[(1,"1 min"),(5,"5 min"),(15,"15 min"),(60,"1 hour"),(1440,"1 day")],settings.auto_lock_minutes,&t,cx),compact,&t))
-            .child(row("Clear clipboard","Time before copied data is cleared.",options("clip",&[(15,"15 s"),(30,"30 s"),(60,"1 min"),(0,"Never")],settings.clipboard_clear_seconds,&t,cx),compact,&t))
-            .child(row("Require biometrics on reveal","Authenticate before showing passwords.",toggle("setting-biometric",settings.require_biometric_on_reveal,&t,cx),compact,&t))
-            .child(row("Security key","Add a hardware check to your recovery setup.",pill("security-key-setup","Configure",false,&t).h(px(32.)).on_click(cx.listener(|this,_,_,cx|this.open_security_key_modal(cx))),compact,&t))
-            .child(row("Rotate vault keys","Re-encrypts your vault with new keys. Other devices adopt them on their next sync.",pill("rotate-keys",if self.rotating{"Rotating…"}else{"Rotate"},false,&t).h(px(32.)).on_click(cx.listener(|this,_,_,cx|{if !this.rotating{this.rotate_keys(cx);}})),compact,&t))
-            .when_some(self.rotate_status.clone(),|el,msg|el.child(div().text_size(px(12.)).text_color(t.muted).child(msg)));
+        let security = section(1, &t)
+            .child(row(
+                tr(Key::AutoLockAfterIdle),
+                tr(Key::AutoLockAfterIdleHint),
+                options(
+                    "idle",
+                    &[
+                        (1, tr(Key::OneMinute)),
+                        (5, tr(Key::FiveMinutes)),
+                        (15, tr(Key::FifteenMinutes)),
+                        (60, tr(Key::OneHour)),
+                        (1440, tr(Key::OneDay)),
+                    ],
+                    settings.auto_lock_minutes,
+                    &t,
+                    cx,
+                ),
+                compact,
+                &t,
+            ))
+            .child(row(
+                tr(Key::ClearClipboard),
+                tr(Key::ClearClipboardHint),
+                options(
+                    "clip",
+                    &[
+                        (15, tr(Key::FifteenSeconds)),
+                        (30, tr(Key::ThirtySeconds)),
+                        (60, tr(Key::OneMinute)),
+                        (0, tr(Key::Never)),
+                    ],
+                    settings.clipboard_clear_seconds,
+                    &t,
+                    cx,
+                ),
+                compact,
+                &t,
+            ))
+            .child(row(
+                tr(Key::RequireBiometricsOnReveal),
+                tr(Key::RequireBiometricsOnRevealHint),
+                toggle(
+                    "setting-biometric",
+                    settings.require_biometric_on_reveal,
+                    &t,
+                    cx,
+                ),
+                compact,
+                &t,
+            ))
+            .child(row(
+                tr(Key::SecurityKey),
+                tr(Key::SecurityKeyHint),
+                pill("security-key-setup", tr(Key::Configure), false, &t)
+                    .h(px(32.))
+                    .on_click(cx.listener(|this, _, _, cx| this.open_security_key_modal(cx))),
+                compact,
+                &t,
+            ))
+            .child(row(
+                tr(Key::RotateVaultKeys),
+                tr(Key::RotateVaultKeysHint),
+                pill(
+                    "rotate-keys",
+                    if self.rotating {
+                        tr(Key::Rotating)
+                    } else {
+                        tr(Key::Rotate)
+                    },
+                    false,
+                    &t,
+                )
+                .h(px(32.))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if !this.rotating {
+                        this.rotate_keys(cx);
+                    }
+                })),
+                compact,
+                &t,
+            ))
+            .when_some(self.rotate_status.clone(), |el, msg| {
+                el.child(div().text_size(px(12.)).text_color(t.muted).child(msg))
+            });
         let mut server_controls = div()
             .flex()
             .flex_wrap()
             .gap(px(8.))
             .child(
-                pill("edit-server-url", "Edit", false, &t)
+                pill("edit-server-url", tr(Key::Edit), false, &t)
                     .h(px(32.))
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(settings) = &this.settings {
@@ -375,9 +483,9 @@ impl SettingsScreen {
                 pill(
                     "sync-now",
                     if self.syncing {
-                        "Syncing…"
+                        tr(Key::Syncing)
                     } else {
-                        "Sync now"
+                        tr(Key::SyncNow)
                     },
                     false,
                     &t,
@@ -402,7 +510,7 @@ impl SettingsScreen {
                         .rounded(px(8.)),
                 )
                 .child(
-                    pill("save-server-url", "Save", true, &t)
+                    pill("save-server-url", tr(Key::Save), true, &t)
                         .h(px(32.))
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Some(mut settings) = this.settings.clone() {
@@ -417,9 +525,9 @@ impl SettingsScreen {
         }
         let sync = section(2, &t)
             .child(row(
-                "Server",
+                tr(Key::Server),
                 if settings.server_url.is_empty() {
-                    "No server configured".into()
+                    tr(Key::NoServerConfigured).into()
                 } else {
                     settings.server_url.clone()
                 },
@@ -428,18 +536,22 @@ impl SettingsScreen {
                 &t,
             ))
             .child(row(
-                "Sync on startup",
-                "Pull changes when the app opens.",
+                tr(Key::SyncOnStartup),
+                tr(Key::SyncOnStartupHint),
                 toggle("setting-sync-start", settings.sync_on_startup, &t, cx),
                 compact,
                 &t,
             ))
             .child(row(
-                "Background sync",
-                "How often to sync while VELA is open.",
+                tr(Key::BackgroundSync),
+                tr(Key::BackgroundSyncHint),
                 options(
                     "sync",
-                    &[(5, "5 min"), (15, "15 min"), (60, "1 hour")],
+                    &[
+                        (5, tr(Key::FiveMinutes)),
+                        (15, tr(Key::FifteenMinutes)),
+                        (60, tr(Key::OneHour)),
+                    ],
                     settings.background_sync_minutes,
                     &t,
                     cx,
@@ -456,23 +568,23 @@ impl SettingsScreen {
                     .is_some_and(|s| !s.conflicts.is_empty()),
                 |el| {
                     el.child(
-                        pill("sync-conflicts", "Resolve conflicts", false, &t)
+                        pill("sync-conflicts", tr(Key::ResolveConflicts), false, &t)
                             .on_click(cx.listener(|this, _, _, cx| this.open_conflict_modal(cx))),
                     )
                 },
             );
         let extension = section(3, &t).child(row(
             if settings.extension_connected {
-                "Extension connected"
+                tr(Key::ExtensionConnected)
             } else {
-                "Extension not connected"
+                tr(Key::ExtensionNotConnected)
             },
-            "Pair the VELA extension with this desktop to fill credentials.",
+            tr(Key::ExtensionPairHint),
             crate::instrument::tag(
                 if settings.extension_connected {
-                    "Connected"
+                    tr(Key::Connected)
                 } else {
-                    "Not connected"
+                    tr(Key::NotConnected)
                 },
                 if settings.extension_connected {
                     crate::instrument::TagKind::Ok
@@ -486,14 +598,18 @@ impl SettingsScreen {
         ));
         #[cfg(windows)]
         let extension = extension.child(row(
-            "System passkeys",
-            "Use VELA for passkeys across browsers and apps.",
+            tr(Key::SystemPasskeys),
+            tr(Key::SystemPasskeysHint),
             {
                 let mut buttons = div().flex().flex_wrap().gap(px(8.));
                 for (id, label, action) in [
-                    ("provider-enable", "Enable", ProviderAction::Enable),
-                    ("provider-sync", "Sync passkeys", ProviderAction::Sync),
-                    ("provider-disable", "Disable", ProviderAction::Disable),
+                    ("provider-enable", tr(Key::Enable), ProviderAction::Enable),
+                    ("provider-sync", tr(Key::SyncPasskeys), ProviderAction::Sync),
+                    (
+                        "provider-disable",
+                        tr(Key::Disable),
+                        ProviderAction::Disable,
+                    ),
                 ] {
                     buttons = buttons.child(pill(id, label, false, &t).h(px(32.)).on_click(
                         cx.listener(move |this, _, _, cx| this.passkey_provider_action(action, cx)),
@@ -506,51 +622,51 @@ impl SettingsScreen {
         ));
         let recovery = section(4, &t)
             .child(row(
-                "Trusted contact",
+                tr(Key::TrustedContact),
                 if self
                     .recovery_status
                     .as_ref()
                     .is_some_and(|s| s.trusted_contact_acknowledged)
                 {
-                    "Recovery share delivered."
+                    tr(Key::RecoveryShareDelivered)
                 } else {
-                    "Not configured. Give a sealed recovery share to someone you trust."
+                    tr(Key::RecoveryNotConfiguredHint)
                 },
-                pill("recovery-trusted-contact", "Configure", false, &t)
+                pill("recovery-trusted-contact", tr(Key::Configure), false, &t)
                     .h(px(32.))
                     .on_click(cx.listener(|this, _, _, cx| this.open_trusted_contact_modal(cx))),
                 compact,
                 &t,
             ))
             .child(row(
-                "Cloud backup",
+                tr(Key::CloudBackup),
                 if self
                     .recovery_status
                     .as_ref()
                     .is_some_and(|s| s.cloud_backup_delivered)
                 {
-                    "Recovery share backed up."
+                    tr(Key::RecoveryShareBackedUp)
                 } else {
-                    "Keep an encrypted recovery share in your cloud storage."
+                    tr(Key::CloudBackupHint)
                 },
-                pill("recovery-cloud-backup", "Configure", false, &t)
+                pill("recovery-cloud-backup", tr(Key::Configure), false, &t)
                     .h(px(32.))
                     .on_click(cx.listener(|this, _, _, cx| this.open_cloud_backup_modal(cx))),
                 compact,
                 &t,
             ))
             .child(row(
-                "Security key",
+                tr(Key::SecurityKey),
                 if self
                     .recovery_status
                     .as_ref()
                     .is_some_and(|s| s.security_key_delivered)
                 {
-                    "A hardware recovery method is configured."
+                    tr(Key::HardwareRecoveryConfigured)
                 } else {
-                    "Use a hardware key as a recovery method."
+                    tr(Key::HardwareRecoveryHint)
                 },
-                pill("recovery-security-key", "Configure", false, &t)
+                pill("recovery-security-key", tr(Key::Configure), false, &t)
                     .h(px(32.))
                     .on_click(cx.listener(|this, _, _, cx| this.open_security_key_modal(cx))),
                 compact,
@@ -562,7 +678,7 @@ impl SettingsScreen {
                     .is_some_and(|s| s.setup_in_progress),
                 |el| {
                     el.child(
-                        pill("recovery-finish", "Finish recovery setup", true, &t)
+                        pill("recovery-finish", tr(Key::FinishRecoverySetup), true, &t)
                             .mt(px(14.))
                             .on_click(cx.listener(|this, _, _, cx| this.finalize_recovery(cx))),
                     )
@@ -570,17 +686,17 @@ impl SettingsScreen {
             );
         let backup = section(5, &t)
             .child(row(
-                "Encrypted backup",
-                "A sealed file that only your passphrase opens.",
-                pill("export-vault-encrypted", "Create backup", false, &t)
+                tr(Key::EncryptedBackup),
+                tr(Key::EncryptedBackupHint),
+                pill("export-vault-encrypted", tr(Key::CreateBackup), false, &t)
                     .h(px(32.))
                     .on_click(cx.listener(|this, _, _, cx| this.open_archive_export(cx))),
                 compact,
                 &t,
             ))
             .child(row(
-                "Export vault",
-                "Bitwarden-compatible JSON or CSV. Exports are not encrypted.",
+                tr(Key::ExportVault),
+                tr(Key::ExportVaultHint),
                 div()
                     .flex()
                     .gap(px(8.))
@@ -598,18 +714,18 @@ impl SettingsScreen {
                 &t,
             ))
             .child(row(
-                "Import vault",
-                "Bitwarden, 1Password (.1pif/.1pux), KeePass, Chrome/Edge/Safari or Proton Pass. Folders, tags and rich fields are preserved or reported.",
-                pill("import-vault", "Import", false, &t)
+                tr(Key::ImportVault),
+                tr(Key::ImportVaultHint),
+                pill("import-vault", tr(Key::Import), false, &t)
                     .h(px(32.))
                     .on_click(cx.listener(|this, _, _, cx| this.import_vault(cx))),
                 compact,
                 &t,
             ))
             .child(row(
-                "Restore backup",
-                "Restore an encrypted .vela backup.",
-                pill("import-vault-archive", "Restore", false, &t)
+                tr(Key::RestoreBackup),
+                tr(Key::RestoreBackupHint),
+                pill("import-vault-archive", tr(Key::Restore), false, &t)
                     .h(px(32.))
                     .on_click(cx.listener(|this, _, _, cx| this.open_archive_import(cx))),
                 compact,
@@ -621,18 +737,18 @@ impl SettingsScreen {
         let danger = section(6, &t)
             .border_color(alpha(t.risk, 0.32))
             .child(row(
-                "Sign out",
-                "Locks this device and clears the current session.",
-                pill("sign-out", "Sign out", false, &t)
+                tr(Key::SignOut),
+                tr(Key::SignOutHint),
+                pill("sign-out", tr(Key::SignOut), false, &t)
                     .h(px(32.))
                     .on_click(cx.listener(|this, _, _, cx| this.sign_out(cx))),
                 compact,
                 &t,
             ))
             .child(row(
-                "Delete vault",
-                "Permanently delete your vault. The next step requires typing DELETE to confirm.",
-                pill("delete-vault", "Delete forever", false, &t)
+                tr(Key::DeleteVault),
+                tr(Key::DeleteVaultHint),
+                pill("delete-vault", tr(Key::DeleteForever), false, &t)
                     .h(px(32.))
                     .text_color(t.risk)
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -679,9 +795,9 @@ impl SettingsScreen {
             .text_color(t.text)
             .child(page::grid(t))
             .child(page::heading(
-                "This device / Settings",
-                "Settings",
-                "Changes save automatically and apply to this device.",
+                tr(Key::SettingsCrumb),
+                tr(Key::NavSettings),
+                tr(Key::SettingsSubtitle),
                 &t,
             ))
             .when(!side_nav, |el| {

@@ -25,12 +25,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vela.android.R
 import com.vela.android.ui.theme.VelaColors
 import com.vela.android.ui.theme.InstrumentBody
 import com.vela.android.ui.theme.InstrumentMono
@@ -77,7 +79,7 @@ fun VelaTextField(
                 IconButton(onClick = { passwordVisible = !passwordVisible }) {
                     Icon(
                         if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                        if (passwordVisible) "Hide password" else "Reveal password",
+                        if (passwordVisible) stringResource(R.string.text_field_hide_password) else stringResource(R.string.text_field_reveal_password),
                         modifier = Modifier.size(20.dp),
                         tint = VelaColors.TextMuted
                     )
@@ -110,7 +112,7 @@ fun VelaSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search vault"
+    placeholder: String = stringResource(R.string.text_field_search_vault)
 ) {
     OutlinedTextField(
         value = query,
@@ -130,7 +132,7 @@ fun VelaSearchField(
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Filled.Close, "Clear search", modifier = Modifier.size(18.dp), tint = VelaColors.TextMuted)
+                    Icon(Icons.Filled.Close, stringResource(R.string.text_field_clear_search), modifier = Modifier.size(18.dp), tint = VelaColors.TextMuted)
                 }
             }
         },

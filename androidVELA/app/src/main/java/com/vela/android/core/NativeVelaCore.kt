@@ -10,14 +10,14 @@ object NativeVelaCore {
     private val loaded: Boolean = loadFailure == null
 
     fun richItems(request: JSONObject): JSONObject {
-        val raw = callNative { nativeRichItemsJson(request.toString()) } ?: error("Update the native VELA bridge to edit richer items")
-        return JSONObject(raw).also { result -> result.optString("error").takeIf { it.isNotEmpty() }?.let { error(it) } }
+        val raw = callNative { nativeRichItemsJson(request.toString()) } ?: error(CoreMessages.localize("Update the native VELA bridge to edit richer items"))
+        return JSONObject(raw).also { result -> result.optString("error").takeIf { it.isNotEmpty() }?.let { error(CoreMessages.localize(it)) } }
     }
     private external fun nativeRichItemsJson(request: String): String
 
     fun parseImport(request: JSONObject): JSONObject {
-        val raw = callNative { nativeParseImportJson(request.toString()) } ?: error("Update the native VELA bridge to import vaults")
-        return JSONObject(raw).also { result -> result.optString("error").takeIf { it.isNotEmpty() }?.let { error(it) } }
+        val raw = callNative { nativeParseImportJson(request.toString()) } ?: error(CoreMessages.localize("Update the native VELA bridge to import vaults"))
+        return JSONObject(raw).also { result -> result.optString("error").takeIf { it.isNotEmpty() }?.let { error(CoreMessages.localize(it)) } }
     }
     private external fun nativeParseImportJson(request: String): String
 
@@ -55,7 +55,7 @@ object NativeVelaCore {
             .put("cloud_active", cloudActive)
             .toString()
         val response = JSONObject(nativePlanRecoveryPublicationJson(request))
-        response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+        response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
         response.getString("action")
     }
 
@@ -70,7 +70,7 @@ object NativeVelaCore {
                 .put("vault_json", vaultJson)
                 .toString()
             val response = JSONObject(nativeEncryptVaultJson(rms, request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             response.getString("ciphertext_b64")
         }
     }
@@ -81,7 +81,7 @@ object NativeVelaCore {
                 .put("ciphertext_b64", Base64.getEncoder().encodeToString(ciphertext))
                 .toString()
             val response = JSONObject(nativeDecryptVaultJson(rms, request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             response.getString("vault_json")
         }
     }
@@ -106,7 +106,7 @@ object NativeVelaCore {
                 .put("key_epoch", keyEpoch)
                 .toString()
             val response = JSONObject(nativeEncryptVaultChunkJson(rms, request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             response.getString("ciphertext_b64")
         }
     }
@@ -133,7 +133,7 @@ object NativeVelaCore {
                 .put("key_epoch", keyEpoch)
                 .toString()
             val response = JSONObject(nativeDecryptVaultChunkJson(rms, request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             response.getString("vault_json")
         }
     }
@@ -168,7 +168,7 @@ object NativeVelaCore {
                     .apply { lastSeenLamport?.let { put("last_seen_lamport", it) } }
                     .toString()
                 val response = JSONObject(nativeDecryptAdmittedVaultChunkJson(rms, request))
-                response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+                response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
                 AdmittedChunk(
                     vaultJson = response.getString("vault_json"),
                     lamportClock = response.getLong("lamport_clock"),
@@ -210,7 +210,7 @@ object NativeVelaCore {
             val response = JSONObject(nativeDecryptRmsCapsuleJson(request, rms))
             response.optString("error").takeIf { it.isNotBlank() }?.let {
                 rms.fill(0)
-                error(it)
+                error(CoreMessages.localize(it))
             }
             rms
         }
@@ -223,7 +223,7 @@ object NativeVelaCore {
                 .put("ciphertext_b64", Base64.getEncoder().encodeToString(ciphertext))
                 .toString()
             val response = JSONObject(nativeDecryptEnrollmentPackageJson(request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             response.getString("plaintext")
         }
     }
@@ -235,7 +235,7 @@ object NativeVelaCore {
     fun webSessionChunkKeys(rms: ByteArray): Map<String, String>? {
         return callNative {
             val response = JSONObject(nativeWebSessionChunkKeysJson(rms, "{}"))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             val keys = response.getJSONObject("chunk_keys")
             keys.keys().asSequence().associateWith { keys.getString(it) }
         }
@@ -258,7 +258,7 @@ object NativeVelaCore {
 
     private fun parseHandle(json: String): IdentityHandle {
         val response = JSONObject(json)
-        response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+        response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
         return IdentityHandle(
             handle = response.getLong("handle"),
             hybridEkB64 = response.getString("hybrid_ek_b64"),
@@ -303,7 +303,7 @@ object NativeVelaCore {
             .put("challenge_b64", challengeB64)
             .toString()
         val response = JSONObject(nativeIdentitySignJson(request))
-        response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+        response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
         response.getString("signature")
     }
 
@@ -316,7 +316,7 @@ object NativeVelaCore {
                 .put("signed_at", signedAt)
                 .toString()
             val response = JSONObject(nativeIdentitySignShareEkJson(request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             response.getString("signature")
         }
 
@@ -330,7 +330,7 @@ object NativeVelaCore {
     fun identityEnrollmentFingerprint(handle: Long): String? = callNative {
         val request = JSONObject().put("handle", handle).toString()
         val response = JSONObject(nativeIdentityEnrollmentFingerprintJson(request))
-        response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+        response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
         response.getString("fingerprint")
     }
 
@@ -343,7 +343,7 @@ object NativeVelaCore {
             .put("grant_id", grantId)
             .toString()
         val response = JSONObject(nativeIdentitySignEnrollmentResultJson(request))
-        response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+        response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
         response.getString("signature")
     }
 
@@ -355,7 +355,7 @@ object NativeVelaCore {
             .put("capsule_b64", capsuleB64)
             .toString()
         val response = JSONObject(nativeIdentityOpenEnrollmentCapsuleJson(request))
-        response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+        response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
         Base64.getDecoder().decode(response.getString("rms_b64"))
     }
 
@@ -366,7 +366,7 @@ object NativeVelaCore {
             .put("capsule_b64", capsuleB64)
             .toString()
         val response = JSONObject(nativeIdentityOpenShareJson(request))
-        response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+        response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
         response.getString("item_json")
     }
 
@@ -393,7 +393,7 @@ object NativeVelaCore {
             .put("item_json", itemJson)
             .toString()
         val response = JSONObject(nativeIdentitySealSignedShareJson(request))
-        response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+        response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
         response.getString("capsule_b64")
     }
 
@@ -414,7 +414,7 @@ object NativeVelaCore {
             .put("attributed_sender_user_id", attributedSenderUserId)
         pin?.let { request.put("pin", it.toJson()) }
         val response = JSONObject(nativeIdentityAdmitShareJson(request.toString()))
-        response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+        response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
         AdmittedShare(
             itemJson = response.getString("item_json"),
             firstContact = response.getBoolean("first_contact"),
@@ -427,7 +427,7 @@ object NativeVelaCore {
     fun identityRotateShareKey(sealKey: ByteArray, handle: Long): Pair<String, String>? = callNative {
         val request = JSONObject().put("handle", handle).toString()
         val response = JSONObject(nativeIdentityRotateShareKeyJson(sealKey, request))
-        response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+        response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
         response.getString("share_ek_b64") to response.getString("sealed_b64")
     }
 
@@ -449,7 +449,7 @@ object NativeVelaCore {
                 .put("item_json", itemJson)
                 .toString()
             val response = JSONObject(nativeSealShareJson(request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             response.getString("capsule_b64")
         }
     }
@@ -466,7 +466,7 @@ object NativeVelaCore {
                 .put("n", n)
                 .toString()
             val response = JSONObject(nativeSplitRecoveryJson(rms, request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             val shares = response.getJSONArray("shares_b64")
             (0 until shares.length()).map { shares.getString(it) }
         }
@@ -484,7 +484,7 @@ object NativeVelaCore {
             val response = JSONObject(nativeCombineRecoveryJson(request, rms))
             response.optString("error").takeIf { it.isNotBlank() }?.let {
                 rms.fill(0)
-                error(it)
+                error(CoreMessages.localize(it))
             }
             rms
         }
@@ -533,7 +533,7 @@ object NativeVelaCore {
             val response = JSONObject(nativeCombineRecoveryJson(request, rms))
             response.optString("error").takeIf { it.isNotBlank() }?.let {
                 rms.fill(0)
-                error(it)
+                error(CoreMessages.localize(it))
             }
             rms
         }
@@ -543,7 +543,7 @@ object NativeVelaCore {
     fun rmsPossessionHash(rms: ByteArray): String? {
         return callNative {
             val response = JSONObject(nativeRmsPossessionHashJson(rms))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             response.getString("hash_b64")
         }
     }
@@ -569,7 +569,7 @@ object NativeVelaCore {
                 .put("algorithms", org.json.JSONArray(acceptedAlgorithms))
                 .toString()
             val response = JSONObject(nativePasskeyKeygenJson(request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             PasskeyKey(
                 credentialIdB64 = response.getString("credential_id_b64"),
                 scalarB64 = response.getString("scalar_b64"),
@@ -595,7 +595,7 @@ object NativeVelaCore {
                 .put("cose_public_key_b64", cosePublicKeyB64 ?: "")
                 .toString()
             val response = JSONObject(nativePasskeyAuthDataJson(request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             // Already base64url from the bridge — handed through untouched, so
             // it can be fed straight back into the attestation request.
             response.getString("authenticator_data_b64")
@@ -608,7 +608,7 @@ object NativeVelaCore {
                 .put("authenticator_data_b64", authenticatorDataB64)
                 .toString()
             val response = JSONObject(nativePasskeyAttestationObjectJson(request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             Base64.getUrlDecoder().decode(response.getString("attestation_object_b64"))
         }
     }
@@ -622,14 +622,14 @@ object NativeVelaCore {
                 .put("message_b64", Base64.getUrlEncoder().withoutPadding().encodeToString(message))
                 .toString()
             val response = JSONObject(nativePasskeySignJson(request))
-            response.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            response.optString("error").takeIf { it.isNotBlank() }?.let { error(CoreMessages.localize(it)) }
             Base64.getUrlDecoder().decode(response.getString("signature_der_b64"))
         }
     }
 
     private inline fun <T> callNative(block: () -> T): T? {
         if (!loaded) return null
-        return runCatching(block).getOrElse { error("Native VELA bridge call failed: ${it.message}") }
+        return runCatching(block).getOrElse { error(CoreMessages.localize("Native VELA bridge call failed: ${it.message}")) }
     }
 
     private external fun nativeVersion(): String

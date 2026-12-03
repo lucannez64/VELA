@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
+import { t } from '../i18n';
 
 const UNLOCK_TIMEOUT_MS = 15000;
 
@@ -51,7 +52,7 @@ export default function SessionExpiredOverlay({ onReauth }: Props) {
         setShowPassword(true);
       }
     } catch (e) {
-      setError(e instanceof Error && e.message.includes('timed out') ? 'Authentication timed out' : 'Authentication failed');
+      setError(e instanceof Error && e.message.includes('timed out') ? t('sessionExpired.authTimedOut') : t('sessionExpired.authFailed'));
       setShowPassword(true);
     } finally {
       setIsAuthenticating(false);
@@ -60,7 +61,7 @@ export default function SessionExpiredOverlay({ onReauth }: Props) {
 
   const handlePasswordAuth = async () => {
     if (!password.trim()) {
-      setError('Please enter your password');
+      setError(t('sessionExpired.enterPassword'));
       return;
     }
     
@@ -73,10 +74,10 @@ export default function SessionExpiredOverlay({ onReauth }: Props) {
         await invokeWithTimeout('unlock_session_with_password', { password });
         await onReauth();
       } else {
-        setError(result.error_message || 'Invalid password');
+        setError(result.error_message || t('sessionExpired.invalidPassword'));
       }
     } catch (e) {
-      setError(e instanceof Error && e.message.includes('timed out') ? 'Unlock timed out. Check whether the server is reachable, then try again.' : 'Authentication failed');
+      setError(e instanceof Error && e.message.includes('timed out') ? t('sessionExpired.unlockTimedOut') : t('sessionExpired.authFailed'));
     } finally {
       setIsAuthenticating(false);
     }
@@ -89,8 +90,8 @@ export default function SessionExpiredOverlay({ onReauth }: Props) {
           <div className="w-20 h-20 mx-auto mb-6 bg-surface-container rounded-full flex items-center justify-center">
             <span className="material-symbols-outlined text-accent-violet text-5xl" style={{ fontVariationSettings: "'wght' 200" }}>password</span>
           </div>
-          <h2 className="font-headline text-2xl font-bold text-on-surface mb-2">Session expired</h2>
-          <p className="text-on-surface-variant mb-4">Enter your master password to continue</p>
+          <h2 className="font-headline text-2xl font-bold text-on-surface mb-2">{t('sessionExpired.title')}</h2>
+          <p className="text-on-surface-variant mb-4">{t('sessionExpired.enterMaster')}</p>
           
           <div className="relative">
             <input
@@ -98,7 +99,7 @@ export default function SessionExpiredOverlay({ onReauth }: Props) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handlePasswordAuth()}
-              placeholder="Master password"
+              placeholder={t('sessionExpired.masterPlaceholder')}
               className="w-full px-4 py-3 pr-12 bg-surface-container-highest rounded-xl text-on-surface placeholder:text-on-surface-variant/50 outline-none focus:ring-2 focus:ring-primary/40 mb-4"
               disabled={isAuthenticating}
               autoFocus
@@ -120,7 +121,7 @@ export default function SessionExpiredOverlay({ onReauth }: Props) {
             disabled={isAuthenticating || !password.trim()}
             className="px-8 py-3 bg-primary text-on-primary font-bold rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isAuthenticating ? 'Unlocking...' : 'Unlock'}
+            {isAuthenticating ? t('sessionExpired.unlocking') : t('sessionExpired.unlock')}
           </button>
         </div>
       </div>
@@ -133,21 +134,21 @@ export default function SessionExpiredOverlay({ onReauth }: Props) {
           <div className="w-20 h-20 mx-auto mb-6 bg-surface-container rounded-full flex items-center justify-center">
             <span className="material-symbols-outlined text-accent-violet text-5xl" style={{ fontVariationSettings: "'wght' 200" }}>fingerprint</span>
           </div>
-        <h2 className="font-headline text-2xl font-bold text-on-surface mb-2">Session expired</h2>
-        <p className="text-on-surface-variant mb-6">Touch sensor to continue</p>
+        <h2 className="font-headline text-2xl font-bold text-on-surface mb-2">{t('sessionExpired.title')}</h2>
+        <p className="text-on-surface-variant mb-6">{t('sessionExpired.touchSensor')}</p>
         {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
         <button
           onClick={handleBiometricAuth}
           disabled={isAuthenticating || biometricAvailable === null}
           className="px-8 py-3 bg-primary text-on-primary font-bold rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mb-3"
         >
-          {isAuthenticating ? 'Authenticating...' : 'Authenticate'}
+          {isAuthenticating ? t('sessionExpired.authenticating') : t('sessionExpired.authenticate')}
         </button>
         <button
           onClick={() => setShowPassword(true)}
           className="block w-full text-primary text-sm hover:underline"
         >
-          Use password instead
+          {t('sessionExpired.usePassword')}
         </button>
       </div>
     </div>

@@ -46,6 +46,7 @@ use std::sync::Arc;
 use ksni::menu::{MenuItem, StandardItem};
 use ksni::{Icon, ToolTip};
 use vela_desktop_core::AppState;
+use crate::i18n::{t, tf, Key};
 
 
 pub struct VelaTray {
@@ -93,7 +94,7 @@ impl ksni::Tray for VelaTray {
     }
 
     fn tool_tip(&self) -> ToolTip {
-        ToolTip { title: "VELA — Zero-Knowledge Vault".into(), ..Default::default() }
+        ToolTip { title: t(Key::TrayTooltip).into(), ..Default::default() }
     }
 
     fn activate(&mut self, _x: i32, _y: i32) {
@@ -103,7 +104,7 @@ impl ksni::Tray for VelaTray {
     fn menu(&self) -> Vec<MenuItem<Self>> {
         vec![
             StandardItem {
-                label: "Open VELA".into(),
+                label: t(Key::TrayOpen).into(),
                 activate: Box::new(|this: &mut Self| {
                     let _ = this.cmd_tx.unbounded_send(TrayCommand::Activate);
                 }),
@@ -111,7 +112,7 @@ impl ksni::Tray for VelaTray {
             }
             .into(),
             StandardItem {
-                label: "Lock Now".into(),
+                label: t(Key::TrayLockNow).into(),
                 activate: Box::new(|this: &mut Self| {
                     vela_desktop_core::commands::session::lock_session(&this.app_state);
                     tracing::info!("Session locked via tray");
@@ -121,7 +122,7 @@ impl ksni::Tray for VelaTray {
             }
             .into(),
             StandardItem {
-                label: "Sync Now".into(),
+                label: t(Key::TraySyncNow).into(),
                 activate: Box::new(|this: &mut Self| {
                     let app_state = this.app_state.clone();
                     let cmd_tx = this.cmd_tx.clone();
@@ -134,15 +135,15 @@ impl ksni::Tray for VelaTray {
                                     (err, ToastKind::Info)
                                 } else if !status.conflicts.is_empty() {
                                     tracing::warn!("Manual sync via tray found conflicts");
-                                    (format!("{} conflict(s) detected", status.conflicts.len()), ToastKind::Error)
+                                    (tf(Key::TrayConflicts, &[("count", &status.conflicts.len().to_string())]), ToastKind::Error)
                                 } else {
                                     tracing::info!("Manual sync via tray complete");
-                                    ("Vault synced".to_string(), ToastKind::Success)
+                                    (t(Key::TrayVaultSynced).to_string(), ToastKind::Success)
                                 }
                             }
                             Err(e) => {
                                 tracing::warn!("Manual sync via tray failed: {e}");
-                                (format!("Sync failed: {e}"), ToastKind::Error)
+                                (tf(Key::TraySyncFailed, &[("error", &crate::core_messages::localize(&e.to_string()))]), ToastKind::Error)
                             }
                         };
                         let _ = cmd_tx.unbounded_send(TrayCommand::SyncFinished { message, kind });
@@ -154,7 +155,7 @@ impl ksni::Tray for VelaTray {
             .into(),
             MenuItem::Separator,
             StandardItem {
-                label: "Quit".into(),
+                label: t(Key::TrayQuit).into(),
                 activate: Box::new(|this: &mut Self| {
                     tracing::info!("Application quit requested via tray");
                     let _ = this.cmd_tx.unbounded_send(TrayCommand::Quit);

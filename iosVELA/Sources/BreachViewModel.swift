@@ -22,7 +22,7 @@ final class BreachViewModel: ObservableObject {
     init(vault: VaultViewModel) { self.vault = vault }
 
     func checkAllPasswords() {
-        run("Checking passwords") { [self] in
+        run(String(localized: "Checking passwords")) { [self] in
             var results: [PasswordResult] = []
             for item in vault.items where item.item_type == "login" {
                 guard let password = item.password, !password.isEmpty else { continue }
@@ -33,18 +33,18 @@ final class BreachViewModel: ObservableObject {
             passwordResults = results
             let exposed = results.filter { $0.breached }.count
             AuditLog.shared.record("breach_passwords_checked", "\(exposed) exposed")
-            return exposed == 0 ? "All \(results.count) passwords are secure" : "\(exposed) compromised password(s)"
+            return exposed == 0 ? String(localized: "All \(results.count) passwords are secure") : String(localized: "\(exposed) compromised password(s)")
         }
     }
 
     func checkEmail(_ email: String) {
         let trimmed = email.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
-        run("Checking email") { [self] in
+        run(String(localized: "Checking email")) { [self] in
             let breaches = try await BreachService.checkEmail(trimmed)
             emailBreaches = breaches
             AuditLog.shared.record("breach_email_checked", "\(breaches.count) breach(es)")
-            return breaches.isEmpty ? "No breaches found for \(trimmed)" : "\(breaches.count) breach(es) found"
+            return breaches.isEmpty ? String(localized: "No breaches found for \(trimmed)") : String(localized: "\(breaches.count) breach(es) found")
         }
     }
 
@@ -53,10 +53,10 @@ final class BreachViewModel: ObservableObject {
         // concurrently.
         guard !busy else { return }
         busy = true
-        status = "\(label)…"
+        status = String(localized: "\(label)…")
         Task { @MainActor in
             do { status = try await work() }
-            catch { status = "\(label) failed: \(error.localizedDescription)" }
+            catch { status = String(localized: "\(label) failed: \(error.localizedDescription)") }
             busy = false
         }
     }

@@ -31,18 +31,18 @@ final class WebAuthnCeremony: NSObject {
     /// `/recovery/webauthn/register/finish`.
     func register(optionsJSON: [String: Any]) async throws -> [String: Any] {
         guard let rpID = (optionsJSON["rp"] as? [String: Any])?["id"] as? String else {
-            throw Failure(message: "Missing relying party id in server response")
+            throw Failure(message: String(localized: "Missing relying party id in server response"))
         }
         guard let challengeB64 = optionsJSON["challenge"] as? String,
               let challenge = Self.base64URLDecode(challengeB64) else {
-            throw Failure(message: "Missing/invalid challenge in server response")
+            throw Failure(message: String(localized: "Missing/invalid challenge in server response"))
         }
         let user = optionsJSON["user"] as? [String: Any] ?? [:]
         guard let userIDB64 = user["id"] as? String, let userID = Self.base64URLDecode(userIDB64) else {
-            throw Failure(message: "Missing/invalid user id in server response")
+            throw Failure(message: String(localized: "Missing/invalid user id in server response"))
         }
         let userName = (user["name"] as? String) ?? "vela-user"
-        let displayName = (user["displayName"] as? String) ?? "VELA recovery key"
+        let displayName = (user["displayName"] as? String) ?? String(localized: "VELA recovery key")
 
         let provider = ASAuthorizationSecurityKeyPublicKeyCredentialProvider(relyingPartyIdentifier: rpID)
         let request = provider.createCredentialRegistrationRequest(
@@ -59,7 +59,7 @@ final class WebAuthnCeremony: NSObject {
         let authorization = try await perform(request)
         guard let credential = authorization.credential as? ASAuthorizationSecurityKeyPublicKeyCredentialRegistration,
               let attestationObject = credential.rawAttestationObject else {
-            throw Failure(message: "Security key did not return a registration credential")
+            throw Failure(message: String(localized: "Security key did not return a registration credential"))
         }
 
         return [
@@ -80,11 +80,11 @@ final class WebAuthnCeremony: NSObject {
     func assert(optionsJSON: [String: Any]) async throws -> [String: Any] {
         guard let challengeB64 = optionsJSON["challenge"] as? String,
               let challenge = Self.base64URLDecode(challengeB64) else {
-            throw Failure(message: "Missing/invalid challenge in server response")
+            throw Failure(message: String(localized: "Missing/invalid challenge in server response"))
         }
         let rpID = (optionsJSON["rpId"] as? String) ?? (optionsJSON["rp_id"] as? String)
         guard let rpID = rpID else {
-            throw Failure(message: "Missing relying party id in server response")
+            throw Failure(message: String(localized: "Missing relying party id in server response"))
         }
 
         let provider = ASAuthorizationSecurityKeyPublicKeyCredentialProvider(relyingPartyIdentifier: rpID)
@@ -100,7 +100,7 @@ final class WebAuthnCeremony: NSObject {
 
         let authorization = try await perform(request)
         guard let credential = authorization.credential as? ASAuthorizationSecurityKeyPublicKeyCredentialAssertion else {
-            throw Failure(message: "Security key did not return an assertion credential")
+            throw Failure(message: String(localized: "Security key did not return an assertion credential"))
         }
 
         return [
@@ -119,7 +119,7 @@ final class WebAuthnCeremony: NSObject {
     private func perform(_ request: ASAuthorizationRequest) async throws -> ASAuthorization {
         try await withCheckedThrowingContinuation { [weak self] cont in
             guard let self = self else {
-                cont.resume(throwing: Failure(message: "WebAuthn ceremony was deallocated"))
+                cont.resume(throwing: Failure(message: String(localized: "WebAuthn ceremony was deallocated")))
                 return
             }
             self.continuation = cont

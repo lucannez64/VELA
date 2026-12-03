@@ -30,6 +30,7 @@ use std::time::Duration;
 use gpui::{App, ClipboardItem, Global, Task};
 use vela_desktop_core::clipboard as sys;
 
+use crate::i18n::{t, tf, Key};
 use crate::toast::{self, ToastKind};
 
 /// Fallback matching `useClipboard.ts`'s `?? 30` when settings haven't been
@@ -96,7 +97,7 @@ fn read_text(cx: &App) -> Option<String> {
 
 pub fn copy(cx: &mut App, label: &str, value: &str) {
     if !write_text(cx, label, value) {
-        toast::show(cx, "Failed to copy", ToastKind::Error);
+        toast::show(cx, t(Key::ClipboardCopyFailed), ToastKind::Error);
         return;
     }
     tracing::info!("Copied {label} to clipboard");
@@ -112,18 +113,31 @@ pub fn copy(cx: &mut App, label: &str, value: &str) {
         .unwrap_or(DEFAULT_CLEAR_SECONDS);
 
     if seconds == 0 {
-        toast::show(cx, format!("{label} copied"), ToastKind::Success);
+        toast::show(
+            cx,
+            tf(Key::ClipboardCopied, &[("label", label)]),
+            ToastKind::Success,
+        );
         return;
     }
 
-    toast::show(cx, format!("{label} copied (clears in {seconds}s)"), ToastKind::Success);
+    toast::show(
+        cx,
+        tf(
+            Key::ClipboardCopiedClears,
+            &[("label", label), ("seconds", &seconds.to_string())],
+        ),
+        ToastKind::Success,
+    );
 
     let task = cx.spawn(async move |cx| {
-        cx.background_executor().timer(Duration::from_secs(seconds as u64)).await;
+        cx.background_executor()
+            .timer(Duration::from_secs(seconds as u64))
+            .await;
         cx.update(|cx| {
             if clear_if_ours(cx) {
                 tracing::info!("Clipboard auto-cleared");
-                toast::show(cx, "Clipboard cleared", ToastKind::Info);
+                toast::show(cx, t(Key::ClipboardCleared), ToastKind::Info);
             }
             cx.global_mut::<ClipboardState>()._clear_task = None;
         });

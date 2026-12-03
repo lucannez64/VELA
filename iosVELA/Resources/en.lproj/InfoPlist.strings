@@ -1,0 +1,2 @@
+/* Info.plist strings (English, development language) */
+"NSFaceIDUsageDescription" = "VELA uses Face ID to unlock your vault.";

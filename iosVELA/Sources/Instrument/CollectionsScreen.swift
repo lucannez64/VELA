@@ -32,10 +32,10 @@ struct CollectionsScreen: View {
 
         var title: String {
             switch self {
-            case .newFolder(let parent): return parent == nil ? "New folder" : "New subfolder"
-            case .renameFolder: return "Rename folder"
-            case .newTag: return "New tag"
-            case .renameTag: return "Rename tag"
+            case .newFolder(let parent): return parent == nil ? String(localized: "New folder") : String(localized: "New subfolder")
+            case .renameFolder: return String(localized: "Rename folder")
+            case .newTag: return String(localized: "New tag")
+            case .renameTag: return String(localized: "Rename tag")
             }
         }
     }
@@ -59,9 +59,9 @@ struct CollectionsScreen: View {
             ink.bg.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    BackHead(title: "More / Folders & tags") { dismiss() }.arrive(0)
-                    InstrumentHeading(eyebrow: "01 / Vault", title: "Everything in\nits place.",
-                                      subtitle: "Folders and tags sync to every device. Deleting one never deletes items.")
+                    BackHead(title: String(localized: "More / Folders & tags")) { dismiss() }.arrive(0)
+                    InstrumentHeading(eyebrow: String(localized: "01 / Vault"), title: String(localized: "Everything in\nits place."),
+                                      subtitle: String(localized: "Folders and tags sync to every device. Deleting one never deletes items."))
                         .arrive(1)
                     if org.enabled {
                         foldersSection.arrive(2)
@@ -105,8 +105,8 @@ struct CollectionsScreen: View {
             Text("Organise your vault")
                 .font(InstrumentFont.display(20))
                 .foregroundColor(ink.text)
-            FineText("Folders, tags, custom fields and extra websites. Turning this on upgrades your vault once; devices on an older VELA can still read it but must update to make changes.")
-            InstrumentPill(text: "Turn on folders & tags", icon: .spark, style: .primary, fullWidth: true) {
+            FineText(String(localized: "Folders, tags, custom fields and extra websites. Turning this on upgrades your vault once; devices on an older VELA can still read it but must update to make changes."))
+            InstrumentPill(text: String(localized: "Turn on folders & tags"), icon: .spark, style: .primary, fullWidth: true) {
                 confirmEnable = true
             }
             .accessibilityIdentifier("enableCollectionsButton")
@@ -119,15 +119,15 @@ struct CollectionsScreen: View {
     private var foldersSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                GroupLabel(text: "01 / Folders · \(org.folders.count)")
-                InstrumentIconButton(icon: .plus, label: "New folder", size: 36, iconSize: 15) {
+                GroupLabel(text: String(localized: "01 / Folders · \(org.folders.count)"))
+                InstrumentIconButton(icon: .plus, label: String(localized: "New folder"), size: 36, iconSize: 15) {
                     ask(.newFolder(parentID: nil))
                 }
                 .accessibilityIdentifier("newFolderButton")
             }
             InstrumentGroup {
                 if org.folders.isEmpty {
-                    FineText("No folders yet.").padding(15).frame(maxWidth: .infinity, alignment: .leading)
+                    FineText(String(localized: "No folders yet.")).padding(15).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ForEach(Array(org.sortedFolders.enumerated()), id: \.element.id) { index, folder in
                     if index > 0 { GroupDivider() }
@@ -151,13 +151,13 @@ struct CollectionsScreen: View {
     private var tagsSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                GroupLabel(text: "02 / Tags · \(org.tags.count)")
-                InstrumentIconButton(icon: .plus, label: "New tag", size: 36, iconSize: 15) { ask(.newTag) }
+                GroupLabel(text: String(localized: "02 / Tags · \(org.tags.count)"))
+                InstrumentIconButton(icon: .plus, label: String(localized: "New tag"), size: 36, iconSize: 15) { ask(.newTag) }
                     .accessibilityIdentifier("newTagButton")
             }
             InstrumentGroup {
                 if org.tags.isEmpty {
-                    FineText("No tags yet.").padding(15).frame(maxWidth: .infinity, alignment: .leading)
+                    FineText(String(localized: "No tags yet.")).padding(15).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ForEach(Array(org.tags.enumerated()), id: \.element.id) { index, tag in
                     if index > 0 { GroupDivider() }
@@ -185,7 +185,7 @@ struct CollectionsScreen: View {
                     .frame(width: 36, height: 36)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel("Actions for \(title)")
+            .accessibilityLabel(String(localized: "Actions for \(title)"))
         }
         .padding(.leading, 15)
         .padding(.trailing, 6)
@@ -198,8 +198,8 @@ struct CollectionsScreen: View {
 
     private var deleteTitle: String {
         switch pendingDelete {
-        case .some(.folder(let folder)): return "Delete folder \(folder.name)?"
-        case .some(.tag(let tag)): return "Delete tag \(tag.name)?"
+        case .some(.folder(let folder)): return String(localized: "Delete folder \(folder.name)?")
+        case .some(.tag(let tag)): return String(localized: "Delete tag \(tag.name)?")
         case .none: return ""
         }
     }
@@ -217,23 +217,23 @@ struct CollectionsScreen: View {
         prompt = nil
         guard !name.isEmpty else { return }
         switch current {
-        case .newFolder(let parent): run(.createFolder(name: name, parentID: parent), done: "Folder created.")
-        case .renameFolder(let folder): run(.updateFolder(id: folder.id, name: name, parentID: folder.parentID), done: "Folder renamed.")
-        case .newTag: run(.createTag(name: name), done: "Tag created.")
-        case .renameTag(let tag): run(.renameTag(id: tag.id, name: name), done: "Tag renamed.")
+        case .newFolder(let parent): run(.createFolder(name: name, parentID: parent), done: String(localized: "Folder created."))
+        case .renameFolder(let folder): run(.updateFolder(id: folder.id, name: name, parentID: folder.parentID), done: String(localized: "Folder renamed."))
+        case .newTag: run(.createTag(name: name), done: String(localized: "Tag created."))
+        case .renameTag(let tag): run(.renameTag(id: tag.id, name: name), done: String(localized: "Tag renamed."))
         }
     }
 
     private func move(_ folder: RichFolder, to parent: String?) {
-        run(.updateFolder(id: folder.id, name: folder.name, parentID: parent), done: "Folder moved.")
+        run(.updateFolder(id: folder.id, name: folder.name, parentID: parent), done: String(localized: "Folder moved."))
     }
 
     private func commitDelete() {
         guard let current = pendingDelete else { return }
         pendingDelete = nil
         switch current {
-        case .folder(let folder): run(.deleteFolder(id: folder.id), done: "Folder deleted.")
-        case .tag(let tag): run(.deleteTag(id: tag.id), done: "Tag deleted.")
+        case .folder(let folder): run(.deleteFolder(id: folder.id), done: String(localized: "Folder deleted."))
+        case .tag(let tag): run(.deleteTag(id: tag.id), done: String(localized: "Tag deleted."))
         }
     }
 
@@ -252,7 +252,7 @@ struct CollectionsScreen: View {
         do {
             try vm.enableCollections()
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-            toast.show("Folders and tags are on.")
+            toast.show(String(localized: "Folders and tags are on."))
         } catch {
             toast.show(error.localizedDescription)
         }

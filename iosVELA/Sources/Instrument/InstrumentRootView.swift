@@ -32,10 +32,10 @@ struct InstrumentRootView: View {
     }
 
     private static let dockItems = [
-        InstrumentDockItem(id: "overview", label: "Overview", icon: .grid),
-        InstrumentDockItem(id: "vault", label: "Vault", icon: .vault),
-        InstrumentDockItem(id: "generate", label: "Generate", icon: .dice),
-        InstrumentDockItem(id: "more", label: "More", icon: .dots),
+        InstrumentDockItem(id: "overview", label: String(localized: "Overview"), icon: .grid),
+        InstrumentDockItem(id: "vault", label: String(localized: "Vault"), icon: .vault),
+        InstrumentDockItem(id: "generate", label: String(localized: "Generate"), icon: .dice),
+        InstrumentDockItem(id: "more", label: String(localized: "More"), icon: .dots),
     ]
 
     /// Debug builds can open on a given tab (`VELA_TAB`) for CI screenshots.
@@ -52,7 +52,7 @@ struct InstrumentRootView: View {
     private var sync: InstrumentSyncState {
         if !accountVM.isRegistered { return .local }
         if accountVM.busy { return .syncing }
-        if accountVM.status.localizedCaseInsensitiveContains("failed") { return .failed }
+        if accountVM.lastRunFailed { return .failed }
         return .synced
     }
 
@@ -113,7 +113,7 @@ struct InstrumentRootView: View {
                 favorites: vm.items.filter(\.favorite).count,
                 attention: vm.items.accountsNeedingAttention.count,
                 themeName: (InstrumentThemeID(rawValue: themeID) ?? .night).title,
-                collectionsMeta: vm.organization.enabled ? "\(vm.organization.folders.count + vm.organization.tags.count)" : "Off",
+                collectionsMeta: vm.organization.enabled ? "\(vm.organization.folders.count + vm.organization.tags.count)" : String(localized: "Off"),
                 sync: sync,
                 onOpen: openMore,
                 onLock: lock
@@ -172,7 +172,7 @@ struct InstrumentRootView: View {
 
     private var accountLabel: String {
         if let account = accountVM.account { return account.userID }
-        return "Local account · This device"
+        return String(localized: "Local account · This device")
     }
 
     private func openItem(_ item: VaultItem) {

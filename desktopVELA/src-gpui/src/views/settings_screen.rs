@@ -45,11 +45,13 @@ use vela_desktop_core::AppState;
 use crate::animation;
 use crate::background::GuardedSpawn;
 use crate::fonts;
+use crate::i18n::{t as tr, tf, Key};
 use crate::icon::icon;
 use crate::theme::{Palette, ThemeId};
 
 pub enum SettingsScreenEvent {
     ThemeChanged(ThemeId),
+    LanguageChanged(vela_desktop_core::settings::Language),
     SignedOut,
     /// The vault was actually, permanently deleted — the app should go back
     /// to the first-launch Welcome screen, not BiometricGate (there's no
@@ -84,6 +86,17 @@ impl SettingsCategory {
             Self::Sync => "Sync",
             Self::Data => "Data",
             Self::Account => "Account",
+        }
+    }
+
+    fn display(self) -> &'static str {
+        match self {
+            Self::General => tr(Key::SettingsGeneral),
+            Self::Security => tr(Key::SettingsSecurity),
+            Self::Recovery => tr(Key::SettingsRecovery),
+            Self::Sync => tr(Key::SettingsSync),
+            Self::Data => tr(Key::DataCategory),
+            Self::Account => tr(Key::AccountCategory),
         }
     }
 }
@@ -185,7 +198,8 @@ impl SettingsScreen {
                 settings.theme = cx.global::<crate::theme::ActiveTheme>().0.to_setting();
             }
             cx.notify();
-        }).detach();
+        })
+        .detach();
         cx.spawn({
             let app_state = app_state.clone();
             async move |this, cx| {
@@ -195,11 +209,11 @@ impl SettingsScreen {
                         async move { get_settings(&app_state) }
                     })
                     .await
-                    .unwrap_or_else(|| Err("Loading settings failed unexpectedly".to_string()));
+                    .unwrap_or_else(|| Err(tr(Key::ErrorLoadSettings).to_string()));
                 this.update(cx, |this, cx| {
                     match result {
                         Ok(settings) => this.settings = Some(settings),
-                        Err(e) => this.error = Some(e.into()),
+                        Err(e) => this.error = Some(crate::core_messages::localize(&e).into()),
                     }
                     cx.notify();
                 })
@@ -329,7 +343,7 @@ impl SettingsScreen {
     fn register_security_key(&mut self, cx: &mut Context<Self>) {
         let pin = self.security_key_pin_state.read(cx).as_str().to_string();
         if pin.is_empty() {
-            self.security_key_error = Some("Enter your security key's PIN".into());
+            self.security_key_error = Some(tr(Key::EnterSecurityKeyPin).into());
             cx.notify();
             return;
         }
@@ -357,8 +371,13 @@ impl SettingsScreen {
                         let app_state = this.app_state.clone();
                         Self::load_recovery_status(&app_state, cx);
                     }
-                    Ok(Err(e)) => this.security_key_error = Some(e.into()),
-                    Err(e) => this.security_key_error = Some(format!("Task failed: {e}").into()),
+                    Ok(Err(e)) => {
+                        this.security_key_error = Some(crate::core_messages::localize(&e).into())
+                    }
+                    Err(e) => {
+                        this.security_key_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -381,7 +400,7 @@ impl SettingsScreen {
                     vela_desktop_core::recovery::list_cloud_backup_remotes().await
                 })
                 .await
-                .unwrap_or_else(|| Err("Listing cloud remotes failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(tr(Key::ListingRemotesFailed).to_string()));
             this.update(cx, |this, cx| {
                 this.loading_cloud_remotes = false;
                 match result {
@@ -391,7 +410,9 @@ impl SettingsScreen {
                         this.selected_cloud_remote = remotes.first().cloned();
                         this.cloud_remotes = Some(remotes);
                     }
-                    Err(e) => this.cloud_backup_error = Some(e.into()),
+                    Err(e) => {
+                        this.cloud_backup_error = Some(crate::core_messages::localize(&e).into())
+                    }
                 }
                 cx.notify();
             })
@@ -426,9 +447,7 @@ impl SettingsScreen {
                     .await
                 })
                 .await
-                .unwrap_or_else(|| {
-                    Err("Uploading the recovery share failed unexpectedly".to_string())
-                });
+                .unwrap_or_else(|| Err(tr(Key::UploadRecoveryShareFailed).to_string()));
             this.update(cx, |this, cx| {
                 this.uploading_cloud_backup = false;
                 match result {
@@ -436,13 +455,15 @@ impl SettingsScreen {
                         this.show_cloud_backup_modal = false;
                         crate::toast::show(
                             cx,
-                            "Recovery share uploaded",
+                            tr(Key::RecoveryShareUploadedToast),
                             crate::toast::ToastKind::Success,
                         );
                         let app_state = this.app_state.clone();
                         Self::load_recovery_status(&app_state, cx);
                     }
-                    Err(e) => this.cloud_backup_error = Some(e.into()),
+                    Err(e) => {
+                        this.cloud_backup_error = Some(crate::core_messages::localize(&e).into())
+                    }
                 }
                 cx.notify();
             })
@@ -465,7 +486,7 @@ impl SettingsScreen {
     fn seal_trusted_contact_envelope(&mut self, cx: &mut Context<Self>) {
         let contact_key = self.contact_key_state.read(cx).as_str().trim().to_string();
         if contact_key.is_empty() {
-            self.trusted_contact_error = Some("Paste your contact's public key first".into());
+            self.trusted_contact_error = Some(tr(Key::PasteContactKeyFirst).into());
             cx.notify();
             return;
         }
@@ -484,9 +505,7 @@ impl SettingsScreen {
                     .await
                 })
                 .await
-                .unwrap_or_else(|| {
-                    Err("Sealing the recovery envelope failed unexpectedly".to_string())
-                });
+                .unwrap_or_else(|| Err(tr(Key::SealEnvelopeFailed).to_string()));
             this.update(cx, |this, cx| {
                 this.loading_trusted_contact = false;
                 match result {
@@ -499,7 +518,9 @@ impl SettingsScreen {
                                 .into(),
                         );
                     }
-                    Err(e) => this.trusted_contact_error = Some(e.into()),
+                    Err(e) => {
+                        this.trusted_contact_error = Some(crate::core_messages::localize(&e).into())
+                    }
                 }
                 cx.notify();
             })
@@ -520,7 +541,7 @@ impl SettingsScreen {
             return;
         };
         // Key material: copied as a secret so it stays out of clipboard history.
-        crate::clipboard::copy(cx, "Recovery share", share.as_ref());
+        crate::clipboard::copy(cx, tr(Key::RecoveryShareLabel), share.as_ref());
     }
 
     fn acknowledge_trusted_contact(&mut self, cx: &mut Context<Self>) {
@@ -534,7 +555,7 @@ impl SettingsScreen {
                     vela_desktop_core::recovery::acknowledge_trusted_contact_share(&app_state).await
                 })
                 .await
-                .unwrap_or_else(|| Err("Recording the handover failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(tr(Key::RecordHandoverFailed).to_string()));
             this.update(cx, |this, cx| {
                 this.acknowledging_trusted_contact = false;
                 // Best-effort bookkeeping — the share was shown either way.
@@ -545,7 +566,7 @@ impl SettingsScreen {
                 this.trusted_contact_share = None;
                 crate::toast::show(
                     cx,
-                    "Trusted contact share delivered",
+                    tr(Key::TrustedContactDeliveredToast),
                     crate::toast::ToastKind::Success,
                 );
                 let app_state = this.app_state.clone();
@@ -573,14 +594,14 @@ impl SettingsScreen {
                     vela_desktop_core::recovery::finalize_recovery_setup(&app_state).await
                 })
                 .await
-                .unwrap_or_else(|| Err("Finishing recovery setup failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(tr(Key::FinishRecoveryFailed).to_string()));
             this.update(cx, |this, cx| {
                 this.finalizing_recovery = false;
                 match result {
                     Ok(()) => {
                         crate::toast::show(
                             cx,
-                            "Recovery setup finished",
+                            tr(Key::RecoverySetupFinished),
                             crate::toast::ToastKind::Success,
                         );
                         let app_state = this.app_state.clone();
@@ -648,26 +669,40 @@ impl SettingsScreen {
                         } else if !status.conflicts.is_empty() {
                             show(
                                 cx,
-                                format!("{} conflict(s) detected", status.conflicts.len()),
+                                tf(
+                                    Key::TrayConflicts,
+                                    &[("count", &status.conflicts.len().to_string())],
+                                ),
                                 ToastKind::Error,
                             );
                         } else {
-                            show(cx, "Vault synced", ToastKind::Success);
+                            show(cx, tr(Key::TrayVaultSynced), ToastKind::Success);
                         }
                         this.sync_error = status.error.clone().map(Into::into);
                         this.sync_status = Some(status);
                     }
                     Ok(Err(e)) => {
-                        show(cx, format!("Sync failed: {e}"), ToastKind::Error);
-                        this.sync_error = Some(e.into());
+                        show(
+                            cx,
+                            tf(
+                                Key::TraySyncFailed,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            ),
+                            ToastKind::Error,
+                        );
+                        this.sync_error = Some(crate::core_messages::localize(&e).into());
                     }
                     Err(e) => {
                         show(
                             cx,
-                            format!("Sync failed: Task failed: {e}"),
+                            tf(
+                                Key::SyncFailedTask,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            ),
                             ToastKind::Error,
                         );
-                        this.sync_error = Some(format!("Task failed: {e}").into());
+                        this.sync_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into());
                     }
                 }
                 cx.notify();
@@ -747,13 +782,10 @@ impl SettingsScreen {
                     }
                     ConflictAction::KeepBoth => {
                         let duplicated =
-                            conflict
-                                .local_version
-                                .with_id(String::new())
-                                .with_name(format!(
-                                    "{} (conflict copy)",
-                                    conflict.local_version.name()
-                                ));
+                            conflict.local_version.with_id(String::new()).with_name(tf(
+                                Key::ConflictCopyName,
+                                &[("name", conflict.local_version.name())],
+                            ));
                         vela_desktop_core::commands::vault::add_item(&app_state, duplicated)
                             .await?;
                         vela_desktop_core::sync::resolve_conflict(
@@ -766,7 +798,7 @@ impl SettingsScreen {
                 }
             })
             .await
-            .map_err(|e| format!("Task failed: {e}"))
+            .map_err(|e| tf(Key::TaskFailed, &[("error", &e.to_string())]))
             .and_then(|r| r);
 
             this.update(cx, |this, cx| {
@@ -789,7 +821,13 @@ impl SettingsScreen {
                         }
                     }
                     Err(e) => {
-                        this.resolve_error = Some(format!("Failed to resolve conflict: {e}").into())
+                        this.resolve_error = Some(
+                            tf(
+                                Key::FailedResolveConflict,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
                 }
                 cx.notify();
@@ -817,7 +855,7 @@ impl SettingsScreen {
                             }
                         })
                         .await
-                        .unwrap_or_else(|| Err("Export failed unexpectedly".to_string()))?;
+                        .unwrap_or_else(|| Err(tr(Key::ExportFailedUnexpected).to_string()))?;
 
                 let default_name = format!(
                     "vela-export-{}.csv",
@@ -829,9 +867,12 @@ impl SettingsScreen {
                     .save_file()
                     .await;
                 let Some(file) = file else { return Ok(None) };
-                file.write(csv.as_bytes())
-                    .await
-                    .map_err(|e| format!("Failed to write export file: {e}"))?;
+                file.write(csv.as_bytes()).await.map_err(|e| {
+                    tf(
+                        Key::FailedWriteExport,
+                        &[("error", &crate::core_messages::localize(&e.to_string()))],
+                    )
+                })?;
                 Ok(Some(()))
             }
             .await;
@@ -839,9 +880,15 @@ impl SettingsScreen {
             this.update(cx, |this, cx| {
                 this.exporting = false;
                 this.export_import_status = match result {
-                    Ok(Some(())) => Some("CSV exported".into()),
+                    Ok(Some(())) => Some(tr(Key::CsvExported).into()),
                     Ok(None) => None, // user cancelled the save dialog
-                    Err(e) => Some(format!("Export failed: {e}").into()),
+                    Err(e) => Some(
+                        tf(
+                            Key::ExportFailed,
+                            &[("error", &crate::core_messages::localize(&e))],
+                        )
+                        .into(),
+                    ),
                 };
                 cx.notify();
             })
@@ -872,7 +919,7 @@ impl SettingsScreen {
                         }
                     })
                     .await
-                    .unwrap_or_else(|| Err("Export failed unexpectedly".to_string()))?;
+                    .unwrap_or_else(|| Err(tr(Key::ExportFailedUnexpected).to_string()))?;
 
                 let default_name = format!(
                     "vela-export-{}.json",
@@ -884,9 +931,12 @@ impl SettingsScreen {
                     .save_file()
                     .await;
                 let Some(file) = file else { return Ok(None) };
-                file.write(json.as_bytes())
-                    .await
-                    .map_err(|e| format!("Failed to write export file: {e}"))?;
+                file.write(json.as_bytes()).await.map_err(|e| {
+                    tf(
+                        Key::FailedWriteExport,
+                        &[("error", &crate::core_messages::localize(&e.to_string()))],
+                    )
+                })?;
                 Ok(Some(()))
             }
             .await;
@@ -894,9 +944,15 @@ impl SettingsScreen {
             this.update(cx, |this, cx| {
                 this.exporting = false;
                 this.export_import_status = match result {
-                    Ok(Some(())) => Some("Vault exported".into()),
+                    Ok(Some(())) => Some(tr(Key::VaultExported).into()),
                     Ok(None) => None, // user cancelled the save dialog
-                    Err(e) => Some(format!("Export failed: {e}").into()),
+                    Err(e) => Some(
+                        tf(
+                            Key::ExportFailed,
+                            &[("error", &crate::core_messages::localize(&e))],
+                        )
+                        .into(),
+                    ),
                 };
                 cx.notify();
             })
@@ -934,7 +990,7 @@ impl SettingsScreen {
                             }
                         })
                         .await
-                        .unwrap_or_else(|| Err("Import failed unexpectedly".to_string()))?;
+                        .unwrap_or_else(|| Err(tr(Key::ImportFailedUnexpected).to_string()))?;
                     Ok(Some(imported))
                 }
                 .await;
@@ -944,29 +1000,70 @@ impl SettingsScreen {
                 this.export_import_status = match result {
                     Ok(Some(r)) => {
                         let mut status = if r.source.is_empty() {
-                            format!("Imported {} of {} items", r.added, r.total)
+                            tf(
+                                Key::ImportedOfItems,
+                                &[
+                                    ("added", &r.added.to_string()),
+                                    ("total", &r.total.to_string()),
+                                ],
+                            )
                         } else {
-                            format!("{}: imported {} of {} items", r.source, r.added, r.total)
+                            tf(
+                                Key::SourceImportedOfItems,
+                                &[
+                                    ("source", &r.source),
+                                    ("added", &r.added.to_string()),
+                                    ("total", &r.total.to_string()),
+                                ],
+                            )
                         };
                         if r.duplicates > 0 {
-                            status.push_str(&format!(", {} already in vault", r.duplicates));
+                            status.push_str(&tf(
+                                Key::AlreadyInVault,
+                                &[("count", &r.duplicates.to_string())],
+                            ));
                         }
                         if r.preserved > 0 {
-                            status.push_str(&format!(", {} with folders/tags/fields", r.preserved));
+                            status.push_str(&tf(
+                                Key::WithFoldersTagsFields,
+                                &[("count", &r.preserved.to_string())],
+                            ));
                         }
                         if r.converted > 0 {
-                            status.push_str(&format!(", {} converted to notes", r.converted));
+                            status.push_str(&tf(
+                                Key::ConvertedToNotes,
+                                &[("count", &r.converted.to_string())],
+                            ));
                         }
                         if r.skipped > 0 {
-                            status.push_str(&format!(", {} item types skipped", r.skipped));
+                            status.push_str(&tf(
+                                Key::ItemTypesSkipped,
+                                &[("count", &r.skipped.to_string())],
+                            ));
                         }
                         if !r.unsupported.is_empty() {
-                            status.push_str(&format!(" · unsupported: {}", r.unsupported.join(", ")));
+                            status.push_str(&tf(
+                                Key::UnsupportedList,
+                                &[(
+                                    "list",
+                                    &r.unsupported
+                                        .iter()
+                                        .map(|label| crate::core_messages::localize(label))
+                                        .collect::<Vec<_>>()
+                                        .join(", "),
+                                )],
+                            ));
                         }
                         Some(status.into())
                     }
                     Ok(None) => None, // user cancelled the open dialog
-                    Err(e) => Some(format!("Import failed: {e}").into()),
+                    Err(e) => Some(
+                        tf(
+                            Key::ImportFailed,
+                            &[("error", &crate::core_messages::localize(&e))],
+                        )
+                        .into(),
+                    ),
                 };
                 cx.notify();
             })
@@ -1039,13 +1136,13 @@ impl SettingsScreen {
 
         if matches!(pending, ArchivePending::Export) && passphrase.chars().count() < 8 {
             self.archive_pending = Some(pending);
-            self.archive_error = Some("Passphrase must be at least 8 characters.".into());
+            self.archive_error = Some(tr(Key::PassphraseMin8).into());
             cx.notify();
             return;
         }
         if passphrase != confirm {
             self.archive_pending = Some(pending);
-            self.archive_error = Some("Passphrases do not match.".into());
+            self.archive_error = Some(tr(Key::PassphrasesDoNotMatch).into());
             cx.notify();
             return;
         }
@@ -1071,7 +1168,7 @@ impl SettingsScreen {
                                 }
                             })
                             .await
-                            .unwrap_or_else(|| Err("Export failed unexpectedly".to_string()))?;
+                            .unwrap_or_else(|| Err(tr(Key::ExportFailedUnexpected).to_string()))?;
 
                         let default_name = format!(
                             "vela-backup-{}.vela",
@@ -1083,10 +1180,13 @@ impl SettingsScreen {
                             .save_file()
                             .await;
                         let Some(file) = file else { return Ok(None) };
-                        file.write(&blob)
-                            .await
-                            .map_err(|e| format!("Failed to write backup: {e}"))?;
-                        Ok(Some("Encrypted backup saved".to_string()))
+                        file.write(&blob).await.map_err(|e| {
+                            tf(
+                                Key::FailedWriteBackup,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                        })?;
+                        Ok(Some(tr(Key::EncryptedBackupSaved).to_string()))
                     }
                     ArchivePending::Import { data, file_name } => {
                         let result = cx
@@ -1102,11 +1202,19 @@ impl SettingsScreen {
                                 }
                             })
                             .await
-                            .unwrap_or_else(|| Err("Restore failed unexpectedly".to_string()))?;
-                        let mut status =
-                            format!("Restored {} of {} items", result.added, result.total);
+                            .unwrap_or_else(|| Err(tr(Key::RestoreFailedUnexpected).to_string()))?;
+                        let mut status = tf(
+                            Key::RestoredOfItems,
+                            &[
+                                ("added", &result.added.to_string()),
+                                ("total", &result.total.to_string()),
+                            ],
+                        );
                         if result.duplicates > 0 {
-                            status.push_str(&format!(", {} already present", result.duplicates));
+                            status.push_str(&tf(
+                                Key::AlreadyPresent,
+                                &[("count", &result.duplicates.to_string())],
+                            ));
                         }
                         let _ = file_name;
                         Ok(Some(status))
@@ -1125,8 +1233,14 @@ impl SettingsScreen {
                     .update(cx, |s, cx| s.emplace("", cx));
                 this.export_import_status = match result {
                     Ok(Some(status)) => Some(status.into()),
-                    Ok(None) => Some("Backup cancelled".into()), // path dialog cancelled
-                    Err(e) => Some(format!("Backup failed: {e}").into()),
+                    Ok(None) => Some(tr(Key::BackupCancelled).into()), // path dialog cancelled
+                    Err(e) => Some(
+                        tf(
+                            Key::BackupFailed,
+                            &[("error", &crate::core_messages::localize(&e))],
+                        )
+                        .into(),
+                    ),
                 };
                 cx.notify();
             })
@@ -1145,13 +1259,18 @@ impl SettingsScreen {
                     async move { update_settings(&app_state, settings) }
                 })
                 .await
-                .unwrap_or_else(|| Err("Saving settings failed unexpectedly".to_string()));
+                .unwrap_or_else(|| Err(tr(Key::SavingSettingsFailed).to_string()));
             this.update(cx, |this, cx| match result {
                 Ok(()) => {
                     let theme_changed = this
                         .settings
                         .as_ref()
                         .map(|s| s.theme != new_settings.theme)
+                        .unwrap_or(true);
+                    let language_changed = this
+                        .settings
+                        .as_ref()
+                        .map(|s| s.language != new_settings.language)
                         .unwrap_or(true);
                     this.settings = Some(new_settings.clone());
                     this.error = None;
@@ -1165,20 +1284,30 @@ impl SettingsScreen {
                             &new_settings.theme,
                         )));
                     }
+                    if language_changed {
+                        cx.emit(SettingsScreenEvent::LanguageChanged(new_settings.language));
+                    }
                     // Every settings change goes through this one function
                     // in the original too (`handleUpdateSettings`), which
                     // toasts "Settings saved" on every single successful
                     // save, not just from one dedicated Save button.
-                    crate::toast::show(cx, "Settings saved", crate::toast::ToastKind::Success);
+                    crate::toast::show(
+                        cx,
+                        tr(Key::SettingsSaved),
+                        crate::toast::ToastKind::Success,
+                    );
                     cx.notify();
                 }
                 Err(e) => {
                     crate::toast::show(
                         cx,
-                        format!("Failed to save settings: {e}"),
+                        tf(
+                            Key::FailedSaveSettings,
+                            &[("error", &crate::core_messages::localize(&e.to_string()))],
+                        ),
                         crate::toast::ToastKind::Error,
                     );
-                    this.error = Some(e.into());
+                    this.error = Some(crate::core_messages::localize(&e).into());
                     cx.notify();
                 }
             })
@@ -1189,13 +1318,13 @@ impl SettingsScreen {
 
     fn sign_out(&mut self, cx: &mut Context<Self>) {
         vela_desktop_core::commands::session::lock_session(&self.app_state);
-        crate::toast::show(cx, "Signed out", crate::toast::ToastKind::Info);
+        crate::toast::show(cx, tr(Key::SignedOut), crate::toast::ToastKind::Info);
         cx.emit(SettingsScreenEvent::SignedOut);
     }
 
     fn copy_user_id(&self, cx: &mut Context<Self>) {
         if let Some(settings) = &self.settings {
-            crate::clipboard::copy(cx, "user ID", &settings.user_id);
+            crate::clipboard::copy(cx, tr(Key::UserIdClipboard), &settings.user_id);
         }
     }
 
@@ -1219,17 +1348,17 @@ impl SettingsScreen {
                 this.rotating = false;
                 match result {
                     Ok(Ok(summary)) => {
-                        let mut message = format!(
-                            "Vault re-keyed: epoch {} → {}, {} chunks, {} devices sealed.",
-                            summary.from_epoch,
-                            summary.to_epoch,
-                            summary.chunks_rekeyed,
-                            summary.devices_sealed,
+                        let mut message = tf(
+                            Key::VaultRekeyed,
+                            &[
+                                ("from", &summary.from_epoch.to_string()),
+                                ("to", &summary.to_epoch.to_string()),
+                                ("chunks", &summary.chunks_rekeyed.to_string()),
+                                ("devices", &summary.devices_sealed.to_string()),
+                            ],
                         );
                         if summary.recovery_setup_required {
-                            message.push_str(
-                                " Recovery shares were retired. Set up every recovery method again now.",
-                            );
+                            message.push_str(tr(Key::RecoveryRetiredSuffix));
                         }
                         this.rotate_status = Some(message.into());
                         if summary.recovery_setup_required {
@@ -1237,8 +1366,19 @@ impl SettingsScreen {
                             Self::load_recovery_status(&app_state, cx);
                         }
                     }
-                    Ok(Err(e)) => this.rotate_status = Some(format!("Rotation failed: {e}").into()),
-                    Err(e) => this.rotate_status = Some(format!("Task failed: {e}").into()),
+                    Ok(Err(e)) => {
+                        this.rotate_status = Some(
+                            tf(
+                                Key::RotationFailed,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
+                    }
+                    Err(e) => {
+                        this.rotate_status =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -1277,9 +1417,18 @@ impl SettingsScreen {
                         cx.emit(SettingsScreenEvent::VaultDeleted);
                     }
                     Ok(Err(e)) => {
-                        this.delete_error = Some(format!("Failed to delete vault: {e}").into())
+                        this.delete_error = Some(
+                            tf(
+                                Key::FailedDeleteVault,
+                                &[("error", &crate::core_messages::localize(&e.to_string()))],
+                            )
+                            .into(),
+                        )
                     }
-                    Err(e) => this.delete_error = Some(format!("Task failed: {e}").into()),
+                    Err(e) => {
+                        this.delete_error =
+                            Some(tf(Key::TaskFailed, &[("error", &e.to_string())]).into())
+                    }
                 }
                 cx.notify();
             })
@@ -1360,7 +1509,7 @@ impl Render for SettingsScreen {
                                 .text_2xl()
                                 .text_color(palette.on_surface)
                                 .mb_3()
-                                .child("Settings"),
+                                .child(tr(Key::NavSettings)),
                         )
                         .child(
                             div()
@@ -1370,11 +1519,8 @@ impl Render for SettingsScreen {
                                 .flex_col()
                                 .gap_2()
                                 .children(SettingsCategory::ALL.chunks(tab_columns).map(|row| {
-                                    div()
-                                        .w_full()
-                                        .flex()
-                                        .gap_2()
-                                        .children(row.iter().map(|&item| {
+                                    div().w_full().flex().gap_2().children(row.iter().map(
+                                        |&item| {
                                             let focus = window
                                                 .use_keyed_state(
                                                     ("settings-tab-focus", item as usize),
@@ -1426,7 +1572,7 @@ impl Render for SettingsScreen {
                                                     palette.on_surface_variant
                                                 })
                                                 .cursor_pointer()
-                                                .child(item.label())
+                                                .child(item.display())
                                                 .on_mouse_down(
                                                     MouseButton::Left,
                                                     cx.listener(move |this, _, _, cx| {
@@ -1434,7 +1580,8 @@ impl Render for SettingsScreen {
                                                         cx.notify();
                                                     }),
                                                 )
-                                        }))
+                                        },
+                                    ))
                                 })),
                         ),
                 )
@@ -1463,41 +1610,49 @@ impl Render for SettingsScreen {
                         }),
                 )
         };
-        page
-            .when(self.show_delete_modal, |el| {
-                el.child(delete_modal(&palette, self, window, cx))
-            })
-            .when(self.conflict_modal.is_some(), |el| {
-                el.child(conflict_resolution_modal(&palette, self, window, cx))
-            })
-            .when(self.show_security_key_modal, |el| {
-                el.child(security_key_modal(&palette, self, window, cx))
-            })
-            .when(self.show_cloud_backup_modal, |el| {
-                el.child(cloud_backup_modal(&palette, self, window, cx))
-            })
-            .when(self.show_trusted_contact_modal, |el| {
-                el.child(trusted_contact_modal(&palette, self, window, cx))
-            })
-            .when(self.show_archive_modal, |el| {
-                el.child(archive_passphrase_modal(&palette, self, window, cx))
-            })
-            .into_any_element()
+        page.when(self.show_delete_modal, |el| {
+            el.child(delete_modal(&palette, self, window, cx))
+        })
+        .when(self.conflict_modal.is_some(), |el| {
+            el.child(conflict_resolution_modal(&palette, self, window, cx))
+        })
+        .when(self.show_security_key_modal, |el| {
+            el.child(security_key_modal(&palette, self, window, cx))
+        })
+        .when(self.show_cloud_backup_modal, |el| {
+            el.child(cloud_backup_modal(&palette, self, window, cx))
+        })
+        .when(self.show_trusted_contact_modal, |el| {
+            el.child(trusted_contact_modal(&palette, self, window, cx))
+        })
+        .when(self.show_archive_modal, |el| {
+            el.child(archive_passphrase_modal(&palette, self, window, cx))
+        })
+        .into_any_element()
     }
 }
 
 fn section_label(palette: &Palette, label: &'static str, cx: &gpui::App) -> gpui::AnyElement {
     if crate::instrument::is_instrument(cx) {
-        crate::instrument::mono(label, crate::instrument::tokens(cx).muted).mb(px(12.)).into_any_element()
+        crate::instrument::mono(label, crate::instrument::tokens(cx).muted)
+            .mb(px(12.))
+            .into_any_element()
     } else {
-        crate::ui::section_heading(label, palette).mb_3().into_any_element()
+        crate::ui::section_heading(label, palette)
+            .mb_3()
+            .into_any_element()
     }
 }
 
 fn card(palette: &Palette, cx: &gpui::App) -> gpui::Div {
     if crate::instrument::is_instrument(cx) {
-        return crate::instrument::tile(&crate::instrument::tokens(cx)).w_full()
-            .flex_shrink_0().flex().flex_col().items_stretch().gap(px(20.));
+        return crate::instrument::tile(&crate::instrument::tokens(cx))
+            .w_full()
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .items_stretch()
+            .gap(px(20.));
     }
     div()
         .w_full()
@@ -1620,13 +1775,13 @@ fn appearance_section(
         .w_full()
         .min_w_0()
         .flex_shrink_0()
-        .child(section_label(palette, "Appearance", cx))
+        .child(section_label(palette, tr(Key::Appearance), cx))
         .child(
             card(palette, cx)
                 .child(field_label(
                     palette,
-                    "Theme",
-                    "Choose how VELA looks on this device",
+                    tr(Key::ThemeMenuTitle),
+                    tr(Key::AppearanceHint),
                 ))
                 .child(
                     div()
@@ -1638,6 +1793,28 @@ fn appearance_section(
                                 theme_card(palette, settings, theme_id, current, cx)
                             }))
                         })),
+                )
+                .child(
+                    setting_row(window)
+                        .mt_4()
+                        .child(field_label(
+                            palette,
+                            tr(Key::LanguageTitle),
+                            tr(Key::LanguageHint),
+                        ))
+                        .child(pill_options(
+                            palette,
+                            LANGUAGE_OPTIONS,
+                            language_code(settings.language),
+                            |this, value, cx| {
+                                if let Some(settings) = this.settings.clone() {
+                                    let mut updated = settings;
+                                    updated.language = language_from_code(value);
+                                    this.save(updated, cx);
+                                }
+                            },
+                            cx,
+                        )),
                 ),
         )
 }
@@ -1723,25 +1900,54 @@ fn swatch(color: gpui::Hsla) -> impl IntoElement {
     div().w(px(18.)).h(px(18.)).rounded_md().bg(color)
 }
 
-const AUTO_LOCK_OPTIONS: &[(u32, &str)] = &[
-    (1, "1 min"),
-    (5, "5 min"),
-    (15, "15 min"),
-    (30, "30 min"),
-    (60, "1 hr"),
+const AUTO_LOCK_OPTIONS: &[(u32, Key)] = &[
+    (1, Key::OneMinute),
+    (5, Key::FiveMinutes),
+    (15, Key::FifteenMinutes),
+    (30, Key::ThirtyMinutes),
+    (60, Key::OneHour),
 ];
-const CLIPBOARD_OPTIONS: &[(u32, &str)] = &[
-    (15, "15 sec"),
-    (30, "30 sec"),
-    (60, "1 min"),
-    (120, "2 min"),
+const CLIPBOARD_OPTIONS: &[(u32, Key)] = &[
+    (15, Key::FifteenSeconds),
+    (30, Key::ThirtySeconds),
+    (60, Key::OneMinute),
+    (120, Key::TwoMinutes),
 ];
-const SYNC_INTERVAL_OPTIONS: &[(u32, &str)] =
-    &[(1, "1 min"), (5, "5 min"), (15, "15 min"), (30, "30 min")];
+const SYNC_INTERVAL_OPTIONS: &[(u32, Key)] = &[
+    (1, Key::OneMinute),
+    (5, Key::FiveMinutes),
+    (15, Key::FifteenMinutes),
+    (30, Key::ThirtyMinutes),
+];
+
+/// Pill values for the "Language" setting.
+pub(crate) const LANGUAGE_OPTIONS: &[(u32, Key)] = &[
+    (0, Key::LanguageSystem),
+    (1, Key::LanguageEnglish),
+    (2, Key::LanguageFrench),
+];
+
+pub(crate) fn language_code(language: vela_desktop_core::settings::Language) -> u32 {
+    use vela_desktop_core::settings::Language;
+    match language {
+        Language::System => 0,
+        Language::En => 1,
+        Language::Fr => 2,
+    }
+}
+
+pub(crate) fn language_from_code(code: u32) -> vela_desktop_core::settings::Language {
+    use vela_desktop_core::settings::Language;
+    match code {
+        1 => Language::En,
+        2 => Language::Fr,
+        _ => Language::System,
+    }
+}
 
 fn pill_options(
     palette: &Palette,
-    options: &'static [(u32, &'static str)],
+    options: &'static [(u32, Key)],
     current: u32,
     on_pick: impl Fn(&mut SettingsScreen, u32, &mut Context<SettingsScreen>) + Copy + 'static,
     cx: &mut Context<SettingsScreen>,
@@ -1759,7 +1965,7 @@ fn pill_options(
                 .children(row.iter().map(|&(value, label)| {
                     let selected = value == current;
                     div()
-                        .id(SharedString::from(format!("pill-{label}-{value}")))
+                        .id(SharedString::from(format!("pill-{value}")))
                         .w(px(68.))
                         .flex_shrink_0()
                         .flex()
@@ -1780,7 +1986,7 @@ fn pill_options(
                         } else {
                             palette.on_surface
                         })
-                        .child(label)
+                        .child(tr(label))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
@@ -1822,31 +2028,54 @@ fn security_section(
     let editing_shortcut = screen.editing_shortcut;
     let shortcut = settings.quick_search_shortcut.clone();
 
-    div().w_full().min_w_0().flex_shrink_0()
-        .child(section_label(palette, "Security", cx))
+    div()
+        .w_full()
+        .min_w_0()
+        .flex_shrink_0()
+        .child(section_label(palette, tr(Key::SettingsSecurity), cx))
         .child(
             card(palette, cx)
                 .child(
                     setting_row(window)
-                        .child(field_label(palette, "Auto-lock after idle", "Automatically lock when inactive"))
-                        .child(pill_options(palette, AUTO_LOCK_OPTIONS, auto_lock, |this, value, cx| {
-                            if let Some(settings) = this.settings.clone() {
-                                let mut updated = settings;
-                                updated.auto_lock_minutes = value;
-                                this.save(updated, cx);
-                            }
-                        }, cx)),
+                        .child(field_label(
+                            palette,
+                            tr(Key::AutoLockAfterIdle),
+                            tr(Key::AutoLockAfterIdleHint),
+                        ))
+                        .child(pill_options(
+                            palette,
+                            AUTO_LOCK_OPTIONS,
+                            auto_lock,
+                            |this, value, cx| {
+                                if let Some(settings) = this.settings.clone() {
+                                    let mut updated = settings;
+                                    updated.auto_lock_minutes = value;
+                                    this.save(updated, cx);
+                                }
+                            },
+                            cx,
+                        )),
                 )
                 .child(
                     setting_row(window)
-                        .child(field_label(palette, "Clipboard clear delay", "Time before copied data is cleared"))
-                        .child(pill_options(palette, CLIPBOARD_OPTIONS, clipboard, |this, value, cx| {
-                            if let Some(settings) = this.settings.clone() {
-                                let mut updated = settings;
-                                updated.clipboard_clear_seconds = value;
-                                this.save(updated, cx);
-                            }
-                        }, cx)),
+                        .child(field_label(
+                            palette,
+                            tr(Key::ClearClipboard),
+                            tr(Key::ClearClipboardHint),
+                        ))
+                        .child(pill_options(
+                            palette,
+                            CLIPBOARD_OPTIONS,
+                            clipboard,
+                            |this, value, cx| {
+                                if let Some(settings) = this.settings.clone() {
+                                    let mut updated = settings;
+                                    updated.clipboard_clear_seconds = value;
+                                    this.save(updated, cx);
+                                }
+                            },
+                            cx,
+                        )),
                 )
                 .child(
                     div()
@@ -1856,15 +2085,23 @@ fn security_section(
                         .justify_between()
                         .gap_4()
                         .cursor_pointer()
-                        .child(field_label(palette, "Require biometrics on reveal", "Authenticate before showing passwords"))
+                        .child(field_label(
+                            palette,
+                            tr(Key::RequireBiometricsOnReveal),
+                            tr(Key::RequireBiometricsOnRevealHint),
+                        ))
                         .child(switch(palette, require_biometric))
-                        .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                            if let Some(settings) = this.settings.clone() {
-                                let mut updated = settings;
-                                updated.require_biometric_on_reveal = !updated.require_biometric_on_reveal;
-                                this.save(updated, cx);
-                            }
-                        })),
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, cx| {
+                                if let Some(settings) = this.settings.clone() {
+                                    let mut updated = settings;
+                                    updated.require_biometric_on_reveal =
+                                        !updated.require_biometric_on_reveal;
+                                    this.save(updated, cx);
+                                }
+                            }),
+                        ),
                 )
                 .child(
                     div()
@@ -1873,16 +2110,31 @@ fn security_section(
                         .gap_2()
                         .child(
                             setting_row(window)
-                                .child(field_label(palette, "Quick search shortcut", "Global shortcut for opening quick search"))
+                                .child(field_label(
+                                    palette,
+                                    tr(Key::QuickSearchShortcut),
+                                    tr(Key::QuickSearchShortcutHint),
+                                ))
                                 .when(!editing_shortcut, |el| {
-                                    el.child(action_button(palette, "edit-shortcut", "Change", window, cx).on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |this, _, _, cx| {
-                                            this.shortcut_state.update(cx, |state, cx| state.emplace(&shortcut, cx));
-                                            this.editing_shortcut = true;
-                                            cx.notify();
-                                        }),
-                                    ))
+                                    el.child(
+                                        action_button(
+                                            palette,
+                                            "edit-shortcut",
+                                            tr(Key::ChangeAction),
+                                            window,
+                                            cx,
+                                        )
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            cx.listener(move |this, _, _, cx| {
+                                                this.shortcut_state.update(cx, |state, cx| {
+                                                    state.emplace(&shortcut, cx)
+                                                });
+                                                this.editing_shortcut = true;
+                                                cx.notify();
+                                            }),
+                                        ),
+                                    )
                                 }),
                         )
                         .child(if editing_shortcut {
@@ -1891,16 +2143,24 @@ fn security_section(
                                 .gap_2()
                                 // Enter saves the edited shortcut, same as the
                                 // Save button beside it.
-                                .on_key_down(crate::keyboard::submit_on_enter(cx, |this, _window, cx| {
-                                    let draft = this.shortcut_state.read(cx).as_str().trim().to_string();
-                                    if let Some(settings) = this.settings.clone() {
-                                        let mut updated = settings;
-                                        updated.quick_search_shortcut = draft;
-                                        this.save(updated, cx);
-                                    }
-                                    this.editing_shortcut = false;
-                                    cx.notify();
-                                }))
+                                .on_key_down(crate::keyboard::submit_on_enter(
+                                    cx,
+                                    |this, _window, cx| {
+                                        let draft = this
+                                            .shortcut_state
+                                            .read(cx)
+                                            .as_str()
+                                            .trim()
+                                            .to_string();
+                                        if let Some(settings) = this.settings.clone() {
+                                            let mut updated = settings;
+                                            updated.quick_search_shortcut = draft;
+                                            this.save(updated, cx);
+                                        }
+                                        this.editing_shortcut = false;
+                                        cx.notify();
+                                    },
+                                ))
                                 .child(
                                     text_input("shortcut-input")
                                         .state(screen.shortcut_state.downgrade())
@@ -1911,31 +2171,55 @@ fn security_section(
                                         .text_color(palette.on_surface)
                                         .rounded_lg()
                                         .p_3()
-                                        .flex_1().min_w_0()
+                                        .flex_1()
+                                        .min_w_0()
                                         .min_h_auto()
                                         .whitespace_nowrap()
                                         .overflow_x_scroll(),
                                 )
-                                .child(action_button(palette, "save-shortcut", "Save", window, cx).on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|this, _, _, cx| {
-                                        let draft = this.shortcut_state.read(cx).as_str().trim().to_string();
-                                        if let Some(settings) = this.settings.clone() {
-                                            let mut updated = settings;
-                                            updated.quick_search_shortcut = draft;
-                                            this.save(updated, cx);
-                                        }
-                                        this.editing_shortcut = false;
-                                        cx.notify();
-                                    }),
-                                ))
-                                .child(action_button(palette, "cancel-shortcut", "Cancel", window, cx).on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|this, _, _, cx| {
-                                        this.editing_shortcut = false;
-                                        cx.notify();
-                                    }),
-                                ))
+                                .child(
+                                    action_button(
+                                        palette,
+                                        "save-shortcut",
+                                        tr(Key::Save),
+                                        window,
+                                        cx,
+                                    )
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, _, cx| {
+                                            let draft = this
+                                                .shortcut_state
+                                                .read(cx)
+                                                .as_str()
+                                                .trim()
+                                                .to_string();
+                                            if let Some(settings) = this.settings.clone() {
+                                                let mut updated = settings;
+                                                updated.quick_search_shortcut = draft;
+                                                this.save(updated, cx);
+                                            }
+                                            this.editing_shortcut = false;
+                                            cx.notify();
+                                        }),
+                                    ),
+                                )
+                                .child(
+                                    action_button(
+                                        palette,
+                                        "cancel-shortcut",
+                                        tr(Key::Cancel),
+                                        window,
+                                        cx,
+                                    )
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, _, cx| {
+                                            this.editing_shortcut = false;
+                                            cx.notify();
+                                        }),
+                                    ),
+                                )
                                 .into_any_element()
                         } else {
                             div()
@@ -1954,17 +2238,30 @@ fn security_section(
                     setting_row(window)
                         .child(field_label(
                             palette,
-                            "Rotate vault keys",
-                            "Retire every key derived from the master seed. Other devices adopt the new seed on their next sync.",
+                            tr(Key::RotateVaultKeys),
+                            tr(Key::RotateVaultKeysHintClassic),
                         ))
-                        .child(action_button(palette, "rotate-keys", if screen.rotating { "Rotating…" } else { "Rotate" }, window, cx).on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, _, cx| {
-                                if !this.rotating {
-                                    this.rotate_keys(cx);
-                                }
-                            }),
-                        )),
+                        .child(
+                            action_button(
+                                palette,
+                                "rotate-keys",
+                                if screen.rotating {
+                                    tr(Key::Rotating)
+                                } else {
+                                    tr(Key::Rotate)
+                                },
+                                window,
+                                cx,
+                            )
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| {
+                                    if !this.rotating {
+                                        this.rotate_keys(cx);
+                                    }
+                                }),
+                            ),
+                        ),
                 )
                 .when_some(screen.rotate_status.clone(), |el, status| {
                     el.child(
@@ -2012,8 +2309,11 @@ fn recovery_section(
         .unwrap_or(false);
     let finalizing = screen.finalizing_recovery;
 
-    div().w_full().min_w_0().flex_shrink_0()
-        .child(section_label(palette, "Recovery", cx))
+    div()
+        .w_full()
+        .min_w_0()
+        .flex_shrink_0()
+        .child(section_label(palette, tr(Key::SettingsRecovery), cx))
         .child(
             card(palette, cx)
                 .child(
@@ -2022,9 +2322,17 @@ fn recovery_section(
                         .items_center()
                         .gap_3()
                         .child(icon(
-                            if completed_count >= 2 { "verified_user" } else { "gpp_maybe" },
+                            if completed_count >= 2 {
+                                "verified_user"
+                            } else {
+                                "gpp_maybe"
+                            },
                             px(22.),
-                            if completed_count >= 2 { palette.primary } else { gpui::rgb(0xf59e0b).into() },
+                            if completed_count >= 2 {
+                                palette.primary
+                            } else {
+                                gpui::rgb(0xf59e0b).into()
+                            },
                         ))
                         .child(
                             div()
@@ -2036,9 +2344,9 @@ fn recovery_section(
                                         .font_weight(gpui::FontWeight::MEDIUM)
                                         .text_color(palette.on_surface)
                                         .child(if completed_count >= 2 {
-                                            "Recovery is configured"
+                                            tr(Key::RecoveryConfigured)
                                         } else {
-                                            "Recovery not configured"
+                                            tr(Key::RecoveryNotConfigured)
                                         }),
                                 )
                                 .child(
@@ -2046,9 +2354,12 @@ fn recovery_section(
                                         .text_sm()
                                         .text_color(palette.on_surface_variant)
                                         .child(if completed_count >= 2 {
-                                            format!("{completed_count} of 3 methods active — any 2 can restore your vault")
+                                            tf(
+                                                Key::RecoveryMethodsActive,
+                                                &[("count", &completed_count.to_string())],
+                                            )
                                         } else {
-                                            "Set up at least 2 methods to restore your vault if all devices are lost".to_string()
+                                            tr(Key::RecoverySetUpAtLeast2).to_string()
                                         }),
                                 ),
                         ),
@@ -2057,9 +2368,9 @@ fn recovery_section(
                     let mut row = recovery_method_row(
                         palette,
                         "cloud_upload",
-                        "Cloud backup",
+                        tr(Key::CloudBackup),
                         cloud_backup_done,
-                        "Upload a recovery share via rclone",
+                        tr(Key::CloudBackupRowSubtitle),
                         "",
                     )
                     .into_any_element();
@@ -2068,11 +2379,19 @@ fn recovery_section(
                             .child(row)
                             .child(
                                 div().flex().justify_end().child(
-                                    action_button(palette, "enable-cloud-backup", "Enable", window, cx)
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(|this, _, _, cx| this.open_cloud_backup_modal(cx)),
-                                        ),
+                                    action_button(
+                                        palette,
+                                        "enable-cloud-backup",
+                                        tr(Key::Enable),
+                                        window,
+                                        cx,
+                                    )
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, _, cx| {
+                                            this.open_cloud_backup_modal(cx)
+                                        }),
+                                    ),
                                 ),
                             )
                             .into_any_element();
@@ -2083,9 +2402,9 @@ fn recovery_section(
                     let mut row = recovery_method_row(
                         palette,
                         "key",
-                        "Security key",
+                        tr(Key::SecurityKeyRow),
                         security_key_done,
-                        "Register a passkey to gate the server share",
+                        tr(Key::RegisterPasskeyToGate),
                         "",
                     )
                     .into_any_element();
@@ -2094,9 +2413,18 @@ fn recovery_section(
                             .child(row)
                             .child(
                                 div().flex().justify_end().child(
-                                    action_button(palette, "enable-security-key", "Enable", window, cx).on_mouse_down(
+                                    action_button(
+                                        palette,
+                                        "enable-security-key",
+                                        tr(Key::Enable),
+                                        window,
+                                        cx,
+                                    )
+                                    .on_mouse_down(
                                         MouseButton::Left,
-                                        cx.listener(|this, _, _, cx| this.open_security_key_modal(cx)),
+                                        cx.listener(|this, _, _, cx| {
+                                            this.open_security_key_modal(cx)
+                                        }),
                                     ),
                                 ),
                             )
@@ -2108,9 +2436,9 @@ fn recovery_section(
                     let mut row = recovery_method_row(
                         palette,
                         "person_add",
-                        "Trusted contact",
+                        tr(Key::TrustedContact),
                         trusted_contact_done,
-                        "Give a share to someone you trust",
+                        tr(Key::GiveShareToTrusted),
                         "",
                     )
                     .into_any_element();
@@ -2119,11 +2447,19 @@ fn recovery_section(
                             .child(row)
                             .child(
                                 div().flex().justify_end().child(
-                                    action_button(palette, "enable-trusted-contact", "Enable", window, cx)
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(|this, _, _, cx| this.open_trusted_contact_modal(cx)),
-                                        ),
+                                    action_button(
+                                        palette,
+                                        "enable-trusted-contact",
+                                        tr(Key::Enable),
+                                        window,
+                                        cx,
+                                    )
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, _, cx| {
+                                            this.open_trusted_contact_modal(cx)
+                                        }),
+                                    ),
                                 ),
                             )
                             .into_any_element();
@@ -2143,17 +2479,18 @@ fn recovery_section(
                                 div()
                                     .text_sm()
                                     .text_color(palette.on_surface_variant)
-                                    .child(
-                                        "Recovery shares are still cached on this device. \
-                                         Finish setup once you've delivered the ones you enabled.",
-                                    ),
+                                    .child(tr(Key::RecoverySharesCached)),
                             )
                             .child(
                                 div().flex().justify_end().child(
                                     action_button(
                                         palette,
                                         "finish-recovery-setup",
-                                        if finalizing { "Finishing…" } else { "Finish setup" },
+                                        if finalizing {
+                                            tr(Key::Finishing)
+                                        } else {
+                                            tr(Key::FinishSetup)
+                                        },
                                         window,
                                         cx,
                                     )
@@ -2218,7 +2555,7 @@ fn recovery_method_row(
                                 .text_sm()
                                 .text_color(palette.on_surface_variant)
                                 .child(if done {
-                                    "Delivered".to_string()
+                                    tr(Key::Delivered).to_string()
                                 } else {
                                     todo_label.to_string()
                                 }),
@@ -2310,26 +2647,23 @@ fn security_key_modal(
                         .font_weight(gpui::FontWeight::BOLD)
                         .text_xl()
                         .text_color(palette.on_surface)
-                        .child("Enable security key"),
+                        .child(tr(Key::EnableSecurityKeyTitle)),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child(
-                        "Insert your FIDO2 security key, enter its PIN, then continue. You'll be \
-                             prompted to touch the key to complete registration.",
-                    ),
+                        .child(tr(Key::EnableSecurityKeyIntro)),
                 )
                 .child(
-                    fonts::tracked_text("SECURITY KEY PIN", px(10.), 0.15)
+                    fonts::tracked_text(tr(Key::SecurityKeyPinUpper), px(10.), 0.15)
                         .text_xs()
                         .text_color(palette.outline),
                 )
                 .child(
                     text_input("security-key-pin-input")
                         .state(screen.security_key_pin_state.downgrade())
-                        .placeholder("PIN")
+                        .placeholder(tr(Key::PinPlaceholder))
                         .caret_blink_interval_500ms()
                         .mask_char(Some('*'))
                         .font_family(fonts::MONO)
@@ -2355,7 +2689,7 @@ fn security_key_modal(
                                 icon("progress_activity", px(14.), palette.primary)
                                     .opacity(animation::pulse_alpha(1.0)),
                             )
-                            .child("Waiting for the key to be touched…"),
+                            .child(tr(Key::WaitingForKeyTouch)),
                     )
                 })
                 .when_some(screen.security_key_error.clone(), |el, error| {
@@ -2378,7 +2712,7 @@ fn security_key_modal(
                                 .text_color(palette.on_surface)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child("Cancel")
+                                .child(tr(Key::Cancel))
                                 .on_hover(move |is_hovered, _, cx| {
                                     cancel_hover.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
@@ -2407,9 +2741,9 @@ fn security_key_modal(
                                 .when(!registering, |el| el.cursor_pointer())
                                 .opacity(if registering { 0.6 } else { 1.0 })
                                 .child(if registering {
-                                    "Registering…"
+                                    tr(Key::Registering)
                                 } else {
-                                    "Continue"
+                                    tr(Key::Continue)
                                 })
                                 .on_hover(move |is_hovered, _, cx| {
                                     confirm_hover.update(cx, |v, cx| {
@@ -2447,11 +2781,16 @@ fn sync_section(
         .as_ref()
         .and_then(|s| s.last_synced)
         .map(|dt| {
-            dt.with_timezone(&chrono::Local)
-                .format("%b %-d, %Y %-I:%M %p")
+            let local = dt.with_timezone(&chrono::Local);
+            local
+                .format(&crate::i18n::date_pattern(
+                    &local,
+                    "%b %-d, %Y %-I:%M %p",
+                    "%-d %b %Y %H:%M",
+                ))
                 .to_string()
         })
-        .unwrap_or_else(|| "Never".to_string());
+        .unwrap_or_else(|| tr(Key::Never).to_string());
     let conflict_count = screen
         .sync_status
         .as_ref()
@@ -2463,7 +2802,7 @@ fn sync_section(
         .w_full()
         .min_w_0()
         .flex_shrink_0()
-        .child(section_label(palette, "Sync", cx))
+        .child(section_label(palette, tr(Key::SettingsSync), cx))
         .child(
             card(palette, cx)
                 .child(
@@ -2475,15 +2814,15 @@ fn sync_section(
                             setting_row(window)
                                 .child(field_label(
                                     palette,
-                                    "Server URL",
-                                    "VELA server address for sync and auth",
+                                    tr(Key::ServerUrl),
+                                    tr(Key::ServerUrlHint),
                                 ))
                                 .when(!editing_server_url, |el| {
                                     el.child(
                                         action_button(
                                             palette,
                                             "edit-server-url",
-                                            "Edit",
+                                            tr(Key::Edit),
                                             window,
                                             cx,
                                         )
@@ -2541,25 +2880,31 @@ fn sync_section(
                                         .overflow_x_scroll(),
                                 )
                                 .child(
-                                    action_button(palette, "save-server-url", "Save", window, cx)
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(|this, _, _, cx| {
-                                                let draft = this
-                                                    .server_url_state
-                                                    .read(cx)
-                                                    .as_str()
-                                                    .trim()
-                                                    .to_string();
-                                                if let Some(settings) = this.settings.clone() {
-                                                    let mut updated = settings;
-                                                    updated.server_url = draft;
-                                                    this.save(updated, cx);
-                                                }
-                                                this.editing_server_url = false;
-                                                cx.notify();
-                                            }),
-                                        ),
+                                    action_button(
+                                        palette,
+                                        "save-server-url",
+                                        tr(Key::Save),
+                                        window,
+                                        cx,
+                                    )
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, _, cx| {
+                                            let draft = this
+                                                .server_url_state
+                                                .read(cx)
+                                                .as_str()
+                                                .trim()
+                                                .to_string();
+                                            if let Some(settings) = this.settings.clone() {
+                                                let mut updated = settings;
+                                                updated.server_url = draft;
+                                                this.save(updated, cx);
+                                            }
+                                            this.editing_server_url = false;
+                                            cx.notify();
+                                        }),
+                                    ),
                                 )
                                 .child(
                                     action_button(
@@ -2580,7 +2925,7 @@ fn sync_section(
                                 .into_any_element()
                         } else {
                             let display = if settings.server_url.is_empty() {
-                                "Not configured".to_string()
+                                tr(Key::NotConfigured).to_string()
                             } else {
                                 settings.server_url.clone()
                             };
@@ -2605,8 +2950,8 @@ fn sync_section(
                         .cursor_pointer()
                         .child(field_label(
                             palette,
-                            "Sync on startup",
-                            "Automatically sync when app opens",
+                            tr(Key::SyncOnStartup),
+                            tr(Key::SyncStartupHint),
                         ))
                         .child(switch(palette, sync_on_startup))
                         .on_mouse_down(
@@ -2624,8 +2969,8 @@ fn sync_section(
                     setting_row(window)
                         .child(field_label(
                             palette,
-                            "Background sync interval",
-                            "How often to sync in the background",
+                            tr(Key::BackgroundSyncInterval),
+                            tr(Key::BackgroundSyncIntervalHint),
                         ))
                         .child(pill_options(
                             palette,
@@ -2654,7 +2999,7 @@ fn sync_section(
                                         .font_family(fonts::BODY)
                                         .font_weight(gpui::FontWeight::MEDIUM)
                                         .text_color(palette.on_surface)
-                                        .child("Last synced"),
+                                        .child(tr(Key::LastSynced)),
                                 )
                                 .child(
                                     div()
@@ -2667,7 +3012,11 @@ fn sync_section(
                             action_button(
                                 palette,
                                 "sync-now",
-                                if syncing { "Syncing…" } else { "Sync now" },
+                                if syncing {
+                                    tr(Key::Syncing)
+                                } else {
+                                    tr(Key::SyncNow)
+                                },
                                 window,
                                 cx,
                             )
@@ -2683,15 +3032,15 @@ fn sync_section(
                 .when(conflict_count > 0, |el| {
                     el.child(
                         setting_row(window)
-                            .child(div().text_sm().text_color(palette.error).child(format!(
-                                "{conflict_count} unresolved conflict{}",
-                                if conflict_count != 1 { "s" } else { "" }
+                            .child(div().text_sm().text_color(palette.error).child(tf(
+                                Key::UnresolvedConflicts,
+                                &[("count", &conflict_count.to_string())],
                             )))
                             .child(
                                 action_button(
                                     palette,
                                     "resolve-conflicts",
-                                    "Resolve conflicts",
+                                    tr(Key::ResolveConflicts),
                                     window,
                                     cx,
                                 )
@@ -2716,56 +3065,137 @@ fn import_export_section(
     let archive_busy = screen.archive_busy;
     let status = screen.export_import_status.clone();
 
-    div().w_full().min_w_0().flex_shrink_0()
-        .child(section_label(palette, "Import / Export", cx))
+    div()
+        .w_full()
+        .min_w_0()
+        .flex_shrink_0()
+        .child(section_label(palette, tr(Key::ImportExportSection), cx))
         .child(
             card(palette, cx)
                 .child(
                     setting_row(window)
-                        .child(field_label(palette, "Export vault", "Download as Bitwarden-compatible JSON"))
+                        .child(field_label(
+                            palette,
+                            tr(Key::ExportVault),
+                            tr(Key::ExportVaultJsonHint),
+                        ))
                         .child(
-                            action_button(palette, "export-vault", if exporting { "Exporting…" } else { "Export" }, window, cx)
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.export_vault(cx))),
-                        ),
-                )
-                .child(
-                    setting_row(window)
-                        .child(field_label(palette, "Export CSV", "Logins as Bitwarden-schema CSV — imports into every other manager"))
-                        .child(
-                            action_button(palette, "export-vault-csv", "Export", window, cx)
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.export_vault_csv(cx))),
+                            action_button(
+                                palette,
+                                "export-vault",
+                                if exporting {
+                                    tr(Key::Exporting)
+                                } else {
+                                    tr(Key::ExportAction)
+                                },
+                                window,
+                                cx,
+                            )
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.export_vault(cx)),
+                            ),
                         ),
                 )
                 .child(
                     setting_row(window)
                         .child(field_label(
                             palette,
-                            "Encrypted backup (.vela)",
-                            "Every item, encrypted under a passphrase you choose — restores without your master key",
+                            tr(Key::ExportCsv),
+                            tr(Key::ExportCsvHint),
                         ))
                         .child(
-                            action_button(palette, "export-vault-encrypted", if archive_busy { "Working…" } else { "Backup" }, window, cx)
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.open_archive_export(cx))),
+                            action_button(
+                                palette,
+                                "export-vault-csv",
+                                tr(Key::ExportAction),
+                                window,
+                                cx,
+                            )
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.export_vault_csv(cx)),
+                            ),
                         ),
                 )
                 .child(
                     setting_row(window)
-                        .child(field_label(palette, "Import vault", "Bitwarden, 1Password (.1pif/.1pux), KeePass, Chrome/Edge/Safari, Proton Pass — detected automatically; folders, tags and rich fields are preserved or reported"))
+                        .child(field_label(
+                            palette,
+                            tr(Key::EncryptedBackupVela),
+                            tr(Key::EncryptedBackupVelaHint),
+                        ))
                         .child(
-                            action_button(palette, "import-vault", if importing { "Importing…" } else { "Import" }, window, cx)
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.import_vault(cx))),
+                            action_button(
+                                palette,
+                                "export-vault-encrypted",
+                                if archive_busy {
+                                    tr(Key::Working)
+                                } else {
+                                    tr(Key::BackupAction)
+                                },
+                                window,
+                                cx,
+                            )
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.open_archive_export(cx)),
+                            ),
                         ),
                 )
                 .child(
                     setting_row(window)
-                        .child(field_label(palette, "Restore backup (.vela)", "Restores an encrypted backup created by VELA — idempotent, by item id"))
+                        .child(field_label(
+                            palette,
+                            tr(Key::ImportVault),
+                            tr(Key::ImportVaultClassicHint),
+                        ))
                         .child(
-                            action_button(palette, "import-vault-archive", "Restore", window, cx)
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.open_archive_import(cx))),
+                            action_button(
+                                palette,
+                                "import-vault",
+                                if importing {
+                                    tr(Key::Importing)
+                                } else {
+                                    tr(Key::Import)
+                                },
+                                window,
+                                cx,
+                            )
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.import_vault(cx)),
+                            ),
+                        ),
+                )
+                .child(
+                    setting_row(window)
+                        .child(field_label(
+                            palette,
+                            tr(Key::RestoreBackupVela),
+                            tr(Key::RestoreBackupVelaHint),
+                        ))
+                        .child(
+                            action_button(
+                                palette,
+                                "import-vault-archive",
+                                tr(Key::Restore),
+                                window,
+                                cx,
+                            )
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.open_archive_import(cx)),
+                            ),
                         ),
                 )
                 .when_some(status, |el, status| {
-                    el.child(div().text_sm().text_color(palette.on_surface_variant).child(status))
+                    el.child(
+                        div()
+                            .text_sm()
+                            .text_color(palette.on_surface_variant)
+                            .child(status),
+                    )
                 }),
         )
 }
@@ -2785,12 +3215,8 @@ fn passkey_section(
     {
         let _ = (this, window);
         div()
-            .child(section_label(palette, "System passkeys", cx))
-            .child(card(palette, cx).child(field_label(
-                palette,
-                "System-wide passkeys require the Windows desktop build.",
-                "",
-            )))
+            .child(section_label(palette, tr(Key::SystemPasskeysSection), cx))
+            .child(card(palette, cx).child(field_label(palette, tr(Key::WindowsOnlyPasskeys), "")))
     }
 
     #[cfg(windows)]
@@ -2810,13 +3236,19 @@ fn passkey_section(
             .flex()
             .gap_2()
             .child(
-                action_button(palette, "passkey-provider-enable", "Enable", window, cx)
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, _, _, cx| {
-                            this.passkey_provider_action(ProviderAction::Enable, cx)
-                        }),
-                    ),
+                action_button(
+                    palette,
+                    "passkey-provider-enable",
+                    tr(Key::Enable),
+                    window,
+                    cx,
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| {
+                        this.passkey_provider_action(ProviderAction::Enable, cx)
+                    }),
+                ),
             )
             .child(
                 action_button(
@@ -2834,17 +3266,23 @@ fn passkey_section(
                 ),
             )
             .child(
-                action_button(palette, "passkey-provider-disable", "Disable", window, cx)
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, _, _, cx| {
-                            this.passkey_provider_action(ProviderAction::Disable, cx)
-                        }),
-                    ),
+                action_button(
+                    palette,
+                    "passkey-provider-disable",
+                    tr(Key::Disable),
+                    window,
+                    cx,
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| {
+                        this.passkey_provider_action(ProviderAction::Disable, cx)
+                    }),
+                ),
             );
         row = row.child(buttons);
         div()
-            .child(section_label(palette, "System passkeys", cx))
+            .child(section_label(palette, tr(Key::SystemPasskeysSection), cx))
             .child(row)
             .children(status.map(|message| {
                 card(palette, cx).child(
@@ -2882,27 +3320,31 @@ impl SettingsScreen {
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
             let outcome = cx
-                .background_spawn_guarded(
-                    "passkey provider",
-                    async move {
-                        match action {
-                            ProviderAction::Enable => vela_desktop_core::commands::provider::register().and_then(|_| {
+                .background_spawn_guarded("passkey provider", async move {
+                    match action {
+                        ProviderAction::Enable => vela_desktop_core::commands::provider::register()
+                            .and_then(|_| {
                                 vela_desktop_core::commands::provider::sync_credentials(&app_state)
-                                    .map(|n| format!("Registered; synced {n} passkey(s). Enable VELA under Settings -> Accounts -> Passkeys -> Advanced options."))
+                                    .map(|n| {
+                                        tf(
+                                            Key::PasskeyProviderRegistered,
+                                            &[("count", &n.to_string())],
+                                        )
+                                    })
                             }),
-                            ProviderAction::Sync => {
-                                vela_desktop_core::commands::provider::sync_credentials(&app_state)
-                                    .map(|n| format!("Synced {n} passkey(s) to the OS autofill cache."))
-                            }
-                            ProviderAction::Disable => {
-                                vela_desktop_core::commands::provider::unregister()
-                                    .map(|_| "Unregistered; OS autofill cache cleared.".to_string())
-                            }
+                        ProviderAction::Sync => {
+                            vela_desktop_core::commands::provider::sync_credentials(&app_state).map(
+                                |n| tf(Key::PasskeyProviderSynced, &[("count", &n.to_string())]),
+                            )
                         }
-                    },
-                )
+                        ProviderAction::Disable => {
+                            vela_desktop_core::commands::provider::unregister()
+                                .map(|_| tr(Key::PasskeyProviderUnregistered).to_string())
+                        }
+                    }
+                })
                 .await
-                .unwrap_or_else(|| Err("Passkey provider action did not complete".to_string()));
+                .unwrap_or_else(|| Err(tr(Key::PasskeyProviderIncomplete).to_string()));
             this.update(cx, |this, cx| {
                 this.passkey_busy = false;
                 this.passkey_message = Some(match outcome {
@@ -2927,7 +3369,7 @@ fn extension_section(
         .w_full()
         .min_w_0()
         .flex_shrink_0()
-        .child(section_label(palette, "Browser Extension", cx))
+        .child(section_label(palette, tr(Key::BrowserExtensionSection), cx))
         .child(
             card(palette, cx).child(
                 setting_row(window)
@@ -2946,9 +3388,9 @@ fn extension_section(
                             .child(field_label(
                                 palette,
                                 if connected {
-                                    "Extension connected"
+                                    tr(Key::ExtensionConnected)
                                 } else {
-                                    "Extension not detected yet"
+                                    tr(Key::ExtensionNotDetected)
                                 },
                                 "",
                             )),
@@ -2956,7 +3398,7 @@ fn extension_section(
                     .child(action_button(
                         palette,
                         "manage-extension",
-                        "Manage extension",
+                        tr(Key::ManageExtension),
                         window,
                         cx,
                     )),
@@ -2975,7 +3417,7 @@ fn account_section(
         .w_full()
         .min_w_0()
         .flex_shrink_0()
-        .child(section_label(palette, "Account", cx))
+        .child(section_label(palette, tr(Key::AccountCategory), cx))
         .child(
             card(palette, cx)
                 .child(
@@ -2991,7 +3433,7 @@ fn account_section(
                                         .font_family(fonts::BODY)
                                         .font_weight(gpui::FontWeight::MEDIUM)
                                         .text_color(palette.on_surface)
-                                        .child("User ID"),
+                                        .child(tr(Key::UserIdLabel)),
                                 )
                                 .child(
                                     div()
@@ -3005,7 +3447,7 @@ fn account_section(
                                 ),
                         )
                         .child(
-                            action_button(palette, "copy-user-id", "Copy", window, cx)
+                            action_button(palette, "copy-user-id", tr(Key::Copy), window, cx)
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(|this, _, _, cx| this.copy_user_id(cx)),
@@ -3030,7 +3472,7 @@ fn account_section(
                                 .text_color(palette.on_surface)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child("Sign out and lock")
+                                .child(tr(Key::SignOutAndLock))
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(|this, _, _, cx| {
@@ -3054,7 +3496,7 @@ fn account_section(
                                 .text_color(palette.error)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child("Delete vault")
+                                .child(tr(Key::DeleteVault))
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(|this, _, _, cx| {
@@ -3081,14 +3523,22 @@ fn delete_modal(
         .absolute()
         .inset_0()
         .occlude()
-        .bg(gpui::Hsla { a: 0.6, h: 0., s: 0., l: 0. })
+        .bg(gpui::Hsla {
+            a: 0.6,
+            h: 0.,
+            s: 0.,
+            l: 0.,
+        })
         .flex()
         .items_center()
         .justify_center()
-        .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-            this.show_delete_modal = false;
-            cx.notify();
-        }))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                this.show_delete_modal = false;
+                cx.notify();
+            }),
+        )
         .child(
             div()
                 .id("delete-modal-body")
@@ -3098,7 +3548,10 @@ fn delete_modal(
                 .rounded_2xl()
                 .bg(palette.surface_container)
                 .border_1()
-                .border_color(gpui::Hsla { a: 0.3, ..palette.error })
+                .border_color(gpui::Hsla {
+                    a: 0.3,
+                    ..palette.error
+                })
                 .flex()
                 .flex_col()
                 .gap_4()
@@ -3122,14 +3575,14 @@ fn delete_modal(
                                 .font_weight(gpui::FontWeight::BOLD)
                                 .text_xl()
                                 .text_color(palette.on_surface)
-                                .child("Delete vault?"),
+                                .child(tr(Key::DeleteVaultTitle)),
                         ),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
-                        .child("This action is irreversible. All your data will be permanently deleted. Type DELETE to confirm."),
+                        .child(tr(Key::DeleteVaultWarning)),
                 )
                 .when_some(screen.delete_error.clone(), |el, error| {
                     el.child(div().text_sm().text_color(palette.error).child(error))
@@ -3137,7 +3590,7 @@ fn delete_modal(
                 .child(
                     text_input("delete-confirm-input")
                         .state(screen.delete_confirm_state.downgrade())
-                        .placeholder("Type DELETE")
+                        .placeholder(tr(Key::TypeDeletePlaceholder))
                         .caret_blink_interval_500ms()
                         .bg(palette.surface_container_highest)
                         .text_color(palette.on_surface)
@@ -3165,11 +3618,14 @@ fn delete_modal(
                                 .text_color(palette.on_surface)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child("Cancel")
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                    this.show_delete_modal = false;
-                                    cx.notify();
-                                })),
+                                .child(tr(Key::Cancel))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.show_delete_modal = false;
+                                        cx.notify();
+                                    }),
+                                ),
                         )
                         .child(
                             div()
@@ -3180,15 +3636,29 @@ fn delete_modal(
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .bg(if can_delete { palette.error } else { gpui::Hsla { a: 0.4, ..palette.error } })
+                                .bg(if can_delete {
+                                    palette.error
+                                } else {
+                                    gpui::Hsla {
+                                        a: 0.4,
+                                        ..palette.error
+                                    }
+                                })
                                 .text_color(gpui::white())
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .when(can_delete, |el| el.cursor_pointer())
-                                .child(if screen.deleting { "Deleting…" } else { "Delete forever" })
+                                .child(if screen.deleting {
+                                    tr(Key::Deleting)
+                                } else {
+                                    tr(Key::DeleteForever)
+                                })
                                 .when(can_delete, |el| {
-                                    el.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                        this.delete_vault(cx);
-                                    }))
+                                    el.on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, _, cx| {
+                                            this.delete_vault(cx);
+                                        }),
+                                    )
                                 }),
                         ),
                 ),
@@ -3224,16 +3694,24 @@ fn conflict_changed_fields(
             },
         ) => {
             if luser != suser {
-                out.push(("Username", luser.clone(), suser.clone()));
+                out.push((tr(Key::FieldUsername), luser.clone(), suser.clone()));
             }
             if lu != su {
-                out.push(("URL", lu.clone(), su.clone()));
+                out.push((tr(Key::FieldUrl), lu.clone(), su.clone()));
             }
             if lp != sp {
-                out.push(("Password", "[changed]".to_string(), "[changed]".to_string()));
+                out.push((
+                    tr(Key::FieldPassword),
+                    tr(Key::ChangedMasked).to_string(),
+                    tr(Key::ChangedMasked).to_string(),
+                ));
             }
             if ltotp != stotp {
-                out.push(("TOTP", "[changed]".to_string(), "[changed]".to_string()));
+                out.push((
+                    "TOTP",
+                    tr(Key::ChangedMasked).to_string(),
+                    tr(Key::ChangedMasked).to_string(),
+                ));
             }
         }
         (
@@ -3256,26 +3734,34 @@ fn conflict_changed_fields(
         ) => {
             if lcn != scn {
                 out.push((
-                    "Cardholder name",
+                    tr(Key::CardholderNameField),
                     lcn.clone().unwrap_or_default(),
                     scn.clone().unwrap_or_default(),
                 ));
             }
             if ln != sn {
                 out.push((
-                    "Card number",
-                    "[changed]".to_string(),
-                    "[changed]".to_string(),
+                    tr(Key::LabelCardNumber),
+                    tr(Key::ChangedMasked).to_string(),
+                    tr(Key::ChangedMasked).to_string(),
                 ));
             }
             if le != se {
-                out.push(("Expiration", le.clone(), se.clone()));
+                out.push((tr(Key::Expiration), le.clone(), se.clone()));
             }
             if lc != sc {
-                out.push(("CVV", "[changed]".to_string(), "[changed]".to_string()));
+                out.push((
+                    "CVV",
+                    tr(Key::ChangedMasked).to_string(),
+                    tr(Key::ChangedMasked).to_string(),
+                ));
             }
             if lp != sp {
-                out.push(("PIN", "[changed]".to_string(), "[changed]".to_string()));
+                out.push((
+                    "PIN",
+                    tr(Key::ChangedMasked).to_string(),
+                    tr(Key::ChangedMasked).to_string(),
+                ));
             }
         }
         (
@@ -3291,13 +3777,13 @@ fn conflict_changed_fields(
             },
         ) => {
             if lt != st {
-                out.push(("Title", lt.clone(), st.clone()));
+                out.push((tr(Key::FieldTitle), lt.clone(), st.clone()));
             }
             if lc != sc {
                 out.push((
-                    "Note content",
-                    "[changed]".to_string(),
-                    "[changed]".to_string(),
+                    tr(Key::FieldNoteContent),
+                    tr(Key::ChangedMasked).to_string(),
+                    tr(Key::ChangedMasked).to_string(),
                 ));
             }
         }
@@ -3316,10 +3802,18 @@ fn conflict_changed_fields(
             },
         ) => {
             if lf != sf || ll != sl {
-                out.push(("Name", format!("{lf} {ll}"), format!("{sf} {sl}")));
+                out.push((
+                    tr(Key::FieldName),
+                    format!("{lf} {ll}"),
+                    format!("{sf} {sl}"),
+                ));
             }
             if ls != ss {
-                out.push(("SSN", "[changed]".to_string(), "[changed]".to_string()));
+                out.push((
+                    "SSN",
+                    tr(Key::ChangedMasked).to_string(),
+                    tr(Key::ChangedMasked).to_string(),
+                ));
             }
         }
         (
@@ -3327,12 +3821,12 @@ fn conflict_changed_fields(
             VaultItem::BreachMonitor { email: se, .. },
         ) => {
             if le != se {
-                out.push(("Email", le.clone(), se.clone()));
+                out.push((tr(Key::FieldEmailShort), le.clone(), se.clone()));
             }
         }
         _ => {
             out.push((
-                "Item type",
+                tr(Key::FieldItemType),
                 format!("{:?}", local.item_type()),
                 format!("{:?}", server.item_type()),
             ));
@@ -3363,18 +3857,32 @@ fn conflict_resolution_modal(
     let changed = conflict_changed_fields(&conflict.local_version, &conflict.server_version);
     let resolving = screen.resolving;
 
-    let local_updated = conflict
-        .local_version
-        .updated_at()
-        .with_timezone(&chrono::Local)
-        .format("%b %-d, %-I:%M %p")
-        .to_string();
-    let server_updated = conflict
-        .server_version
-        .updated_at()
-        .with_timezone(&chrono::Local)
-        .format("%b %-d, %-I:%M %p")
-        .to_string();
+    let local_updated = {
+        let updated = conflict
+            .local_version
+            .updated_at()
+            .with_timezone(&chrono::Local);
+        updated
+            .format(&crate::i18n::date_pattern(
+                &updated,
+                "%b %-d, %-I:%M %p",
+                "%-d %b %H:%M",
+            ))
+            .to_string()
+    };
+    let server_updated = {
+        let updated = conflict
+            .server_version
+            .updated_at()
+            .with_timezone(&chrono::Local);
+        updated
+            .format(&crate::i18n::date_pattern(
+                &updated,
+                "%b %-d, %-I:%M %p",
+                "%-d %b %H:%M",
+            ))
+            .to_string()
+    };
 
     let side_card =
         |label: &'static str,
@@ -3492,9 +4000,9 @@ fn conflict_resolution_modal(
                                         .font_weight(gpui::FontWeight::BOLD)
                                         .text_2xl()
                                         .text_color(palette.on_surface)
-                                        .child(format!(
-                                            "Sync Conflict — {}",
-                                            conflict.local_version.name()
+                                        .child(tf(
+                                            Key::SyncConflictTitleClassic,
+                                            &[("name", conflict.local_version.name())],
                                         )),
                                 ),
                         )
@@ -3502,17 +4010,19 @@ fn conflict_resolution_modal(
                             div()
                                 .text_sm()
                                 .text_color(palette.on_surface_variant)
-                                .child("Choose which version to keep, or keep both."),
+                                .child(tr(Key::ChooseVersionHint)),
                         )
                         .child(
                             div()
                                 .text_xs()
                                 .font_family(fonts::LABEL)
                                 .text_color(gpui::rgb(0xf59e0b))
-                                .child(format!(
-                                    "{} of {total} conflict{}",
-                                    index + 1,
-                                    if total != 1 { "s" } else { "" }
+                                .child(tf(
+                                    Key::ConflictOfTotal,
+                                    &[
+                                        ("index", &(index + 1).to_string()),
+                                        ("total", &total.to_string()),
+                                    ],
                                 )),
                         ),
                 )
@@ -3532,12 +4042,12 @@ fn conflict_resolution_modal(
                         .flex()
                         .gap_6()
                         .child(side_card(
-                            "This device",
+                            tr(Key::ThisDevice),
                             local_updated,
                             Box::new(|f: &(&'static str, String, String)| f.1.clone()),
                         ))
                         .child(side_card(
-                            "Server version",
+                            tr(Key::ServerVersion),
                             server_updated,
                             Box::new(|f: &(&'static str, String, String)| f.2.clone()),
                         )),
@@ -3599,7 +4109,7 @@ fn conflict_resolution_modal(
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .when(!resolving, |el| el.cursor_pointer())
                                 .opacity(if resolving { 0.6 } else { 1.0 })
-                                .child("Keep this device")
+                                .child(tr(Key::KeepThisDevice))
                                 .on_hover(move |is_hovered, _, cx| {
                                     keep_local_hover.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
@@ -3632,7 +4142,7 @@ fn conflict_resolution_modal(
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .when(!resolving, |el| el.cursor_pointer())
                                 .opacity(if resolving { 0.6 } else { 1.0 })
-                                .child("Keep server")
+                                .child(tr(Key::KeepServer))
                                 .on_hover(move |is_hovered, _, cx| {
                                     keep_server_hover.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
@@ -3666,9 +4176,9 @@ fn conflict_resolution_modal(
                                 .when(!resolving, |el| el.cursor_pointer())
                                 .opacity(if resolving { 0.6 } else { 1.0 })
                                 .child(if resolving {
-                                    "Resolving…"
+                                    tr(Key::Resolving)
                                 } else {
-                                    "Keep both"
+                                    tr(Key::KeepBoth)
                                 })
                                 .on_hover(move |is_hovered, _, cx| {
                                     keep_both_hover.update(cx, |v, cx| {
@@ -3800,7 +4310,7 @@ fn modal_action_row(
                 .text_color(palette.on_surface)
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .cursor_pointer()
-                .child("Cancel")
+                .child(tr(Key::Cancel))
                 .on_hover(move |is_hovered, _, cx| {
                     cancel_hover.update(cx, |v, cx| {
                         *v = *is_hovered as u8 as f32;
@@ -3862,18 +4372,20 @@ fn cloud_backup_modal(
     );
 
     backdrop.child(
-        body.child(modal_title(palette, "Cloud backup"))
-            .child(div().text_sm().text_color(palette.on_surface_variant).child(
-                "Pick the rclone remote to upload recovery Share 1 to. You'll need this same \
-                 remote configured on any device you later recover onto.",
-            ))
+        body.child(modal_title(palette, tr(Key::CloudBackup)))
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(palette.on_surface_variant)
+                    .child(tr(Key::CloudBackupModalIntro)),
+            )
             .map(|el| {
                 if screen.loading_cloud_remotes {
                     return el.child(
                         div()
                             .text_sm()
                             .text_color(palette.on_surface_variant)
-                            .child("Checking configured rclone remotes…"),
+                            .child(tr(Key::CheckingRcloneRemotesShort)),
                     );
                 }
                 match screen.cloud_remotes.as_ref() {
@@ -3884,12 +4396,16 @@ fn cloud_backup_modal(
                             .overflow_y_scroll()
                             .rounded_xl()
                             .border_1()
-                            .border_color(gpui::Hsla { a: 0.3, ..palette.outline_variant })
+                            .border_color(gpui::Hsla {
+                                a: 0.3,
+                                ..palette.outline_variant
+                            })
                             .bg(palette.surface_bright)
                             .flex()
                             .flex_col()
                             .children(remotes.iter().enumerate().map(|(index, remote)| {
-                                let is_selected = screen.selected_cloud_remote.as_ref() == Some(remote);
+                                let is_selected =
+                                    screen.selected_cloud_remote.as_ref() == Some(remote);
                                 let remote_for_click = remote.clone();
                                 div()
                                     .id(("settings-cloud-remote", index))
@@ -3899,26 +4415,47 @@ fn cloud_backup_modal(
                                     .items_center()
                                     .gap_3()
                                     .cursor_pointer()
-                                    .when(is_selected, |el| el.bg(gpui::Hsla { a: 0.1, ..palette.primary }))
+                                    .when(is_selected, |el| {
+                                        el.bg(gpui::Hsla {
+                                            a: 0.1,
+                                            ..palette.primary
+                                        })
+                                    })
                                     .child(icon(
-                                        if is_selected { "radio_button_checked" } else { "radio_button_unchecked" },
+                                        if is_selected {
+                                            "radio_button_checked"
+                                        } else {
+                                            "radio_button_unchecked"
+                                        },
                                         px(16.),
-                                        if is_selected { palette.primary } else { palette.outline },
+                                        if is_selected {
+                                            palette.primary
+                                        } else {
+                                            palette.outline
+                                        },
                                     ))
-                                    .child(div().text_sm().text_color(palette.on_surface).child(remote.clone()))
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .text_color(palette.on_surface)
+                                            .child(remote.clone()),
+                                    )
                                     .on_mouse_down(
                                         MouseButton::Left,
                                         cx.listener(move |this, _, _, cx| {
-                                            this.selected_cloud_remote = Some(remote_for_click.clone());
+                                            this.selected_cloud_remote =
+                                                Some(remote_for_click.clone());
                                             cx.notify();
                                         }),
                                     )
                             })),
                     ),
-                    _ => el.child(div().text_sm().text_color(palette.on_surface_variant).child(
-                        "No configured rclone remotes found. Install rclone and configure a remote, \
-                         then come back here.",
-                    )),
+                    _ => el.child(
+                        div()
+                            .text_sm()
+                            .text_color(palette.on_surface_variant)
+                            .child(tr(Key::NoRcloneRemotesShort)),
+                    ),
                 }
             })
             .when_some(screen.cloud_backup_error.clone(), |el, error| {
@@ -3928,7 +4465,11 @@ fn cloud_backup_modal(
                 palette,
                 "cloud-backup-cancel",
                 "cloud-backup-confirm",
-                if uploading { "Uploading…".into() } else { SharedString::from("Upload share") },
+                if uploading {
+                    tr(Key::Uploading).into()
+                } else {
+                    SharedString::from(tr(Key::UploadShare))
+                },
                 has_remote && !uploading,
                 window,
                 cx,
@@ -3962,27 +4503,23 @@ fn trusted_contact_modal(
     );
 
     backdrop.child(
-        body.child(modal_title(palette, "Trusted contact"))
+        body.child(modal_title(palette, tr(Key::TrustedContact)))
             .child(
                 div()
                     .text_sm()
                     .text_color(palette.on_surface_variant)
-                    .child(
-                    "One of three recovery pieces. Paste your contact's public key to seal this \
-                 recovery share into an envelope only they can open — they only need to hand \
-                 it back if you lose every device.",
-                ),
+                    .child(tr(Key::TrustedContactModalIntro)),
             )
             .when(screen.trusted_contact_share.is_none(), |el| {
                 el.child(
-                    fonts::tracked_text("CONTACT PUBLIC KEY", px(10.), 0.15)
+                    fonts::tracked_text(tr(Key::ContactPublicKeyUpper), px(10.), 0.15)
                         .text_xs()
                         .text_color(palette.outline),
                 )
                 .child(
                     text_input("contact-public-key-input")
                         .state(screen.contact_key_state.downgrade())
-                        .placeholder("Base64 contact public key")
+                        .placeholder(tr(Key::ContactPublicKeyPlaceholder))
                         .caret_blink_interval_500ms()
                         .font_family(fonts::MONO)
                         .bg(palette.surface_container_highest)
@@ -3998,7 +4535,7 @@ fn trusted_contact_modal(
                         action_button(
                             palette,
                             "seal-contact-envelope",
-                            "Seal envelope",
+                            tr(Key::SealEnvelope),
                             window,
                             cx,
                         )
@@ -4015,7 +4552,7 @@ fn trusted_contact_modal(
                         div()
                             .text_sm()
                             .text_color(palette.on_surface_variant)
-                            .child("Sealing recovery envelope…"),
+                            .child(tr(Key::SealingRecoveryEnvelope)),
                     );
                 }
                 match screen.trusted_contact_share.as_ref() {
@@ -4049,7 +4586,7 @@ fn trusted_contact_modal(
                         action_button(
                             palette,
                             "copy-trusted-contact-share",
-                            "Copy envelope",
+                            tr(Key::CopyEnvelope),
                             window,
                             cx,
                         )
@@ -4065,9 +4602,9 @@ fn trusted_contact_modal(
                 "trusted-contact-cancel",
                 "trusted-contact-confirm",
                 if acknowledging {
-                    "Saving…".into()
+                    tr(Key::Saving).into()
                 } else {
-                    SharedString::from("I've sent it")
+                    SharedString::from(tr(Key::IveSentIt))
                 },
                 has_share && !acknowledging,
                 window,
@@ -4115,12 +4652,20 @@ fn archive_passphrase_modal(
         .absolute()
         .inset_0()
         .occlude()
-        .bg(gpui::Hsla { a: 0.6, h: 0., s: 0., l: 0. })
+        .bg(gpui::Hsla {
+            a: 0.6,
+            h: 0.,
+            s: 0.,
+            l: 0.,
+        })
         .flex()
         .items_center()
         .justify_center()
         .p_4()
-        .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.close_archive_modal(cx)))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| this.close_archive_modal(cx)),
+        )
         .child(
             div()
                 .id("archive-modal-body")
@@ -4130,7 +4675,10 @@ fn archive_passphrase_modal(
                 .rounded_2xl()
                 .bg(palette.surface_container)
                 .border_1()
-                .border_color(gpui::Hsla { a: 0.2, ..palette.outline_variant })
+                .border_color(gpui::Hsla {
+                    a: 0.2,
+                    ..palette.outline_variant
+                })
                 .flex()
                 .flex_col()
                 .gap_4()
@@ -4144,27 +4692,39 @@ fn archive_passphrase_modal(
                         .font_weight(gpui::FontWeight::BOLD)
                         .text_xl()
                         .text_color(palette.on_surface)
-                        .child(if is_export { "Encrypted backup" } else { "Restore backup" }),
+                        .child(if is_export {
+                            tr(Key::EncryptedBackup)
+                        } else {
+                            tr(Key::RestoreBackup)
+                        }),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(palette.on_surface_variant)
                         .child(if is_export {
-                            "Every item — passkeys and TOTP seeds included — is encrypted under this \
-                             passphrase. It is independent of your master password and there is no \
-                             recovery for it, so keep it somewhere safe."
+                            tr(Key::ArchiveExportHint)
                         } else {
-                            "Enter the passphrase this backup was encrypted with."
+                            tr(Key::ArchiveImportHint)
                         }),
                 )
-                .child(fonts::tracked_text(if is_export { "NEW PASSPHRASE" } else { "PASSPHRASE" }, px(10.), 0.15)
+                .child(
+                    fonts::tracked_text(
+                        if is_export {
+                            tr(Key::NewPassphraseUpper)
+                        } else {
+                            tr(Key::PassphraseUpper)
+                        },
+                        px(10.),
+                        0.15,
+                    )
                     .text_xs()
-                    .text_color(palette.outline))
+                    .text_color(palette.outline),
+                )
                 .child(
                     text_input("archive-passphrase-input")
                         .state(screen.archive_passphrase_state.downgrade())
-                        .placeholder("Passphrase")
+                        .placeholder(tr(Key::TagPassphrase))
                         .caret_blink_interval_500ms()
                         .mask_char(Some('*'))
                         .font_family(fonts::MONO)
@@ -4178,13 +4738,27 @@ fn archive_passphrase_modal(
                         .whitespace_nowrap()
                         .overflow_x_scroll(),
                 )
-                .child(fonts::tracked_text(if is_export { "REPEAT" } else { "PASSPHRASE (CONFIRM)" }, px(10.), 0.15)
+                .child(
+                    fonts::tracked_text(
+                        if is_export {
+                            tr(Key::RepeatUpper)
+                        } else {
+                            tr(Key::PassphraseConfirmUpper)
+                        },
+                        px(10.),
+                        0.15,
+                    )
                     .text_xs()
-                    .text_color(palette.outline))
+                    .text_color(palette.outline),
+                )
                 .child(
                     text_input("archive-confirm-input")
                         .state(screen.archive_confirm_state.downgrade())
-                        .placeholder(if is_export { "Repeat passphrase" } else { "Passphrase again" })
+                        .placeholder(if is_export {
+                            tr(Key::RepeatPassphrase)
+                        } else {
+                            tr(Key::PassphraseAgain)
+                        })
                         .caret_blink_interval_500ms()
                         .mask_char(Some('*'))
                         .font_family(fonts::MONO)
@@ -4218,16 +4792,19 @@ fn archive_passphrase_modal(
                                 .text_color(palette.on_surface)
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
-                                .child("Cancel")
+                                .child(tr(Key::Cancel))
                                 .on_hover(move |is_hovered, _, cx| {
                                     cancel_hover.update(cx, |v, cx| {
                                         *v = *is_hovered as u8 as f32;
                                         cx.notify();
                                     });
                                 })
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                    this.close_archive_modal(cx);
-                                })),
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.close_archive_modal(cx);
+                                    }),
+                                ),
                         )
                         .child(
                             div()
@@ -4243,11 +4820,11 @@ fn archive_passphrase_modal(
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .cursor_pointer()
                                 .child(if busy {
-                                    "Working…".to_string()
+                                    tr(Key::Working).to_string()
                                 } else if is_export {
-                                    "Create backup".to_string()
+                                    tr(Key::CreateBackup).to_string()
                                 } else {
-                                    "Restore".to_string()
+                                    tr(Key::Restore).to_string()
                                 })
                                 .on_hover(move |is_hovered, _, cx| {
                                     confirm_hover.update(cx, |v, cx| {
@@ -4255,9 +4832,12 @@ fn archive_passphrase_modal(
                                         cx.notify();
                                     });
                                 })
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                    this.confirm_archive_modal(cx);
-                                })),
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.confirm_archive_modal(cx);
+                                    }),
+                                ),
                         ),
                 ),
         )

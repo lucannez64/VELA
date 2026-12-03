@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from '../lib/invoke';
 import QRCode from 'qrcode';
 import { useApp } from '../context/AppContext';
+import { t } from '../i18n';
 
 interface EnrollmentInvite {
   code: string;
@@ -87,7 +88,7 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
         }),
       );
     } catch (e) {
-      showToast(typeof e === 'string' ? e : 'Could not start enrollment', 'error');
+      showToast(typeof e === 'string' ? e : t('enrollDevice.startFailed'), 'error');
       onClose();
     } finally {
       setOpening(false);
@@ -152,7 +153,7 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
     setConfirming(true);
     try {
       await invoke<string>('confirm_enrollment', { grantId, chosen: choice });
-      setEnrolledName(claim?.device_name || 'The new device');
+      setEnrolledName(claim?.device_name || t('enrollDevice.newDevice'));
       setClaim(null);
       onEnrolled();
     } catch (e) {
@@ -161,7 +162,7 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
       // codes really did differ, something substituted a key.
       setRejected(true);
       setClaim(null);
-      showToast(typeof e === 'string' ? e : 'Enrollment cancelled', 'error');
+      showToast(typeof e === 'string' ? e : t('enrollDevice.cancelledToast'), 'error');
     } finally {
       setConfirming(false);
     }
@@ -174,7 +175,7 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
       setCodeCopied(true);
       setTimeout(() => setCodeCopied(false), 3000);
     } catch {
-      showToast('Failed to copy to clipboard', 'error');
+      showToast(t('enrollDevice.copyFailed'), 'error');
     }
   };
 
@@ -182,7 +183,7 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
 
   const secondsLeft = expiresAt ? Math.max(0, Math.floor((expiresAt - now) / 1000)) : null;
   const expired = secondsLeft === 0 && !claim && !enrolledName;
-  const deviceLabel = claim?.device_name?.trim() || 'the new device';
+  const deviceLabel = claim?.device_name?.trim() || t('enrollDevice.newDeviceLower');
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center" onClick={close}>
@@ -192,7 +193,7 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
       >
         <div className="flex items-center gap-3 mb-4">
           <span className="material-symbols-outlined text-2xl text-primary">add_to_queue</span>
-          <h2 className="font-headline text-2xl font-bold text-on-surface">Enroll a new device</h2>
+          <h2 className="font-headline text-2xl font-bold text-on-surface">{t('enrollDevice.title')}</h2>
         </div>
 
         {/* ── Done ─────────────────────────────────────────────────────── */}
@@ -201,17 +202,17 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
             <div className="mb-6 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
               <div className="flex items-center gap-2 mb-1">
                 <span className="material-symbols-outlined text-green-400 text-lg">check_circle</span>
-                <span className="font-label text-sm font-bold text-green-300">Device enrolled</span>
+                <span className="font-label text-sm font-bold text-green-300">{t('enrollDevice.enrolled')}</span>
               </div>
               <p className="text-on-surface-variant text-sm">
-                {enrolledName} now has access to your vault. It is downloading the vault now.
+                {t('enrollDevice.enrolledBody', { name: enrolledName })}
               </p>
             </div>
             <button
               onClick={close}
               className="w-full py-3 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors"
             >
-              Done
+              {t('common.done')}
             </button>
           </>
         )}
@@ -222,13 +223,10 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
             <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
               <div className="flex items-center gap-2 mb-1">
                 <span className="material-symbols-outlined text-red-400 text-lg">gpp_maybe</span>
-                <span className="font-label text-sm font-bold text-red-300">Enrollment cancelled</span>
+                <span className="font-label text-sm font-bold text-red-300">{t('enrollDevice.cancelled')}</span>
               </div>
               <p className="text-on-surface-variant text-sm">
-                That was not the code the other device is showing, so nothing was enrolled. If you
-                picked in a hurry, start again and compare the two screens carefully. If you are
-                certain you picked the code your device displayed, stop: something else answered
-                this enrollment, and it should not be retried on this network.
+                {t('enrollDevice.cancelledBody')}
               </p>
             </div>
             <div className="flex gap-3">
@@ -236,13 +234,13 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
                 onClick={start}
                 className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
               >
-                Start again
+                {t('enrollDevice.startAgain')}
               </button>
               <button
                 onClick={close}
                 className="flex-1 py-3 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors"
               >
-                Close
+                {t('common.close')}
               </button>
             </div>
           </>
@@ -253,8 +251,7 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
           <>
             <p className="text-on-surface-variant text-sm mb-4">
               <strong className="text-on-surface">{deviceLabel}</strong>
-              {claim.device_type ? ` (${claim.device_type})` : ''} is asking to join. It is showing a
-              code on its screen. Pick the same code below to give it your vault.
+              {claim.device_type ? t('enrollDevice.claimWithType', { type: claim.device_type }) : t('enrollDevice.claim')}
             </p>
 
             {claim.decoys_unavailable ? (
@@ -265,8 +262,7 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
               <>
                 <div className="mb-4 p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl">
                   <p className="text-on-surface-variant text-xs">
-                    This device could not generate the usual set of alternatives, so compare the two
-                    codes yourself instead of picking from a list.
+                    {t('enrollDevice.decoysUnavailable')}
                   </p>
                 </div>
                 <div className="font-mono text-xl font-bold tracking-widest text-on-surface text-center py-4 bg-surface-bright rounded-xl mb-4">
@@ -277,14 +273,13 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
                   disabled={confirming}
                   className="w-full py-3 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >
-                  {confirming ? 'Enrolling…' : 'The codes match — enroll it'}
+                  {confirming ? t('enrollDevice.enrolling') : t('enrollDevice.codesMatch')}
                 </button>
               </>
             ) : (
               <>
                 <p className="text-on-surface-variant text-xs mb-3">
-                  Only one of these is real. If none of them matches what {deviceLabel} shows, close
-                  this dialog — do not guess.
+                  {t('enrollDevice.onlyOneReal', { device: deviceLabel })}
                 </p>
                 <div className="space-y-3 mb-4">
                   {claim.fingerprint_choices.map(choice => (
@@ -305,7 +300,7 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
               onClick={cancel}
               className="w-full py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
             >
-              None of these match — cancel
+              {t('enrollDevice.noneMatch')}
             </button>
           </>
         )}
@@ -314,16 +309,15 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
         {!claim && !enrolledName && !rejected && (
           <>
             <p className="text-on-surface-variant text-sm mb-4">
-              On the new device, choose <strong>Join existing account</strong> and scan this code.
-              You will then be asked to confirm a short code shown on both screens.
+              {t('enrollDevice.scanBefore')}<strong>{t('enrollDevice.scanStrong')}</strong>{t('enrollDevice.scanAfter')}
             </p>
 
-            {opening && <p className="text-on-surface-variant text-sm py-8 text-center">Opening…</p>}
+            {opening && <p className="text-on-surface-variant text-sm py-8 text-center">{t('enrollDevice.opening')}</p>}
 
             {qrImage && (
               <div className="mb-4 p-4 bg-white rounded-xl flex flex-col items-center">
-                <img src={qrImage} alt="Enrollment QR code" className="w-full max-w-[280px] h-auto" />
-                <div className="mt-3 text-slate-900 font-label text-sm">Enrollment QR</div>
+                <img src={qrImage} alt={t('enrollDevice.qrAlt')} className="w-full max-w-[280px] h-auto" />
+                <div className="mt-3 text-slate-900 font-label text-sm">{t('enrollDevice.qrLabel')}</div>
               </div>
             )}
 
@@ -333,22 +327,15 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
                   {invite.code}
                 </div>
                 <p className="text-on-surface-variant text-xs mb-4">
-                  This code cannot unlock your vault on its own — it only lets one device ask to
-                  join, once. You still have to confirm which device that was. You can close this
-                  window and come back later; it will pick up where it left off until the code
-                  expires.
+                  {t('enrollDevice.codeNote')}
                 </p>
                 <div className="flex items-center justify-center gap-2 mb-4 text-sm text-on-surface-variant">
                   <span className="material-symbols-outlined text-base animate-pulse">sync</span>
                   {expired
-                    ? 'This code has expired.'
-                    : `Waiting for a device to scan${
-                        secondsLeft !== null
-                          ? ` · expires in ${Math.floor(secondsLeft / 60)}:${String(
-                              secondsLeft % 60,
-                            ).padStart(2, '0')}`
-                          : ''
-                      }`}
+                    ? t('enrollDevice.expired')
+                    : secondsLeft !== null
+                      ? t('enrollDevice.waitingExpires', { time: `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}` })
+                      : t('enrollDevice.waiting')}
                 </div>
                 <div className="flex gap-3">
                   {expired ? (
@@ -356,7 +343,7 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
                       onClick={start}
                       className="flex-1 py-3 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors"
                     >
-                      New code
+                      {t('enrollDevice.newCode')}
                     </button>
                   ) : (
                     <button
@@ -366,14 +353,14 @@ export default function EnrollDeviceModal({ open, onClose, onEnrolled }: Props) 
                       <span className="material-symbols-outlined text-sm">
                         {codeCopied ? 'check' : 'content_copy'}
                       </span>
-                      {codeCopied ? 'Copied!' : 'Copy code'}
+                      {codeCopied ? t('enrollDevice.copied') : t('enrollDevice.copyCode')}
                     </button>
                   )}
                   <button
                     onClick={close}
                     className="flex-1 py-3 bg-surface-container-highest text-on-surface rounded-xl font-medium hover:bg-surface-bright transition-colors"
                   >
-                    Close
+                    {t('common.close')}
                   </button>
                 </div>
               </>
