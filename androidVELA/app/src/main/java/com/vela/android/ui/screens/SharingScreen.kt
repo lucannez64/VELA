@@ -117,7 +117,7 @@ fun SharingScreen(items: List<VaultItem>, onBack: () -> Unit, preselectedItemId:
                 VelaCard {
                     Text(share.itemName, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (share.direction == ShareDirection.Sent) stringResource(R.string.sharing_to, share.to) else stringResource(R.string.sharing_from, share.from),
+                        if (share.direction == ShareDirection.Sent) stringResource(R.string.sharing_to, share.to.toString()) else stringResource(R.string.sharing_from, share.from.toString()),
                         color = VelaColors.TextSecondary,
                         fontSize = 13.sp
                     )

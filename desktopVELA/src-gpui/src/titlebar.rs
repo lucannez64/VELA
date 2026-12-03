@@ -722,11 +722,11 @@ mod tests {
             // Long sessions render large minute counts without wrapping.
             (3600, "60", "00"),
         ] {
-            let text = format_time(secs);
-            assert!(
-                text.starts_with(minutes) && text.ends_with(seconds),
-                "format_time({secs}) = {text:?}, expected {minutes}…{seconds}"
-            );
+            let expected = match crate::i18n::lang() {
+                crate::i18n::Lang::En => format!("{minutes}m {seconds}s"),
+                crate::i18n::Lang::Fr => format!("{minutes} min {seconds} s"),
+            };
+            assert_eq!(format_time(secs), expected, "format_time({secs})");
         }
     }
 }

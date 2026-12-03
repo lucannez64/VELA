@@ -388,7 +388,8 @@ fun GroupDivider() {
 /** The reference's dot "V" mark: two dot columns that converge. */
 @Composable
 fun BrandMark(color: Color = VelaColors.Violet, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(20.dp, 26.dp).semantics { contentDescription = stringResource(R.string.app_name) }) {
+    val appName = stringResource(R.string.app_name)
+    Canvas(modifier.size(20.dp, 26.dp).semantics { contentDescription = appName }) {
         val u = size.width / 20f
         for (y in 0 until 8) for (x in 0..1) {
             val cx = if (y < 5) 3f + x * 14f else 3f + x * 14f + (if (x == 1) -1 else 1) * (y - 4) * 2f

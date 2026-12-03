@@ -8,6 +8,7 @@ let active = {id:1,url:'https://shop.example/checkout'};
 const calls = [], fills = [];
 let changePage = false;
 const browser = {
+  i18n:require("./i18n-stub.cjs"),
   runtime:{id:"test",getManifest:()=>({action:{default_popup:"popup/popup.html"}}),onConnect:on,onMessage:on,onInstalled:on,onStartup:on,getURL:p=>'chrome-extension://test/'+p,
     async sendNativeMessage(host,m){calls.push(m);if(changePage)active={...active,url:'https://other.example/'};return {success:true,[m.action==='getCards'?'cards':'identities']:[{id:'one',name:'Native item'}]};}},
   tabs:{onRemoved:on,onUpdated:on,query:async()=>[active],sendMessage:async(id,m,options)=>{fills.push({id,m,options});return {success:true};}},
