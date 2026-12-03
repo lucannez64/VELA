@@ -17,20 +17,12 @@ yanked = "warn"
 # available upstream. Tracked until axum/webauthn-rs drop the dependency.
 
 ignore = [
-  # RUSTSEC-2024-0384 (instant unmaintained): transitive via UI deps; safe to
-  # allow until the dep tree drops it.
+  # RUSTSEC-2024-0384 (instant unmaintained): only sled 0.34 (server, via
+  # parking_lot 0.11) pulls it; no fix until sled ships a stable 1.0.
   "RUSTSEC-2024-0384",
-  # RUSTSEC-2025-0057 (fxhash unmaintained): transitive; replace with rustc-hash
-  # when convenient. NOT a security advisory, just unmaintained.
+  # RUSTSEC-2025-0057 (fxhash unmaintained): only sled 0.34 (server) still
+  # pulls it; sled has no stable release without it. NOT a security advisory.
   "RUSTSEC-2025-0057",
-  # RUSTSEC-2023-0071 (rsa 0.9.x "Marvin Attack"): a timing side-channel in
-  # PKCS#1 v1.5 DECRYPTION (a Bleichenbacher-style decryption oracle). The only
-  # use of rsa in the tree is the Steam login recipe, which does public-key
-  # ENCRYPTION of the password with Steam's ephemeral key — the private key
-  # never exists here, so the decryption oracle the advisory describes is not
-  # reachable. No fixed 0.9 line exists; re-evaluate if rsa is ever used to
-  # decrypt.
-  "RUSTSEC-2023-0071",
   # proc-macro-error2: unmaintained successor fork of proc-macro-error
   # (RUSTSEC-2024-0370). Transitive via axum-macros / webauthn-rs macro deps.
   # No fix available upstream; tracked until axum/webauthn-rs drop it.
@@ -60,10 +52,6 @@ skip = [
   "digest", "fiat-crypto", "getrandom", "hashbrown", "keccak", "rand",
   "rand_core", "r-efi", "rustc-hash", "sha3", "thiserror", "thiserror-impl",
   "windows-sys", "wit-bindgen",
-  # num-bigint-dig 0.8.6 (pinned by rsa 0.9, the Steam login recipe) and
-  # 0.9.1 (pinned by oo7 via gpui). Same pure-Rust bignum family, no advisory;
-  # the major split is upstream maintenance, not a security boundary.
-  "num-bigint-dig",
   # windows-rs per-arch/targets crates: duplicated whenever two windows-sys
   # minors coexist in the tree (currently 0.52/0.59/0.60/0.61). Same family as
   # the windows-sys skip above — empty platform crates, benign to allow.
