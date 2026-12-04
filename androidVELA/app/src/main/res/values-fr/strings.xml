@@ -436,7 +436,8 @@
     <string name="enroll_footer">Chiffré localement · Synchronisation serveur facultative</string>
 
     <!-- Navigation du bas (VelaNavGraph) -->
-    <string name="nav_overview">Vue d’ensemble</string>
+    <!-- Short on purpose: the dock gives each tab a quarter of the width. Same word as iOS and desktop. -->
+    <string name="nav_overview">Aperçu</string>
     <string name="nav_vault">Coffre-fort</string>
     <string name="nav_generate">Générer</string>
     <string name="nav_more">Plus</string>

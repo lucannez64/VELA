@@ -141,8 +141,10 @@ fun Modifier.instrumentClick(enabled: Boolean = true, role: Role = Role.Button, 
 
 @Composable
 fun InstrumentLabel(text: String, modifier: Modifier = Modifier, color: Color = VelaColors.TextMuted, size: TextUnit = 9.sp) {
+    // Wraps rather than clipping: French labels and large system text sizes
+    // run past one line on a phone.
     Text(text.uppercase(), modifier, fontFamily = InstrumentMono, fontSize = size,
-        letterSpacing = (size.value * .1f).sp, color = color, maxLines = 1)
+        letterSpacing = (size.value * .1f).sp, lineHeight = (size.value * 1.5f).sp, color = color)
 }
 
 @Composable

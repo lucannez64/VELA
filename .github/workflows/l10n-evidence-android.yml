@@ -1,6 +1,6 @@
 name: l10n-evidence-android
 
-# Evidence-only Android build for PR #195, with FLAG_SECURE removed so the
+# Evidence-only Android build for PR #195 (and the text-fit follow-up), with FLAG_SECURE removed so the
 # screens can be captured. Lives only on l10n-evidence-195; never merged.
 on:
   push:
