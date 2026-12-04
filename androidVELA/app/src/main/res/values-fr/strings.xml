@@ -105,7 +105,8 @@
     <string name="audit_title">Activité</string>
     <string name="audit_subtitle">Chaque déverrouillage, modification et partage de ce compte, les plus récents en premier.</string>
     <string name="audit_metric_events">Événements</string>
-    <string name="audit_metric_today">Aujourd’hui</string>
+    <!-- "Aujourd’hui" is one unbreakable word wider than the metric tile at large text sizes. -->
+    <string name="audit_metric_today">Ce jour</string>
     <string name="audit_filter_all">Tout</string>
     <string name="audit_filter_security">Sécurité</string>
     <string name="audit_filter_items">Éléments</string>
