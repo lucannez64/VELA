@@ -105,7 +105,8 @@
     <string name="audit_title">Activité</string>
     <string name="audit_subtitle">Chaque déverrouillage, modification et partage de ce compte, les plus récents en premier.</string>
     <string name="audit_metric_events">Événements</string>
-    <string name="audit_metric_today">Aujourd’hui</string>
+    <!-- "Aujourd’hui" is one unbreakable word wider than the metric tile at large text sizes. -->
+    <string name="audit_metric_today">Ce jour</string>
     <string name="audit_filter_all">Tout</string>
     <string name="audit_filter_security">Sécurité</string>
     <string name="audit_filter_items">Éléments</string>
@@ -436,7 +437,8 @@
     <string name="enroll_footer">Chiffré localement · Synchronisation serveur facultative</string>
 
     <!-- Navigation du bas (VelaNavGraph) -->
-    <string name="nav_overview">Vue d’ensemble</string>
+    <!-- Short on purpose: the dock gives each tab a quarter of the width. Same word as iOS and desktop. -->
+    <string name="nav_overview">Aperçu</string>
     <string name="nav_vault">Coffre-fort</string>
     <string name="nav_generate">Générer</string>
     <string name="nav_more">Plus</string>
