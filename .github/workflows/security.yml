@@ -726,7 +726,6 @@ jobs:
         include:
           # Slowest first, so they start before the runners fill up.
           # vela-session-policy is split into its independent gate groups.
-          - { name: vela-session-policy-login, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: login, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-deletion, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: deletion, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-account, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: account, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-websession, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: websession, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
@@ -1021,6 +1020,7 @@ jobs:
           rustup toolchain install 1.100.1-x86_64-unknown-linux-gnu --profile minimal
           export PATH="$HOME/.local/share/verus/verus-x86-linux:$PATH"
           ./serverVELA/vela-session-policy/verify-verus-revocation.sh
+          ./serverVELA/vela-session-policy/verify-verus-login.sh
 
   # Audits the selected postconditions and reviewed assumptions across every
   # crate, over the extractions the matrix jobs just regenerated and checked,

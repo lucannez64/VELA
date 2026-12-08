@@ -22,6 +22,9 @@
 //! begin; the update is performed inside the executor's `reset_backoff`, which
 //! is the effect that precedes issuance, so the observable order is unchanged.
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
 use crate::login_driver::{
     BackoffResetObservation, ChallengeObservation, DeviceObservation,
     FailureRecordObservation, LoginEffect, TokenIssueObservation,
@@ -31,9 +34,12 @@ use crate::login_driver::{
 /// Most effects one request performs: the challenge take, the device lookup,
 /// the verifier, the success-path reset, issuance and the JTI track. The
 /// failure-record path replaces the reset, so six turns is the longest path.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const LOGIN_MAX_EFFECTS: usize = 6;
 
 /// The driver has decided: nothing more may be performed.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == login_effect_is_terminal(effect))))]
 pub fn login_effect_is_terminal(effect: LoginEffect) -> bool {
     matches!(
         effect,
@@ -44,6 +50,7 @@ pub fn login_effect_is_terminal(effect: LoginEffect) -> bool {
 executor_trait! {
     /// The I/O behind each non-terminal effect. Each method returns only the
     /// observation its effect expects.
+    #[cfg_attr(verus_keep_ghost, verus_verify)]
     pub trait LoginIo {
         fn consume_challenge(&mut self) -> ChallengeObservation;
         fn observe_device(&mut self) -> DeviceObservation;
@@ -63,7 +70,16 @@ macro_rules! login_interpreter {
     ($io:ident $(, $aw:ident)?) => {{
         use $crate::login_driver::{step as __step, LoginEffect as __E, LoginEvent as __V};
         let mut transition = $crate::login_driver::begin_login();
-        for _ in 0..$crate::login_interpreter::LOGIN_MAX_EFFECTS {
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                $crate::login_driver::login_state_is_sound(transition.driver),
+                $crate::login_driver::login_effect_is_sound(transition.driver, transition.effect),
+                matches!(transition.effect, $crate::login_driver::LoginEffect::Idle)
+                    || $crate::login_driver::verus_proofs::login_remaining(transition.effect)
+                        == $crate::login_driver::verus_proofs::login_stage_remaining(transition.driver.stage),
+                $crate::login_driver::verus_proofs::login_remaining(transition.effect) <= 6 - _turn,
+        ))]
+        for _turn in 0..$crate::login_interpreter::LOGIN_MAX_EFFECTS {
             #[cfg(hax)]
             hax_lib::loop_invariant!(|_: usize| {
                 $crate::login_driver::login_state_is_sound(transition.driver)
@@ -101,8 +117,13 @@ macro_rules! login_interpreter {
     }};
 }
 
-/// The synchronous expansion of [`login_interpreter!`]: the artifact hax
-/// extracts and F* checks.
+/// The synchronous expansion of [`login_interpreter!`]: the artifact Verus
+/// and hax check.
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    crate::login_driver::login_state_is_sound(res.driver)
+        && crate::login_driver::login_effect_is_sound(res.driver, res.effect)
+        && login_effect_is_terminal(res.effect)
+)))]
 pub fn run_login<Io: LoginIo>(io: &mut Io) -> crate::login_driver::LoginTransition {
     crate::login_interpreter!(io)
 }

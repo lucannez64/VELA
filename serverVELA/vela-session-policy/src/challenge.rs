@@ -22,10 +22,19 @@
 //! consumption classification both happen here, so the extracted adapter — not
 //! a handler-local restatement — is what the F* take-adapter module checks.
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
+#[cfg(verus_keep_ghost)]
+#[path = "challenge_verus_proofs.rs"]
+pub mod verus_proofs;
+
 /// Longest recognized purpose tag (`web_token`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const MAX_CHALLENGE_TAG_LEN: usize = 9;
 
 /// What a challenge may be redeemed for.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChallengePurpose {
     /// `POST /auth/verify`.
@@ -37,6 +46,7 @@ pub enum ChallengePurpose {
 }
 
 /// The bounded raw bytes stored under a challenge key.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StoredTag {
     /// Actual stored length. May exceed `MAX_CHALLENGE_TAG_LEN`; such a value
@@ -47,6 +57,7 @@ pub struct StoredTag {
 }
 
 /// Exact recognition of a stored tag.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TagClass {
     Recognized(ChallengePurpose),
@@ -54,6 +65,7 @@ pub enum TagClass {
 }
 
 /// The decision after the atomic challenge take.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChallengeConsumption {
     /// The nonce was present and carried exactly this consumer's purpose tag.
@@ -66,15 +78,20 @@ pub enum ChallengeConsumption {
 }
 
 /// The exact bytes `GET /auth/challenge` stores for `purpose`.
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    res@ =~= verus_proofs::purpose_literal(purpose)
+)))]
 pub fn purpose_tag_bytes(purpose: ChallengePurpose) -> &'static [u8] {
     match purpose {
-        ChallengePurpose::Login => b"login",
-        ChallengePurpose::Enroll => b"enroll",
-        ChallengePurpose::WebToken => b"web_token",
+        ChallengePurpose::Login => &[b'l', b'o', b'g', b'i', b'n'],
+        ChallengePurpose::Enroll => &[b'e', b'n', b'r', b'o', b'l', b'l'],
+        ChallengePurpose::WebToken => &[b'w', b'e', b'b', b'_', b't', b'o', b'k', b'e', b'n'],
     }
 }
 
 /// The bounded representation of `purpose_tag_bytes(purpose)`.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == purpose_stored_tag(purpose))))]
 pub fn purpose_stored_tag(purpose: ChallengePurpose) -> StoredTag {
     match purpose {
         ChallengePurpose::Login => StoredTag {
@@ -96,6 +113,9 @@ pub fn purpose_stored_tag(purpose: ChallengePurpose) -> StoredTag {
 /// Each call is an explicit bounds test plus a checked slice read, so the
 /// unrolled copy below never indexes out of bounds and the extracted body is a
 /// pure conditional rather than a loop.
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    res == if (index as int) < bytes@.len() { bytes@[index as int] } else { 0u8 }
+)))]
 fn byte_or_zero(bytes: &[u8], index: usize) -> u8 {
     if index < bytes.len() {
         bytes[index]
@@ -110,6 +130,9 @@ fn byte_or_zero(bytes: &[u8], index: usize) -> u8 {
 /// The comparisons and index reads are written out explicitly rather than by
 /// calling [`byte_or_zero`], so the contract does not restate the helper used
 /// by the implementation.
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    res == verus_proofs::spec_stored_tag_copies_prefix(tag, bytes@)
+)))]
 pub fn stored_tag_copies_prefix(tag: StoredTag, bytes: &[u8]) -> bool {
     tag.len == bytes.len()
         && tag.bytes[0] == (if bytes.len() > 0 { bytes[0] } else { 0 })
@@ -130,6 +153,9 @@ pub fn stored_tag_copies_prefix(tag: StoredTag, bytes: &[u8]) -> bool {
 /// the checked `ensures` states the exact prefix and length relation hax then
 /// proves against that body.
 #[cfg_attr(hax, hax_lib::ensures(|tag| stored_tag_copies_prefix(tag, bytes)))]
+#[cfg_attr(verus_keep_ghost, verus_spec(tag => ensures(
+    verus_proofs::spec_stored_tag_copies_prefix(tag, bytes@)
+)))]
 pub fn stored_tag_from_bytes(bytes: &[u8]) -> StoredTag {
     StoredTag {
         len: bytes.len(),
@@ -151,6 +177,9 @@ pub fn stored_tag_from_bytes(bytes: &[u8]) -> StoredTag {
 /// Padding past `len` is not part of the stored value and is ignored; the
 /// three recognized lengths are 5, 6 and 9. Written without derived
 /// `PartialEq` so the hax translation is an explicit conjunction.
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    res == verus_proofs::spec_same_stored_tag(a, b)
+)))]
 pub fn same_stored_tag(a: StoredTag, b: StoredTag) -> bool {
     a.len == b.len
         && (a.len != 5
@@ -178,10 +207,15 @@ pub fn same_stored_tag(a: StoredTag, b: StoredTag) -> bool {
                 && a.bytes[8] == b.bytes[8]))
 }
 
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    res == verus_proofs::spec_stored_tag_matches_purpose(tag, purpose)
+)))]
 pub fn stored_tag_matches_purpose(tag: StoredTag, purpose: ChallengePurpose) -> bool {
     same_stored_tag(tag, purpose_stored_tag(purpose))
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == same_purpose(a, b))))]
 pub fn same_purpose(a: ChallengePurpose, b: ChallengePurpose) -> bool {
     matches!(
         (a, b),
@@ -194,6 +228,9 @@ pub fn same_purpose(a: ChallengePurpose, b: ChallengePurpose) -> bool {
 /// Independent Rust restatement of exact recognition. The hand-written F*
 /// module additionally proves this against literal byte values, not against
 /// this predicate.
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    res == verus_proofs::spec_classification_matches(tag, class)
+)))]
 pub fn classification_matches_spec(tag: StoredTag, class: TagClass) -> bool {
     match class {
         TagClass::Recognized(purpose) => stored_tag_matches_purpose(tag, purpose),
@@ -208,6 +245,10 @@ pub fn classification_matches_spec(tag: StoredTag, class: TagClass) -> bool {
 /// Recognize the exact stored bytes. A tag is accepted only if its length and
 /// all significant bytes equal one of the three issued tags.
 #[cfg_attr(hax, hax_lib::ensures(|class| classification_matches_spec(tag, class)))]
+#[cfg_attr(verus_keep_ghost, verus_spec(class => ensures(
+    class == verus_proofs::spec_classify_stored_tag(tag)
+        && verus_proofs::spec_classification_matches(tag, class)
+)))]
 pub fn classify_stored_tag(tag: StoredTag) -> TagClass {
     if same_stored_tag(tag, purpose_stored_tag(ChallengePurpose::Login)) {
         TagClass::Recognized(ChallengePurpose::Login)
@@ -221,6 +262,9 @@ pub fn classify_stored_tag(tag: StoredTag) -> TagClass {
 }
 
 /// Independent Rust restatement of the consumption decision.
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    res == verus_proofs::spec_consumption_matches(stored, expected, decision)
+)))]
 pub fn consumption_matches_spec(
     stored: Option<StoredTag>,
     expected: ChallengePurpose,
@@ -251,6 +295,10 @@ pub fn consumption_matches_spec(
 #[cfg_attr(hax, hax_lib::ensures(|decision| {
     consumption_matches_spec(stored, expected, decision)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(decision => ensures(
+    decision == verus_proofs::spec_classify_consumption(stored, expected)
+        && verus_proofs::spec_consumption_matches(stored, expected, decision)
+)))]
 pub fn classify_consumption(
     stored: Option<StoredTag>,
     expected: ChallengePurpose,
@@ -284,6 +332,15 @@ pub fn classify_consumption(
 /// The parameter is a borrow so the caller keeps ownership of the value
 /// returned by `get_del`; nothing is truncated or copied beyond the bounded
 /// conversion.
+#[cfg_attr(verus_keep_ghost, verus_spec(decision => ensures(
+    decision == verus_proofs::spec_classify_taken(
+        match consumed {
+            None => None,
+            Some(v) => Some(v@),
+        },
+        expected,
+    )
+)))]
 pub fn classify_taken_challenge(
     consumed: &Option<Vec<u8>>,
     expected: ChallengePurpose,

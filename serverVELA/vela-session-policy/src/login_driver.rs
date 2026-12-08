@@ -28,10 +28,18 @@
 //! observations/effects outside this module. In particular this driver does
 //! not claim device-revocation or token-issuance linearization.
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
+#[cfg(verus_keep_ghost)]
+#[path = "login_verus_proofs.rs"]
+pub mod verus_proofs;
+
 use crate::challenge::ChallengeConsumption;
 
 /// Where the login is in its decision sequence. Each stage names the effect
 /// the handler may perform next.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LoginStage {
     /// Take the challenge and classify its stored tag.
@@ -54,6 +62,7 @@ pub enum LoginStage {
 
 /// Observation from the atomic challenge take. `StorageFailed` is the
 /// `get_del` error; the handler still holds the original error for rendering.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChallengeObservation {
     Observed(ChallengeConsumption),
@@ -64,6 +73,7 @@ pub enum ChallengeObservation {
 /// row with `revoked = 0` and it decoded into a device. `Absent` is the
 /// historical uniform authentication failure; the other two preserve the
 /// handler's internal-error precedence.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeviceObservation {
     Present,
@@ -74,6 +84,7 @@ pub enum DeviceObservation {
 
 /// The verifier failure class, retained until the failure side effects have
 /// been observed. `None` means no verifier rejection is pending.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VerifierFailure {
     None,
@@ -87,6 +98,7 @@ pub enum VerifierFailure {
 /// which occurs before the verifier and does not touch the failure counter
 /// (matching the historical order). The three rejection classes preserve the
 /// handler's status/message precedence.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VerifierObservation {
     Valid,
@@ -101,12 +113,14 @@ pub enum VerifierObservation {
 /// cannot change the decision; `fallback_counter_ok` is the result of the
 /// request-level `verify_fail_by_device` limiter, which the handler still
 /// propagates.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FailureRecordObservation {
     pub fallback_counter_ok: bool,
 }
 
 /// Observation from the success-streak/backoff reset.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BackoffResetObservation {
     Reset,
@@ -116,6 +130,7 @@ pub enum BackoffResetObservation {
 /// Observation from PASETO issuance. Issuance itself is the existing
 /// `TokenService::issue`, which uses the verified `plan_device_token` policy;
 /// the driver treats the result as a trusted observation.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenIssueObservation {
     Issued,
@@ -123,6 +138,7 @@ pub enum TokenIssueObservation {
 }
 
 /// Observation from JTI tracking. A failed track must not produce a response.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenTrackObservation {
     Tracked,
@@ -131,6 +147,7 @@ pub enum TokenTrackObservation {
 
 /// One driver event. The handler feeds exactly the observation it obtained from
 /// the corresponding effect.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LoginEvent {
     ChallengeObserved(ChallengeObservation),
@@ -145,6 +162,7 @@ pub enum LoginEvent {
 /// Failure categories, preserving the handler's historical status/message
 /// precedence. The handler renders each category with the original error where
 /// the error text is not a fixed authentication message.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LoginFailure {
     ChallengeMissing,
@@ -164,6 +182,7 @@ pub enum LoginFailure {
 }
 
 /// The effect the handler must perform next.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LoginEffect {
     /// Perform the atomic challenge take and classify it.
@@ -192,6 +211,7 @@ pub enum LoginEffect {
 
 /// Per-request driver state. Every field is a decision fact established by a
 /// prior transition, never a claim about the store, SQL row or verifier.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LoginDriver {
     pub stage: LoginStage,
@@ -216,6 +236,7 @@ pub struct LoginDriver {
     pub failed: bool,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LoginTransition {
     pub driver: LoginDriver,
@@ -223,7 +244,9 @@ pub struct LoginTransition {
 }
 
 /// State invariant used by the Rust postconditions and independently restated
-/// in the F* lemmas. It is stronger than the individual trace properties.
+/// in the Verus/F* lemmas. It is stronger than the individual trace properties.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == login_state_is_sound(d))))]
 pub fn login_state_is_sound(d: LoginDriver) -> bool {
     let no_pending_verifier_failure = matches!(d.verifier_failure, VerifierFailure::None);
     let challenge_clean = !d.challenge_accepted
@@ -320,6 +343,8 @@ pub fn login_state_is_sound(d: LoginDriver) -> bool {
 /// Every effect agrees with the state it produces. In particular `Respond`
 /// requires a tracked token, an accepted matching-purpose challenge, a present
 /// device, a valid verifier result and a successful backoff reset.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == login_effect_is_sound(d, effect))))]
 pub fn login_effect_is_sound(d: LoginDriver, effect: LoginEffect) -> bool {
     let no_pending_verifier_failure = matches!(d.verifier_failure, VerifierFailure::None);
     match effect {
@@ -424,14 +449,20 @@ pub fn login_effect_is_sound(d: LoginDriver, effect: LoginEffect) -> bool {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition(driver, effect))))]
 fn transition(driver: LoginDriver, effect: LoginEffect) -> LoginTransition {
     LoginTransition { driver, effect }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == idle(driver))))]
 fn idle(driver: LoginDriver) -> LoginTransition {
     transition(driver, LoginEffect::Idle)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == terminal(driver, failure))))]
 fn terminal(driver: LoginDriver, failure: LoginFailure) -> LoginTransition {
     transition(
         LoginDriver {
@@ -446,6 +477,8 @@ fn terminal(driver: LoginDriver, failure: LoginFailure) -> LoginTransition {
 /// The pending verifier class. `None` is unreachable from `RecordFailure`
 /// (the state invariant excludes it); mapping it to `VerifierInternal` keeps
 /// the total transition relation total without weakening the checked path.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == pending_verifier_failure(value))))]
 fn pending_verifier_failure(value: VerifierFailure) -> LoginFailure {
     match value {
         VerifierFailure::Unauthorized => LoginFailure::VerifierUnauthorized,
@@ -468,6 +501,16 @@ fn pending_verifier_failure(value: VerifierFailure) -> LoginFailure {
         && !result.driver.responded
         && !result.driver.failed
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result => ensures(
+    result == begin_login()
+        && login_state_is_sound(result.driver)
+        && login_effect_is_sound(result.driver, result.effect)
+        && matches!(result.driver.stage, LoginStage::Challenge)
+        && verus_proofs::login_remaining(result.effect)
+            == verus_proofs::login_stage_remaining(result.driver.stage)
+        && verus_proofs::login_remaining(result.effect) <= 6
+)))]
 pub fn begin_login() -> LoginTransition {
     transition(
         LoginDriver {
@@ -486,6 +529,8 @@ pub fn begin_login() -> LoginTransition {
     )
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_challenge_observed(driver, observation))))]
 fn on_challenge_observed(
     driver: LoginDriver,
     observation: ChallengeObservation,
@@ -509,6 +554,8 @@ fn on_challenge_observed(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_device_observed(driver, observation))))]
 fn on_device_observed(driver: LoginDriver, observation: DeviceObservation) -> LoginTransition {
     match observation {
         DeviceObservation::Present => transition(
@@ -525,6 +572,8 @@ fn on_device_observed(driver: LoginDriver, observation: DeviceObservation) -> Lo
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_verifier_observed(driver, observation))))]
 fn on_verifier_observed(driver: LoginDriver, observation: VerifierObservation) -> LoginTransition {
     match observation {
         VerifierObservation::Valid => transition(
@@ -569,6 +618,8 @@ fn on_verifier_observed(driver: LoginDriver, observation: VerifierObservation) -
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_failure_recorded(driver, observation))))]
 fn on_failure_recorded(
     driver: LoginDriver,
     observation: FailureRecordObservation,
@@ -580,6 +631,8 @@ fn on_failure_recorded(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_backoff_reset_observed(driver, observation))))]
 fn on_backoff_reset_observed(
     driver: LoginDriver,
     observation: BackoffResetObservation,
@@ -599,6 +652,8 @@ fn on_backoff_reset_observed(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_token_issued(driver, observation))))]
 fn on_token_issued(driver: LoginDriver, observation: TokenIssueObservation) -> LoginTransition {
     match observation {
         TokenIssueObservation::Issued => transition(
@@ -613,6 +668,8 @@ fn on_token_issued(driver: LoginDriver, observation: TokenIssueObservation) -> L
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_token_tracked(driver, observation))))]
 fn on_token_tracked(driver: LoginDriver, observation: TokenTrackObservation) -> LoginTransition {
     match observation {
         TokenTrackObservation::Tracked => transition(
@@ -635,6 +692,23 @@ fn on_token_tracked(driver: LoginDriver, observation: TokenTrackObservation) -> 
     login_effect_is_sound(result.driver, result.effect)
         && (!login_state_is_sound(driver) || login_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(login_state_is_sound(driver)),
+    ensures(
+        result == step(driver, event)
+            && login_effect_is_sound(result.driver, result.effect)
+            && login_state_is_sound(result.driver)
+            && (!matches!(result.effect, LoginEffect::Idle)
+                ==> verus_proofs::login_remaining(result.effect)
+                    == verus_proofs::login_stage_remaining(result.driver.stage))
+            && (verus_proofs::login_stage_remaining(driver.stage) == 0
+                ==> verus_proofs::login_remaining(result.effect) == 0)
+            && (verus_proofs::login_stage_remaining(driver.stage) > 0
+                ==> verus_proofs::login_remaining(result.effect)
+                    < verus_proofs::login_stage_remaining(driver.stage))
+    )
+))]
 pub fn step(driver: LoginDriver, event: LoginEvent) -> LoginTransition {
     match event {
         LoginEvent::ChallengeObserved(observation) => {
@@ -694,6 +768,10 @@ pub fn step(driver: LoginDriver, event: LoginEvent) -> LoginTransition {
     login_effect_is_sound(result.driver, result.effect)
         && (!login_state_is_sound(driver) || login_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(login_state_is_sound(driver)),
+    ensures(login_effect_is_sound(result.driver, result.effect) && login_state_is_sound(result.driver))
+))]
 pub fn on_challenge_taken(
     driver: LoginDriver,
     observation: ChallengeObservation,
@@ -706,6 +784,10 @@ pub fn on_challenge_taken(
     login_effect_is_sound(result.driver, result.effect)
         && (!login_state_is_sound(driver) || login_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(login_state_is_sound(driver)),
+    ensures(login_effect_is_sound(result.driver, result.effect) && login_state_is_sound(result.driver))
+))]
 pub fn on_device_looked_up(driver: LoginDriver, observation: DeviceObservation) -> LoginTransition {
     step(driver, LoginEvent::DeviceObserved(observation))
 }
@@ -715,6 +797,10 @@ pub fn on_device_looked_up(driver: LoginDriver, observation: DeviceObservation) 
     login_effect_is_sound(result.driver, result.effect)
         && (!login_state_is_sound(driver) || login_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(login_state_is_sound(driver)),
+    ensures(login_effect_is_sound(result.driver, result.effect) && login_state_is_sound(result.driver))
+))]
 pub fn on_verifier_finished(
     driver: LoginDriver,
     observation: VerifierObservation,
@@ -727,6 +813,10 @@ pub fn on_verifier_finished(
     login_effect_is_sound(result.driver, result.effect)
         && (!login_state_is_sound(driver) || login_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(login_state_is_sound(driver)),
+    ensures(login_effect_is_sound(result.driver, result.effect) && login_state_is_sound(result.driver))
+))]
 pub fn on_failure_record_observed(
     driver: LoginDriver,
     observation: FailureRecordObservation,
@@ -739,6 +829,10 @@ pub fn on_failure_record_observed(
     login_effect_is_sound(result.driver, result.effect)
         && (!login_state_is_sound(driver) || login_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(login_state_is_sound(driver)),
+    ensures(login_effect_is_sound(result.driver, result.effect) && login_state_is_sound(result.driver))
+))]
 pub fn on_backoff_reset_observed_event(
     driver: LoginDriver,
     observation: BackoffResetObservation,
@@ -751,6 +845,10 @@ pub fn on_backoff_reset_observed_event(
     login_effect_is_sound(result.driver, result.effect)
         && (!login_state_is_sound(driver) || login_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(login_state_is_sound(driver)),
+    ensures(login_effect_is_sound(result.driver, result.effect) && login_state_is_sound(result.driver))
+))]
 pub fn on_token_issue_observed(
     driver: LoginDriver,
     observation: TokenIssueObservation,
@@ -763,6 +861,10 @@ pub fn on_token_issue_observed(
     login_effect_is_sound(result.driver, result.effect)
         && (!login_state_is_sound(driver) || login_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(login_state_is_sound(driver)),
+    ensures(login_effect_is_sound(result.driver, result.effect) && login_state_is_sound(result.driver))
+))]
 pub fn on_token_track_observed(
     driver: LoginDriver,
     observation: TokenTrackObservation,
