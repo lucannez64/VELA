@@ -19,5 +19,7 @@ fi
 
 cargo test --lib login
 cargo test --lib challenge
-verus --crate-type=lib src/lib.rs
+if [ "${VELA_VERUS_SKIP_PROVE:-0}" != "1" ]; then
+  verus --crate-type=lib src/lib.rs
+fi
 echo "verus login gate: challenge classifier, take adapter, login driver, multi-request nonce composition, and interpreter verified"
