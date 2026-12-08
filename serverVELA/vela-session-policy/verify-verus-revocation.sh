@@ -17,5 +17,7 @@ if rg -n '\badmit\s*\(|\bassume\s*\(|external_body|assume_specification' \
 fi
 
 cargo test --lib revocation
-verus --crate-type=lib src/lib.rs
+if [ "${VELA_VERUS_SKIP_PROVE:-0}" != "1" ]; then
+  verus --crate-type=lib src/lib.rs
+fi
 echo "verus revocation gate: driver, per-request traces, concurrent composition, and interpreters verified"

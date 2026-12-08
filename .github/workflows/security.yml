@@ -75,8 +75,34 @@ env:
   GIT_CONFIG_VALUE_0: "*"
 
 jobs:
+  # On pull requests, compute which jobs and refinement shards the PR diff
+  # actually touches so untouched crates/shards are skipped (zero runners,
+  # zero container pulls). Pushes to main and manual runs keep run_all=true.
+  pr-changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      run_all: ${{ steps.filter.outputs.run_all }}
+      refinement_shards: ${{ steps.filter.outputs.refinement_shards }}
+      verus_session: ${{ steps.filter.outputs.verus_session }}
+      conformance: ${{ steps.filter.outputs.conformance }}
+      regression: ${{ steps.filter.outputs.regression }}
+      formal_rekey: ${{ steps.filter.outputs.formal_rekey }}
+      sharing_boundaries: ${{ steps.filter.outputs.sharing_boundaries }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Compute affected jobs and refinement shards
+        id: filter
+        run: |
+          python3 security/formal/pr-affected-shards.py \
+            --event "${{ github.event_name }}" \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --head "${{ github.event.pull_request.head.sha }}"
+
   formal-rekey:
-    needs: proof-image
+    needs: [pr-changes, proof-image]
+    if: needs.pr-changes.outputs.formal_rekey == 'true'
     runs-on: ubuntu-24.04
     # Digest-pinned proof image from security/assurance/proof-image/IMAGE. An
     # empty image means "no container": the job keeps today's host installs.
@@ -352,33 +378,41 @@ jobs:
   # (minutes each, single-threaded by design) get a shard of their own.
   formal-conformance:
     name: conformance (${{ matrix.shard }})
-    needs: proof-image
+    needs: [pr-changes]
+    if: needs.pr-changes.outputs.conformance == 'true'
     runs-on: ubuntu-24.04
     defaults:
       run:
         shell: bash -e {0}
-    container:
-      image: ${{ needs.proof-image.outputs.hosted_image }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
     strategy:
       fail-fast: false
       matrix:
         shard: [deletion, revocation, models]
     env:
-      # Compilation uses all runner cores; tests stay serial.
+      # Compilation uses all runner cores; tests stay serial where SQLite/sled
+      # state is shared.
       RUST_TEST_THREADS: 1
       CARGO_PROFILE_DEV_DEBUG: 0
       CARGO_PROFILE_TEST_DEBUG: 0
       CARGO_INCREMENTAL: 0
-      VELA_IN_PROOF_IMAGE: ${{ needs.proof-image.outputs.hosted_in_image }}
-      VELA_BOUNDED: ${{ needs.proof-image.outputs.hosted_in_image == 'true' && '1' || '0' }}
+      RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
-        if: env.VELA_IN_PROOF_IMAGE != 'true'
+
+      - name: Install lld linker
+        run: |
+          sudo rm -f /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources
+          sudo tee /etc/apt/sources.list.d/vela-snapshot.sources >/dev/null <<'EOF'
+          Types: deb
+          URIs: https://snapshot.ubuntu.com/ubuntu/20261104T000000Z/
+          Suites: noble noble-updates noble-security
+          Components: main restricted universe multiverse
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+          EOF
+          sudo apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends lld
 
       # Same target layout as formal-rekey (see there); one cache per shard,
       # since each shard builds a different set of test binaries.
@@ -387,77 +421,36 @@ jobs:
           workspaces: |
             serverVELA -> ../target
             libVELA/vela-android-bridge -> ../../target-lib
-          shared-key: security-conformance-v1-${{ matrix.shard }}
+          shared-key: security-conformance-v2-${{ matrix.shard }}
 
-      - name: Bounded conformance - rekey_state_model
+      - name: Bounded conformance - serverVELA model and integration tests
         if: matrix.shard == 'models'
         timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml --test rekey_state_model
+        run: |
+          cargo test --manifest-path serverVELA/Cargo.toml \
+            --test rekey_state_model \
+            --test session_capability_model \
+            --test enrollment_ceremony_model \
+            --test recovery_lifecycle_model \
+            --test share_channel_model \
+            --test recovery_possession_model \
+            --test pairing_model \
+            --test challenge_single_use_model \
+            --test login_driver_handler \
+            --test integration
 
-      - name: Bounded conformance - session_capability_model
+      - name: Bounded conformance - serverVELA policy crates
         if: matrix.shard == 'models'
         timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml --test session_capability_model
-
-      - name: Bounded conformance - enrollment_ceremony_model
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml --test enrollment_ceremony_model
-
-      - name: Bounded conformance - recovery_lifecycle_model
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml --test recovery_lifecycle_model
-
-      - name: Bounded conformance - share_channel_model
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml --test share_channel_model
-
-      - name: Bounded conformance - recovery_possession_model
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml --test recovery_possession_model
-
-      - name: Bounded conformance - pairing_model
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml --test pairing_model
-
-      - name: Bounded conformance - challenge_single_use_model
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml --test challenge_single_use_model
-
-      - name: Bounded conformance - login_driver_handler
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml --test login_driver_handler
-
-      - name: Bounded conformance - login_driver
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-session-policy --test login_driver
-
-      - name: Bounded conformance - vela-session-policy revocation_driver
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-session-policy --lib revocation_driver
-
-      - name: Bounded conformance - vela-session-policy deletion_driver
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-session-policy --lib deletion_driver
-
-      - name: Bounded conformance - vela-session-policy deletion_interpreter
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-session-policy --lib deletion_interpreter
-
-      - name: Bounded conformance - vela-session-policy library
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-session-policy --lib
+        env:
+          RUST_TEST_THREADS: 4
+        run: |
+          cargo test --manifest-path serverVELA/Cargo.toml \
+            -p vela-session-policy \
+            -p vela-recovery-policy \
+            -p vela-share-policy \
+            -p vela-enrollment-policy \
+            -p vela-rekey-policy
 
       - name: Bounded conformance - account_deletion_model
         if: matrix.shard == 'deletion'
@@ -468,46 +461,6 @@ jobs:
         if: matrix.shard == 'revocation'
         timeout-minutes: 30
         run: cargo test --manifest-path serverVELA/Cargo.toml --test device_revocation_model -- --nocapture
-
-      - name: Bounded conformance - redemption_driver
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-recovery-policy --test redemption_driver
-
-      - name: Bounded conformance - driver
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-share-policy --test driver
-
-      - name: Bounded conformance - vela-share-policy library
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-share-policy --lib
-
-      - name: Bounded conformance - possession_driver
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-recovery-policy --test possession_driver
-
-      - name: Bounded conformance - webauthn_driver
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-recovery-policy --test webauthn_driver
-
-      - name: Bounded conformance - integration
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml --test integration
-
-      - name: Bounded conformance - vela-enrollment-policy vela-enrollment-policy
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-enrollment-policy
-
-      - name: Bounded conformance - vela-rekey-policy library
-        if: matrix.shard == 'models'
-        timeout-minutes: 30
-        run: cargo test --manifest-path serverVELA/Cargo.toml -p vela-rekey-policy --lib
 
       - name: Bounded conformance - bounded_refinement
         if: matrix.shard == 'models'
@@ -528,7 +481,8 @@ jobs:
           cargo test --manifest-path libVELA/vela-wasm-bridge/Cargo.toml --lib
 
   sharing-boundaries:
-    needs: proof-image
+    needs: [pr-changes, proof-image]
+    if: needs.pr-changes.outputs.sharing_boundaries == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     # Job containers default to `sh`; the steps use bash.
@@ -705,17 +659,19 @@ jobs:
   # audits the freshly regenerated extractions of all of them together.
   refinement:
     name: refinement (${{ matrix.name }})
-    needs: [pick-runner, proof-image]
+    needs: [pr-changes, pick-runner, proof-image]
+    if: needs.pr-changes.outputs.run_all == 'true' || needs.pr-changes.outputs.refinement_shards != '[]'
     runs-on: ${{ fromJSON(needs.pick-runner.outputs.runner) }}
-    # Empty on the self-hosted box and while IMAGE holds the bootstrap
-    # placeholder: the job then runs on the host exactly as before.
+    # Empty on the self-hosted box, while IMAGE holds the bootstrap
+    # placeholder, or when this shard is untouched by a PR (so untouched shards
+    # skip without pulling the container).
     # Inside the proof image, job containers default to `sh`; keep the
     # host runner's bash for every step (pipefail, [[ ]]).
     defaults:
       run:
         shell: bash -e {0}
     container:
-      image: ${{ needs.proof-image.outputs.image }}
+      image: ${{ (needs.pr-changes.outputs.run_all == 'true' || contains(needs.pr-changes.outputs.refinement_shards, format('"{0}"', matrix.name))) && needs.proof-image.outputs.image || '' }}
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
@@ -751,7 +707,17 @@ jobs:
       # bounded.sh needs a systemd user manager, absent from the job container.
       VELA_BOUNDED: ${{ needs.proof-image.outputs.in_image == 'true' && '1' || '0' }}
     steps:
+      - name: Check whether this shard is affected
+        id: scope
+        env:
+          ACTIVE: ${{ needs.pr-changes.outputs.run_all == 'true' || contains(needs.pr-changes.outputs.refinement_shards, format('"{0}"', matrix.name)) }}
+        run: |
+          echo "active=$ACTIVE" >> "$GITHUB_OUTPUT"
+          if [ "$ACTIVE" != "true" ]; then
+            echo "Skipping ${{ matrix.name }}: untouched by this PR."
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.scope.outputs.active == 'true'
       # A proof whose inputs are byte-identical to a run that already passed is
       # not rerun: the key is the git object id of every input (the crate, the
       # outside files its scripts read, the workspace lockfile, the two shared
@@ -765,6 +731,7 @@ jobs:
       # source; their verdicts are kept apart from cached ones.
       - name: Compute proof input key
         id: inputs
+        if: steps.scope.outputs.active == 'true'
         env:
           CRATE_DIR: ${{ matrix.dir }}
           DEPS: ${{ matrix.deps }}
@@ -791,18 +758,19 @@ jobs:
           echo "proof input key for $NAME ($MODE): $key"
       - name: Reuse a passing proof with the same inputs
         id: verdict
+        if: steps.scope.outputs.active == 'true'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .proof-out
           key: ${{ steps.inputs.outputs.key }}
       - name: Note the reused proof
-        if: steps.verdict.outputs.cache-hit == 'true'
+        if: steps.scope.outputs.active == 'true' && steps.verdict.outputs.cache-hit == 'true'
         run: |
           echo "Inputs unchanged since a passing run; proof not rerun (key ${{ steps.inputs.outputs.key }})." | tee -a .proof-out/logs/reused.txt
       - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
-        if: env.VELA_IN_PROOF_IMAGE != 'true' && steps.verdict.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.active == 'true' && env.VELA_IN_PROOF_IMAGE != 'true' && steps.verdict.outputs.cache-hit != 'true'
       - name: Install build prerequisites
-        if: runner.environment == 'github-hosted' && env.VELA_IN_PROOF_IMAGE != 'true' && steps.verdict.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.active == 'true' && runner.environment == 'github-hosted' && env.VELA_IN_PROOF_IMAGE != 'true' && steps.verdict.outputs.cache-hit != 'true'
         timeout-minutes: 15
         run: |
           # Fixed Ubuntu snapshot (security/assurance/proof-image/apt-snapshot.conf).
@@ -828,7 +796,7 @@ jobs:
           done
       - name: Restore pinned proof toolchain
         id: refinement-toolchain-cache
-        if: runner.environment == 'github-hosted' && env.VELA_IN_PROOF_IMAGE != 'true' && steps.verdict.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.active == 'true' && runner.environment == 'github-hosted' && env.VELA_IN_PROOF_IMAGE != 'true' && steps.verdict.outputs.cache-hit != 'true'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
@@ -836,13 +804,13 @@ jobs:
             ~/.rustup/toolchains/nightly-2025-11-08-x86_64-unknown-linux-gnu
           key: refinement-toolchain-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ hashFiles('security/assurance/install-hax.sh', 'security/assurance/opam-lock/hax-engine.opam.locked') }}
       - name: Install pinned hax, F* and Z3
-        if: runner.environment == 'github-hosted' && env.VELA_IN_PROOF_IMAGE != 'true' && steps.verdict.outputs.cache-hit != 'true' && steps.refinement-toolchain-cache.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.active == 'true' && runner.environment == 'github-hosted' && env.VELA_IN_PROOF_IMAGE != 'true' && steps.verdict.outputs.cache-hit != 'true' && steps.refinement-toolchain-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/refinement-logs"
           VELA_MEMORY_MAX=6G VELA_STEP_TIMEOUT=5400 security/assurance/bounded.sh security/assurance/install-hax.sh 2>&1 | tee "$RUNNER_TEMP/refinement-logs/toolchain-install-${{ matrix.name }}.log"
       - name: Activate and check pinned proof tools
-        if: steps.verdict.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.active == 'true' && steps.verdict.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/refinement-logs"
@@ -862,7 +830,7 @@ jobs:
             rustc +nightly-2025-11-08 --version
           } 2>&1 | tee "$RUNNER_TEMP/refinement-logs/toolchain-activation-${{ matrix.name }}.log"
       - name: Cache completed proof toolchain
-        if: runner.environment == 'github-hosted' && env.VELA_IN_PROOF_IMAGE != 'true' && steps.verdict.outputs.cache-hit != 'true' && steps.refinement-toolchain-cache.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.active == 'true' && runner.environment == 'github-hosted' && env.VELA_IN_PROOF_IMAGE != 'true' && steps.verdict.outputs.cache-hit != 'true' && steps.refinement-toolchain-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
@@ -874,7 +842,7 @@ jobs:
       # This action caches dependency build artifacts only; reused verdicts
       # come from the exact-input key above.
       - name: Cache refinement Rust dependencies
-        if: runner.environment == 'github-hosted' && steps.verdict.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.active == 'true' && runner.environment == 'github-hosted' && steps.verdict.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ matrix.dir }} -> ../../target
@@ -889,7 +857,7 @@ jobs:
       # records the results for pull requests.
       - name: Locate the F* store
         id: fstar-store
-        if: steps.verdict.outputs.cache-hit != 'true' && (steps.inputs.outputs.mode == 'cached' || (runner.environment == 'github-hosted' && github.event_name == 'push'))
+        if: steps.scope.outputs.active == 'true' && steps.verdict.outputs.cache-hit != 'true' && (steps.inputs.outputs.mode == 'cached' || (runner.environment == 'github-hosted' && github.event_name == 'push'))
         env:
           HOSTED: ${{ runner.environment == 'github-hosted' }}
           MODE: ${{ steps.inputs.outputs.mode }}
@@ -916,7 +884,7 @@ jobs:
           echo "VELA_FSTAR_CACHE_LOG=1" >> "$GITHUB_ENV"
           echo "F* cache: $STORE (restore=$RESTORE)" | tee -a "$RUNNER_TEMP/refinement-logs/toolchain-activation-${{ matrix.name }}.log"
       - name: Extract and check ${{ matrix.name }}
-        if: steps.verdict.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.active == 'true' && steps.verdict.outputs.cache-hit != 'true'
         env:
           CRATE_DIR: ${{ matrix.dir }}
           SCRIPT: ${{ matrix.script }}
@@ -939,14 +907,14 @@ jobs:
             exit 1
           fi
       - name: Save the F* store
-        if: success() && steps.fstar-store.outputs.dir != '' && runner.environment == 'github-hosted'
+        if: success() && steps.scope.outputs.active == 'true' && steps.fstar-store.outputs.dir != '' && runner.environment == 'github-hosted'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ steps.fstar-store.outputs.dir }}
           key: fstar-store-v1-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
       # Keep repository-relative paths so the boundary job can lay them back.
       - name: Collect checked extractions
-        if: always() && steps.verdict.outputs.cache-hit != 'true'
+        if: always() && steps.scope.outputs.active == 'true' && steps.verdict.outputs.cache-hit != 'true'
         env:
           CRATE_DIR: ${{ matrix.dir }}
           SHIPS: ${{ matrix.ships }}
@@ -962,7 +930,7 @@ jobs:
             \( -path '*/extraction/*' -o -path '*/extraction-*' -o -path '*-lemmas/*' -o -path '*-composition/*' -o -path '*/models/*' \) \
             -exec cp --parents {} "$out" \; 2>/dev/null || true
       - name: Remember this passing proof
-        if: success() && steps.verdict.outputs.cache-hit != 'true'
+        if: success() && steps.scope.outputs.active == 'true' && steps.verdict.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .proof-out
@@ -972,18 +940,18 @@ jobs:
       # proof. A verdict checked from source is at least as strong as a cached
       # one, so main also offers it under the key pull requests look up.
       - name: Offer this cold proof to pull requests
-        if: success() && steps.verdict.outputs.cache-hit != 'true' && steps.inputs.outputs.mode == 'cold' && github.ref == 'refs/heads/main'
+        if: success() && steps.scope.outputs.active == 'true' && steps.verdict.outputs.cache-hit != 'true' && steps.inputs.outputs.mode == 'cold' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .proof-out
           key: ${{ steps.inputs.outputs.cached_key }}
       - uses: ./.github/actions/upload-proof-artifact
-        if: always()
+        if: always() && steps.scope.outputs.active == 'true'
         with:
           name: refinement-logs-${{ matrix.name }}
           path: .proof-out/logs
       - uses: ./.github/actions/upload-proof-artifact
-        if: always()
+        if: always() && steps.scope.outputs.active == 'true'
         with:
           name: refinement-extractions-${{ matrix.name }}
           path: .proof-out/extractions
@@ -994,8 +962,8 @@ jobs:
   # Fast native Verus proof gate replacing the 15-minute F* revocation shard
   # (driver contracts, per-request traces, concurrent composition, interpreters).
   verus-revocation:
-    needs: [pick-runner]
-    if: needs.pick-runner.outputs.proofs == 'true'
+    needs: [pr-changes, pick-runner]
+    if: needs.pick-runner.outputs.proofs == 'true' && needs.pr-changes.outputs.verus_session == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -1005,7 +973,7 @@ jobs:
         with:
           path: ~/.local/share/verus
           key: verus-0.2026.12.06.d8ac11a-x86-linux
-      - name: Install Verus and verify revocation proofs
+      - name: Install Verus and verify session-policy proofs
         run: |
           set -euo pipefail
           if [ ! -x "$HOME/.local/share/verus/verus-x86-linux/verus" ]; then
@@ -1018,15 +986,17 @@ jobs:
           fi
           rustup toolchain install 1.100.1-x86_64-unknown-linux-gnu --profile minimal
           export PATH="$HOME/.local/share/verus/verus-x86-linux:$PATH"
-          ./serverVELA/vela-session-policy/verify-verus-revocation.sh
-          ./serverVELA/vela-session-policy/verify-verus-login.sh
+          # Run escape checks and Rust tests for all three shards, then verify
+          # the whole crate once with Verus instead of three times in a row.
+          VELA_VERUS_SKIP_PROVE=1 ./serverVELA/vela-session-policy/verify-verus-revocation.sh
+          VELA_VERUS_SKIP_PROVE=1 ./serverVELA/vela-session-policy/verify-verus-login.sh
           ./serverVELA/vela-session-policy/verify-verus-websession.sh
 
   # Audits the selected postconditions and reviewed assumptions across every
   # crate, over the extractions the matrix jobs just regenerated and checked,
   # and republishes the combined evidence under the historical artifact names.
   refinement-boundary:
-    needs: [pick-runner, refinement, verus-revocation]
+    needs: [pr-changes, pick-runner, refinement, verus-revocation]
     if: always() && needs.pick-runner.outputs.proofs == 'true'
     runs-on: ubuntu-24.04
     steps:
@@ -1035,7 +1005,9 @@ jobs:
         env:
           RESULT: ${{ needs.refinement.result }}
           VERUS_RESULT: ${{ needs.verus-revocation.result }}
-        run: test "$RESULT" = success && test "$VERUS_RESULT" = success
+        run: |
+          test "$RESULT" = success -o "$RESULT" = skipped
+          test "$VERUS_RESULT" = success -o "$VERUS_RESULT" = skipped
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: refinement-extractions-*
@@ -1088,20 +1060,36 @@ jobs:
         run: ./security/run-scan.sh
 
   regression:
+    needs: [pr-changes]
+    if: needs.pr-changes.outputs.regression == 'true'
     runs-on: ubuntu-24.04
     env:
       RUST_TEST_THREADS: 1
+      RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
+
+      - name: Install lld linker
+        run: |
+          sudo rm -f /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources
+          sudo tee /etc/apt/sources.list.d/vela-snapshot.sources >/dev/null <<'EOF'
+          Types: deb
+          URIs: https://snapshot.ubuntu.com/ubuntu/20261104T000000Z/
+          Suites: noble noble-updates noble-security
+          Components: main restricted universe multiverse
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+          EOF
+          sudo apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends lld
 
       # Its own cache: `cargo build` of the server resolves features differently
       # from formal-rekey's `cargo test`, so sharing that cache only partly helps.
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: serverVELA -> ../target
-          shared-key: security-regression-v3
+          shared-key: security-regression-v4
 
       - name: Build server
         run: cargo build --manifest-path serverVELA/Cargo.toml

@@ -260,7 +260,7 @@
         "iosVELA/Sources/AccountViewModel.swift": "f0fb8c605cd4629d1d25ceeeaa3aafaddf90092c2afe24ca9aa284e4241b9ed8",
         "iosVELA/Sources/VaultViewModel.swift": "9cde6fcf12d8a9128937f365b976384fbda8e415aedd5561a6275a9ea0f4ce97",
         "iosVELA/Tests/Phase4Tests.swift": "01d4e994f04ef5500fda0859c5c9030079bae4d2a14d56b560e5a87ffac11d36",
-        "libVELA/vela-android-bridge/Cargo.lock": "0b674b0c2c083b3bd0edf51abb2cfd7443a7505d596b8b9a1f5856777e120686",
+        "libVELA/vela-android-bridge/Cargo.lock": "e46eaef7f29195820e6251ea450cdb1b0155ae11f52d1c6adff00c31b2f7f7ca",
         "libVELA/vela-android-bridge/Cargo.toml": "8c6d0764f0e39b60587c905807fdb2b64ffb4f719449723b79013f6488904d4a",
         "libVELA/vela-android-bridge/src/lib.rs": "5b25f1dbbff3290234f57b0ca833e049e566ebdc0801884bb43831180cbec96b",
         "libVELA/vela-apple-bridge/Cargo.lock": "e27007d879189ae3e76567fc321357d5009d4c6ead66195ecc9050006da39471",
@@ -384,7 +384,7 @@
         "serverVELA/vela-session-policy/proofs/fstar/login-raw-nonce-lemmas/Vela_session_policy_login_raw_nonce.fst": "41d223392eef947a168786177e4f9b6c7bfc44c623841cae742870edef38afa6",
         "serverVELA/vela-session-policy/proofs/fstar/login-raw-nonce-lemmas/README.md": "c59f1b048985cf68750b9c33c4ffe4699624cf47e8b5df8ef4c0387a3494adcc",
         "serverVELA/Cargo.toml": "77e23c5dddb56901a805f46b5432e15215ee5bf2e13bed26080459a04e3a2173",
-        "serverVELA/Cargo.lock": "c29ae23ed99b5fa10a9cfcf2480874e55e860fb6f962e15644ad4a41ddd68df6",
+        "serverVELA/Cargo.lock": "99d415f1149aa59e883dbb44aef303033c9bb9345a267fb3f2fa1d532b3850b9",
         "serverVELA/vela-session-policy/Cargo.toml": "3cae24f668d85f9e3280ab121ae5f396d1b011784bd6bdacc8eb00ac8ebafa68",
         "serverVELA/vela-session-policy/proofs/fstar/challenge-take-adapter-lemmas/Vela_session_policy_challenge_take_adapter.fst": "55d6f8e91b56ded9db7f8e38cbd9de0e59bd7bf53d35630e05e6048b64a4ac31",
         "serverVELA/vela-session-policy/proofs/fstar/challenge-store-world-lemmas/Vela_session_policy_challenge_store_world.fst": "c4ac18f38ba8e136b7b1143d359f300d9c9b083f69d68a9b1f4012b9d7bf0d0c"
