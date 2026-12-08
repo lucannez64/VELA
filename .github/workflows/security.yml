@@ -728,7 +728,6 @@ jobs:
           # vela-session-policy is split into its independent gate groups.
           - { name: vela-session-policy-login, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: login, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-deletion, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: deletion, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
-          - { name: vela-session-policy-revocation, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: revocation, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-account, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: account, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-websession, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: websession, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-session, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: session, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
@@ -994,11 +993,40 @@ jobs:
           # directory only contains files from CRATE_DIR/proofs/fstar.
           if-no-files-found: ${{ matrix.name == 'cross-driver' && 'warn' || 'error' }}
 
+  # Fast native Verus proof gate replacing the 15-minute F* revocation shard
+  # (driver contracts, per-request traces, concurrent composition, interpreters).
+  verus-revocation:
+    needs: [pick-runner]
+    if: needs.pick-runner.outputs.proofs == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Cache Verus 0.2026.12.06.d8ac11a
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.local/share/verus
+          key: verus-0.2026.12.06.d8ac11a-x86-linux
+      - name: Install Verus and verify revocation proofs
+        run: |
+          set -euo pipefail
+          if [ ! -x "$HOME/.local/share/verus/verus-x86-linux/verus" ]; then
+            mkdir -p "$HOME/.local/share/verus"
+            curl --fail --silent --show-error --location \
+              --output "$HOME/.local/share/verus/verus.zip" \
+              https://github.com/verus-lang/verus/releases/download/release/0.2026.12.06.d8ac11a/verus-0.2026.12.06.d8ac11a-x86-linux.zip
+            unzip -q -o "$HOME/.local/share/verus/verus.zip" -d "$HOME/.local/share/verus"
+            rm -f "$HOME/.local/share/verus/verus.zip"
+          fi
+          rustup toolchain install 1.100.1-x86_64-unknown-linux-gnu --profile minimal
+          export PATH="$HOME/.local/share/verus/verus-x86-linux:$PATH"
+          ./serverVELA/vela-session-policy/verify-verus-revocation.sh
+
   # Audits the selected postconditions and reviewed assumptions across every
   # crate, over the extractions the matrix jobs just regenerated and checked,
   # and republishes the combined evidence under the historical artifact names.
   refinement-boundary:
-    needs: [pick-runner, refinement]
+    needs: [pick-runner, refinement, verus-revocation]
     if: always() && needs.pick-runner.outputs.proofs == 'true'
     runs-on: ubuntu-24.04
     steps:
@@ -1006,7 +1034,8 @@ jobs:
       - name: Require every crate job to pass
         env:
           RESULT: ${{ needs.refinement.result }}
-        run: test "$RESULT" = success
+          VERUS_RESULT: ${{ needs.verus-revocation.result }}
+        run: test "$RESULT" = success && test "$VERUS_RESULT" = success
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: refinement-extractions-*

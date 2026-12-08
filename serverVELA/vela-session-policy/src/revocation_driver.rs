@@ -31,9 +31,17 @@
 //! observation produced by the handler; store/SQL linearizability, the clock
 //! and the response rendering remain outside this crate.
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
+#[cfg(verus_keep_ghost)]
+#[path = "revocation_verus_proofs.rs"]
+pub mod verus_proofs;
+
 /// Actor facts established by the authenticated `DeviceSession` extractor.
 /// `authenticated` is the verified PASETO identity; `device_active` is the
 /// middleware's durable `devices.revoked = 0` check for device-scoped tokens.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ActorObservation {
     pub authenticated: bool,
@@ -41,6 +49,7 @@ pub struct ActorObservation {
 }
 
 /// The target device row as observed by the lookup query.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TargetObservation {
     /// The row's `user_id` equals the authenticated caller.
@@ -51,6 +60,7 @@ pub struct TargetObservation {
 
 /// Outcome of the target lookup. `Malformed` is a row that the handler could
 /// not decode; the handler still holds the original error for rendering.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeviceLookupObservation {
     /// The query returned no row.
@@ -65,6 +75,7 @@ pub enum DeviceLookupObservation {
 
 /// Outcome of the device lockout effect (`revoke_all_device_jtis` plus the
 /// `device:revoked:` sentinel).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LockoutObservation {
     Applied,
@@ -73,6 +84,7 @@ pub enum LockoutObservation {
 
 /// Outcome of the durable `UPDATE devices SET revoked = 1` effect. `Failed` is
 /// an observation, not proof that no row was committed.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RecordObservation {
     Updated,
@@ -80,6 +92,7 @@ pub enum RecordObservation {
 }
 
 /// Outcome of the approved-web-session cascade.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CascadeObservation {
     Completed,
@@ -87,6 +100,7 @@ pub enum CascadeObservation {
 }
 
 /// Where the revocation is in its decision sequence.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RevocationStage {
     /// The handler may query the target device row.
@@ -107,6 +121,7 @@ pub enum RevocationStage {
 
 /// One driver event. The handler feeds exactly the observation it obtained
 /// from the corresponding effect.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RevocationEvent {
     TargetObserved(DeviceLookupObservation),
@@ -117,6 +132,7 @@ pub enum RevocationEvent {
 
 /// Failure categories, preserving the handler's historical status/message
 /// precedence.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RevocationFailure {
     /// The actor was not an authenticated, active device. Terminal, no effect.
@@ -141,6 +157,7 @@ pub enum RevocationFailure {
 }
 
 /// The effect the handler must perform next.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RevocationEffect {
     /// Query the target device row.
@@ -161,6 +178,7 @@ pub enum RevocationEffect {
 
 /// Per-request driver state. Every field is a decision fact established by a
 /// prior transition, never a claim about the store or SQL database.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RevocationDriver {
     pub stage: RevocationStage,
@@ -185,6 +203,7 @@ pub struct RevocationDriver {
     pub failed: bool,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RevocationTransition {
     pub driver: RevocationDriver,
@@ -192,7 +211,9 @@ pub struct RevocationTransition {
 }
 
 /// State invariant used by the Rust postconditions and independently restated
-/// in the F* lemmas. It is stronger than the individual trace properties.
+/// in the Verus/F* lemmas. It is stronger than the individual trace properties.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == revocation_state_is_sound(d))))]
 pub fn revocation_state_is_sound(d: RevocationDriver) -> bool {
     let untouched = !d.same_account
         && !d.already_revoked
@@ -280,6 +301,8 @@ pub fn revocation_state_is_sound(d: RevocationDriver) -> bool {
 }
 
 /// Every effect the driver emits agrees with the state it produces.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == revocation_effect_is_sound(d, effect))))]
 pub fn revocation_effect_is_sound(d: RevocationDriver, effect: RevocationEffect) -> bool {
     let common = d.actor_active && d.same_account && d.locked_out && !d.responded && !d.failed;
     match effect {
@@ -339,14 +362,20 @@ pub fn revocation_effect_is_sound(d: RevocationDriver, effect: RevocationEffect)
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition(driver, effect))))]
 fn transition(driver: RevocationDriver, effect: RevocationEffect) -> RevocationTransition {
     RevocationTransition { driver, effect }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == idle(driver))))]
 fn idle(driver: RevocationDriver) -> RevocationTransition {
     transition(driver, RevocationEffect::Idle)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == terminal(driver, failure))))]
 fn terminal(driver: RevocationDriver, failure: RevocationFailure) -> RevocationTransition {
     transition(
         RevocationDriver {
@@ -365,6 +394,15 @@ fn terminal(driver: RevocationDriver, failure: RevocationFailure) -> RevocationT
     revocation_state_is_sound(result.driver)
         && revocation_effect_is_sound(result.driver, result.effect)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result => ensures(
+    result == begin_revocation(actor)
+        && revocation_state_is_sound(result.driver)
+        && revocation_effect_is_sound(result.driver, result.effect)
+        && verus_proofs::revocation_remaining(result.effect)
+            == verus_proofs::stage_remaining(result.driver.stage)
+        && verus_proofs::revocation_remaining(result.effect) <= 4
+)))]
 pub fn begin_revocation(actor: ActorObservation) -> RevocationTransition {
     if actor.authenticated && actor.device_active {
         transition(
@@ -401,6 +439,8 @@ pub fn begin_revocation(actor: ActorObservation) -> RevocationTransition {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_target_observed(driver, observation))))]
 fn on_target_observed(
     driver: RevocationDriver,
     observation: DeviceLookupObservation,
@@ -442,6 +482,8 @@ fn on_target_observed(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_lockout_observed(driver, observation))))]
 fn on_lockout_observed(
     driver: RevocationDriver,
     observation: LockoutObservation,
@@ -472,6 +514,8 @@ fn on_lockout_observed(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_record_observed(driver, observation))))]
 fn on_record_observed(
     driver: RevocationDriver,
     observation: RecordObservation,
@@ -489,6 +533,8 @@ fn on_record_observed(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_cascade_observed(driver, observation))))]
 fn on_cascade_observed(
     driver: RevocationDriver,
     observation: CascadeObservation,
@@ -530,6 +576,23 @@ fn on_cascade_observed(
     revocation_effect_is_sound(result.driver, result.effect)
         && (!revocation_state_is_sound(driver) || revocation_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(revocation_state_is_sound(driver)),
+    ensures(
+        result == step(driver, event)
+            && revocation_effect_is_sound(result.driver, result.effect)
+            && revocation_state_is_sound(result.driver)
+            && (!matches!(result.effect, RevocationEffect::Idle)
+                ==> verus_proofs::revocation_remaining(result.effect)
+                    == verus_proofs::stage_remaining(result.driver.stage))
+            && (verus_proofs::stage_remaining(driver.stage) == 0
+                ==> verus_proofs::revocation_remaining(result.effect) == 0)
+            && (verus_proofs::stage_remaining(driver.stage) > 0
+                ==> verus_proofs::revocation_remaining(result.effect)
+                    < verus_proofs::stage_remaining(driver.stage))
+    )
+))]
 pub fn step(driver: RevocationDriver, event: RevocationEvent) -> RevocationTransition {
     match event {
         RevocationEvent::TargetObserved(observation) => {
@@ -574,6 +637,13 @@ pub fn step(driver: RevocationDriver, event: RevocationEvent) -> RevocationTrans
     revocation_effect_is_sound(result.driver, result.effect)
         && (!revocation_state_is_sound(driver) || revocation_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(revocation_state_is_sound(driver)),
+    ensures(
+        revocation_effect_is_sound(result.driver, result.effect)
+            && revocation_state_is_sound(result.driver)
+    )
+))]
 pub fn on_target_looked_up(
     driver: RevocationDriver,
     observation: DeviceLookupObservation,
@@ -586,6 +656,13 @@ pub fn on_target_looked_up(
     revocation_effect_is_sound(result.driver, result.effect)
         && (!revocation_state_is_sound(driver) || revocation_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(revocation_state_is_sound(driver)),
+    ensures(
+        revocation_effect_is_sound(result.driver, result.effect)
+            && revocation_state_is_sound(result.driver)
+    )
+))]
 pub fn on_lockout_completed(
     driver: RevocationDriver,
     observation: LockoutObservation,
@@ -598,6 +675,13 @@ pub fn on_lockout_completed(
     revocation_effect_is_sound(result.driver, result.effect)
         && (!revocation_state_is_sound(driver) || revocation_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(revocation_state_is_sound(driver)),
+    ensures(
+        revocation_effect_is_sound(result.driver, result.effect)
+            && revocation_state_is_sound(result.driver)
+    )
+))]
 pub fn on_record_completed(
     driver: RevocationDriver,
     observation: RecordObservation,
@@ -610,6 +694,13 @@ pub fn on_record_completed(
     revocation_effect_is_sound(result.driver, result.effect)
         && (!revocation_state_is_sound(driver) || revocation_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(revocation_state_is_sound(driver)),
+    ensures(
+        revocation_effect_is_sound(result.driver, result.effect)
+            && revocation_state_is_sound(result.driver)
+    )
+))]
 pub fn on_cascade_completed(
     driver: RevocationDriver,
     observation: CascadeObservation,
@@ -620,6 +711,7 @@ pub fn on_cascade_completed(
 // ── Logout ──────────────────────────────────────────────────────────────────
 
 /// Where the logout is in its decision sequence.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LogoutStage {
     /// The handler may write the JTI revocation marker.
@@ -629,18 +721,21 @@ pub enum LogoutStage {
 }
 
 /// Outcome of the JTI revocation write.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LogoutObservation {
     Applied,
     StorageFailed,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LogoutFailure {
     Storage,
 }
 
 /// The effect the handler must perform next.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LogoutEffect {
     /// Write `jti:revoked:{jti}` with the remaining-lifetime TTL.
@@ -653,6 +748,7 @@ pub enum LogoutEffect {
     Idle,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LogoutDriver {
     pub stage: LogoutStage,
@@ -664,12 +760,15 @@ pub struct LogoutDriver {
     pub failed: bool,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LogoutTransition {
     pub driver: LogoutDriver,
     pub effect: LogoutEffect,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == logout_state_is_sound(d))))]
 pub fn logout_state_is_sound(d: LogoutDriver) -> bool {
     let apply_clean = !d.jti_revoked && !d.responded && !d.failed;
     let done_clean =
@@ -680,6 +779,8 @@ pub fn logout_state_is_sound(d: LogoutDriver) -> bool {
         && (!d.failed || !d.responded)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == logout_effect_is_sound(d, effect))))]
 pub fn logout_effect_is_sound(d: LogoutDriver, effect: LogoutEffect) -> bool {
     match effect {
         LogoutEffect::RevokeJti => {
@@ -700,6 +801,14 @@ pub fn logout_effect_is_sound(d: LogoutDriver, effect: LogoutEffect) -> bool {
         && matches!(result.driver.stage, LogoutStage::Apply)
         && matches!(result.effect, LogoutEffect::RevokeJti)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result => ensures(
+    result == begin_logout()
+        && logout_state_is_sound(result.driver)
+        && logout_effect_is_sound(result.driver, result.effect)
+        && matches!(result.driver.stage, LogoutStage::Apply)
+        && matches!(result.effect, LogoutEffect::RevokeJti)
+)))]
 pub fn begin_logout() -> LogoutTransition {
     LogoutTransition {
         driver: LogoutDriver {
@@ -712,6 +821,8 @@ pub fn begin_logout() -> LogoutTransition {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_logout_observed(driver, observation))))]
 fn on_logout_observed(driver: LogoutDriver, observation: LogoutObservation) -> LogoutTransition {
     match observation {
         LogoutObservation::Applied => LogoutTransition {
@@ -740,6 +851,16 @@ fn on_logout_observed(driver: LogoutDriver, observation: LogoutObservation) -> L
     logout_effect_is_sound(result.driver, result.effect)
         && (!logout_state_is_sound(driver) || logout_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(logout_state_is_sound(driver)),
+    ensures(
+        result == logout_step(driver, observation)
+            && logout_effect_is_sound(result.driver, result.effect)
+            && logout_state_is_sound(result.driver)
+            && verus_proofs::logout_remaining(result.effect) == 0
+    )
+))]
 pub fn logout_step(driver: LogoutDriver, observation: LogoutObservation) -> LogoutTransition {
     if matches!(driver.stage, LogoutStage::Apply) {
         on_logout_observed(driver, observation)
@@ -756,6 +877,13 @@ pub fn logout_step(driver: LogoutDriver, observation: LogoutObservation) -> Logo
     logout_effect_is_sound(result.driver, result.effect)
         && (!logout_state_is_sound(driver) || logout_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(logout_state_is_sound(driver)),
+    ensures(
+        logout_effect_is_sound(result.driver, result.effect)
+            && logout_state_is_sound(result.driver)
+    )
+))]
 pub fn on_logout_completed(
     driver: LogoutDriver,
     observation: LogoutObservation,
@@ -767,6 +895,7 @@ pub fn on_logout_completed(
 
 /// The observations that decide whether an authenticated request proceeds.
 /// The middleware reads them in the same order it historically did.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AdmissionObservation {
     pub jti_revoked: bool,
@@ -778,6 +907,7 @@ pub struct AdmissionObservation {
 }
 
 /// Why an authenticated request was refused.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdmissionRefusal {
     JtiRevoked,
@@ -786,12 +916,15 @@ pub enum AdmissionRefusal {
     DeviceRowRevoked,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdmissionDecision {
     Admit,
     Reject(AdmissionRefusal),
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == admission_is_authorized(o))))]
 pub fn admission_is_authorized(o: AdmissionObservation) -> bool {
     !o.jti_revoked
         && !o.device_revoked
@@ -802,6 +935,8 @@ pub fn admission_is_authorized(o: AdmissionObservation) -> bool {
 /// The independent, historical-precedence specification of the admission
 /// decision: a JTI marker wins over a device sentinel, which wins over account
 /// absence, which wins over the durable device-row guard.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == admission_decision_matches_spec(o, decision))))]
 pub fn admission_decision_matches_spec(
     o: AdmissionObservation,
     decision: AdmissionDecision,
@@ -828,6 +963,11 @@ pub fn admission_decision_matches_spec(
 #[cfg_attr(hax, hax_lib::ensures(|decision| {
     admission_decision_matches_spec(observation, decision)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(decision => ensures(
+    decision == plan_admission(observation)
+        && admission_decision_matches_spec(observation, decision)
+)))]
 pub fn plan_admission(observation: AdmissionObservation) -> AdmissionDecision {
     if observation.jti_revoked {
         AdmissionDecision::Reject(AdmissionRefusal::JtiRevoked)
@@ -842,26 +982,29 @@ pub fn plan_admission(observation: AdmissionObservation) -> AdmissionDecision {
     }
 }
 
-/// Direct theorem used by the F* gate: a revoked JTI is never admitted,
+/// Direct theorem used by the Verus/F* gate: a revoked JTI is never admitted,
 /// regardless of the other observations.
 #[cfg_attr(hax, hax_lib::ensures(|result| result == false))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result => ensures(result == false)))]
 pub fn revoked_jti_can_be_admitted(mut observation: AdmissionObservation) -> bool {
     observation.jti_revoked = true;
     matches!(plan_admission(observation), AdmissionDecision::Admit)
 }
 
-/// Direct theorem used by the F* gate: a device sentinel refuses admission,
+/// Direct theorem used by the Verus/F* gate: a device sentinel refuses admission,
 /// regardless of the other observations.
 #[cfg_attr(hax, hax_lib::ensures(|result| result == false))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result => ensures(result == false)))]
 pub fn revoked_device_can_be_admitted(mut observation: AdmissionObservation) -> bool {
     observation.jti_revoked = false;
     observation.device_revoked = true;
     matches!(plan_admission(observation), AdmissionDecision::Admit)
 }
 
-/// Direct theorem used by the F* gate: the durable device-row guard refuses a
+/// Direct theorem used by the Verus/F* gate: the durable device-row guard refuses a
 /// device-scoped token even when both revocation markers are clear.
 #[cfg_attr(hax, hax_lib::ensures(|result| result == false))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result => ensures(result == false)))]
 pub fn revoked_device_row_can_be_admitted(mut observation: AdmissionObservation) -> bool {
     observation.jti_revoked = false;
     observation.device_revoked = false;

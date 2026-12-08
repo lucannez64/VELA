@@ -5,6 +5,8 @@
 //! into the facts below and may sign a token only from the private [`TokenPlan`]
 //! returned here. hax extracts these exact decisions to F*.
 
+#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]
+
 #[macro_use]
 mod executor_trait;
 
