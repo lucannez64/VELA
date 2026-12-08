@@ -19,7 +19,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SECURITY = ROOT / ".github/workflows/security.yml"
 STABILITY = ROOT / ".github/workflows/proof-stability.yml"
-EXPECTED_GATES = 17
+EXPECTED_GATES = 15
 EXPECTED_SEEDS = {1, 2, 3}
 # F* gates outside security.yml's refinement matrix that the stability run also
 # covers. M28 trace equivalence is checked by formal-rekey (share-journal step).

@@ -87,7 +87,7 @@
         "serverVELA/vela-enrollment-policy/src/lib.rs": "abba34eca5bbe98e2244c7446619ea9241ad3b3ec93584897f881ecb9b863d3d",
         "serverVELA/vela-recovery-policy/src/lib.rs": "493056cd04f4b752e3785b02d3dbca15e0511d5ae571dcbfd71aeba19a2be60c",
         "serverVELA/vela-rekey-policy/src/lib.rs": "c0435657ee153960fe9f7dfc9b39d712880684c05bc312c30f85fa9067568dc0",
-        "serverVELA/vela-session-policy/src/lib.rs": "f83fcada08c48d480137056621415299ec8ef3ec61f1a36fec6838bb76e2e1c3",
+        "serverVELA/vela-session-policy/src/lib.rs": "f31a0cee582f27b8ac3e82040bbfeaa21f1d7eeb6e5239c06a343ce70261a5b2",
         "serverVELA/vela-share-policy/src/lib.rs": "b947fc6fea5293a998a6ba88044a5760ec46747c1abccf88488db50b4f2b25d9"
       }
     },
@@ -188,7 +188,7 @@
     {
       "boundary": "web-session observation construction and policy composition (SQL/store/verifier sources, UUID conversion and full handler effects remain open)",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/lib.rs": "f83fcada08c48d480137056621415299ec8ef3ec61f1a36fec6838bb76e2e1c3",
+        "serverVELA/vela-session-policy/src/lib.rs": "f31a0cee582f27b8ac3e82040bbfeaa21f1d7eeb6e5239c06a343ce70261a5b2",
         "serverVELA/vela-session-policy/README.md": "8baf43669c2475b5281f145476ce4b47d3610939570413674f9e5a0fd4832fd3",
         "serverVELA/vela-session-policy/verify-fstar.sh": "785a3dd44a2beacd8ae715e46d672b642d1505a6e14053c690dfd763d6711272",
         "serverVELA/vela-session-policy/proofs/fstar/extraction/Vela_session_policy.fst": "f558711ac3d165952846d03d1d7b2b91186fa3ff1925a0780b35fdf824f2dd1d",
@@ -364,8 +364,8 @@
     {
       "boundary": "login driver and byte producer: 17 selections / 12 postconditions, 23 producer lemmas, 60 nonce-composition and 44 raw-world projection/literal-refusal lemmas and a 26-lemma Option<Vec<u8>> take-adapter proof joined to the raw world by a 10-lemma store-world commutation; modeled raw takes use actual converter/classifier; real store take semantics, the hax Vec model, handler effects, SQL/verifier origins, revocation/issuance linearization and full lifecycle composition remain open",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/challenge.rs": "c45023bd826355c65b63e120c2be6ce60491ef4f2c39cbdbad60971d47cf027d",
-        "serverVELA/vela-session-policy/src/login_driver.rs": "455602a9035d8766c5cd30b9b901ef9cbaab3cb48da685aa832f6408a8b1e441",
+        "serverVELA/vela-session-policy/src/challenge.rs": "8ba7c819e908a4d39c1c477716ab4beb19a358c6a4d34459ba79c9a50ffec4de",
+        "serverVELA/vela-session-policy/src/login_driver.rs": "8b8df4d0457afe792f68245aec96a074348ccf34181fff4edc85c3bd46677c49",
         "serverVELA/vela-session-policy/tests/login_driver.rs": "8dbb576cbb60960437f9dee20e3e3982ded6a104c6e94ccdbdbbb40ff6855df6",
         "serverVELA/vela-session-policy/verify-fstar-login-driver.sh": "20ae2b94cad3791607e8a28f54713c3eca63ba5962e73f0d7d51a156eaf1bfcd",
         "serverVELA/vela-session-policy/rust-toolchain.toml": "50786309c2f9d452b358b0995257d726737eb19aa007a4b97606a40499f51b3f",
@@ -466,7 +466,7 @@
     {
       "boundary": "login handler-to-driver interpreter (POST /auth/verify): the handler expands its policy crate's interpreter macro, whose synchronous expansion is proved for every executor to call exactly the method for the driver's current effect, stop at the verdict within its budget and end in a state the driver's per-request theorem covers; executor method I/O, the await-only macro difference, pre-driver validation and post-verdict rendering remain open",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/login_interpreter.rs": "8f423881e9d98dde48c4fa04ee7079febda6d9e72ca71587560eb55db79d432d",
+        "serverVELA/vela-session-policy/src/login_interpreter.rs": "3eee8f077ca919b0a180994271c77ed12fe83088dc835bd4446fe7413876886c",
         "serverVELA/vela-session-policy/verify-fstar-login-interpreter.sh": "c8fe5ce32ed710609f312a6158ff80ebb5dcf244bc5ff2a08f8579caec985981",
         "serverVELA/vela-session-policy/proofs/fstar/extraction-login-interpreter/Vela_session_policy.Login_interpreter.fst": "4d1bdbb1122715a6da96c68043e51961ba1a7a142f9cc719c6f43d0731106af3",
         "serverVELA/vela-session-policy/proofs/fstar/login-interpreter-lemmas/Vela_session_policy_login_interpreter_lemmas.fst": "7a1c91604eebca6588714edd43164a1a33b7038e10bd20fb238c8a082d81fa20",
@@ -647,7 +647,7 @@
     {
       "boundary": "web-session drivers (POST /web-session/start, grant, token, DELETE /web-session/:id): start only inserts a pending row with no authority; a grant only from the extracted grant plan with an authenticated active approver of the owning account, a pending session and a matching 32-byte nonce, carrying the plan's mode, epoch and clamped TTL; a token only for a live granted session after an accepted web_token take, a valid verifier, a backoff reset and a first-writer token claim; a failed issuance before a token is released deletes exactly that claim and a retry may claim again, while a successful release keeps the claim, so at most one token is released per grant (U-25); a revoked-session sentinel keeps the claim and is never released; lockout and revocation only for the owning account; the concurrent composition is not yet proved; store/SQL atomicity and handler effect fidelity remain open",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/websession_driver.rs": "2f8150c508a5b22fb368fd03560ef216f61b9d6dffa00d100c26c44c522d6765",
+        "serverVELA/vela-session-policy/src/websession_driver.rs": "b43471d388b08726254620c05f0936d2981bcbf8f077318f98b9a04e169d1c3e",
         "serverVELA/vela-session-policy/verify-fstar-websession-driver.sh": "1e436717d4d692de3918e2f8ffa8e7ade287a9a3ffc4fdf72acff22fefd55e97",
         "serverVELA/vela-session-policy/proofs/fstar/extraction-websession-driver/Vela_session_policy.Websession_driver.fst": "7449eb5c9de943627a6f939a4e766e07ebcadf6064e65e44ed678bc2f1ff9608",
         "serverVELA/vela-session-policy/proofs/fstar/websession-driver-lemmas/Vela_session_policy_websession_driver_lemmas.fst": "2eba1a0286fa239038fa502b67371a5b5ec3abe8f652a38b907a41dd81dd5962"
@@ -656,7 +656,7 @@
     {
       "boundary": "web-session handler-to-driver interpreters: web_session/mod.rs expands websession_{start,grant,token,delete}_interpreter!, whose synchronous expansions are proved for every executor to call exactly the method for the driver's current effect with its argument, stop at the verdict within 3/3/8/3 turns and end in a state the per-request theorems cover; the executor methods' SQL/store I/O is proved separately by the F-1 session-executor gate (auth/session_conformance.rs), the await-only macro difference, the read-only GET handlers and response rendering remain open",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/websession_interpreter.rs": "4c7712b58bb04f7d432620c3517f78bc214d99d00372ae31733018a9527bfff0",
+        "serverVELA/vela-session-policy/src/websession_interpreter.rs": "484f122cb2a21a20ce7313386975e06670ea6072491040b1fd9108775616db95",
         "serverVELA/vela-session-policy/verify-fstar-websession-interpreter.sh": "2fa921447ac5db0e862233dbcd56573c6c675f373ab698f37682eb2e717eeb0e",
         "serverVELA/vela-server/src/web_session/mod.rs": "7ed2a3abb4d1c2477216aafb0e0e10711d7134c58fde967528d8a83a313cfb33",
         "serverVELA/vela-session-policy/proofs/fstar/websession-interpreter-lemmas/Vela_session_policy_websession_delete_interpreter_lemmas.fst": "5757827f4094a5a48d3246e324171f2005dddfab6f84934bd378d1e56f31f77c",

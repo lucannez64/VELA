@@ -44,11 +44,19 @@ use crate::{
     SessionPhase, TokenDecision, TokenPlan, WebTokenObservation,
 };
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
+#[cfg(verus_keep_ghost)]
+#[path = "websession_verus_proofs.rs"]
+pub mod verus_proofs;
+
 // ════════════════════════════════════════════════════════════════════════════
 // POST /web-session/start
 // ════════════════════════════════════════════════════════════════════════════
 
 /// Observation from the per-IP start limiter.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StartLimitObservation {
     Allowed,
@@ -56,6 +64,7 @@ pub enum StartLimitObservation {
 }
 
 /// Observation from the (pure, but message-preserving) request validation.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StartValidationObservation {
     Valid,
@@ -63,6 +72,7 @@ pub enum StartValidationObservation {
 }
 
 /// Observation from the one `INSERT ... status = 'pending'`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StartInsertObservation {
     Inserted,
@@ -70,6 +80,7 @@ pub enum StartInsertObservation {
 }
 
 /// Where a browser start is in its decision sequence.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StartStage {
     /// Apply the per-IP limiter.
@@ -83,6 +94,7 @@ pub enum StartStage {
 }
 
 /// One driver event for `POST /web-session/start`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StartEvent {
     LimitObserved(StartLimitObservation),
@@ -91,6 +103,7 @@ pub enum StartEvent {
 }
 
 /// Failure categories for a browser start.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StartFailure {
     /// The per-IP limiter refused the request.
@@ -102,6 +115,7 @@ pub enum StartFailure {
 }
 
 /// The effect the handler must perform next.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StartEffect {
     /// `web_session_start_by_ip`.
@@ -120,6 +134,7 @@ pub enum StartEffect {
 }
 
 /// Per-request start state.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StartDriver {
     pub stage: StartStage,
@@ -135,6 +150,7 @@ pub struct StartDriver {
     pub failed: bool,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StartTransition {
     pub driver: StartDriver,
@@ -144,6 +160,8 @@ pub struct StartTransition {
 /// State invariant: the pending insert happens only after the limiter and
 /// validation, and a response only after that insert. There is no state in
 /// which a start has granted, issued or revoked anything.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == start_state_is_sound(d))))]
 pub fn start_state_is_sound(d: StartDriver) -> bool {
     let limit = !d.limited_ok && !d.validated && !d.inserted && !d.responded && !d.failed;
     let validate = d.limited_ok && !d.validated && !d.inserted && !d.responded && !d.failed;
@@ -162,6 +180,8 @@ pub fn start_state_is_sound(d: StartDriver) -> bool {
 }
 
 /// Every emitted effect agrees with the state that produced it.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == start_effect_is_sound(d, effect))))]
 pub fn start_effect_is_sound(d: StartDriver, effect: StartEffect) -> bool {
     match effect {
         StartEffect::CheckRateLimit => {
@@ -199,14 +219,20 @@ pub fn start_effect_is_sound(d: StartDriver, effect: StartEffect) -> bool {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == start_transition(driver, effect))))]
 fn start_transition(driver: StartDriver, effect: StartEffect) -> StartTransition {
     StartTransition { driver, effect }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == start_idle(driver))))]
 fn start_idle(driver: StartDriver) -> StartTransition {
     start_transition(driver, StartEffect::Idle)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == start_terminal(driver, failure))))]
 fn start_terminal(driver: StartDriver, failure: StartFailure) -> StartTransition {
     start_transition(
         StartDriver {
@@ -218,6 +244,8 @@ fn start_terminal(driver: StartDriver, failure: StartFailure) -> StartTransition
     )
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == start_blank())))]
 fn start_blank() -> StartDriver {
     StartDriver {
         stage: StartStage::Limit,
@@ -235,10 +263,21 @@ fn start_blank() -> StartDriver {
     start_state_is_sound(result.driver)
         && start_effect_is_sound(result.driver, result.effect)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result => ensures(
+    result == begin_start()
+        && start_state_is_sound(result.driver)
+        && start_effect_is_sound(result.driver, result.effect)
+        && verus_proofs::start_effect_matches_stage(result.driver.stage, result.effect)
+        && !matches!(result.effect, StartEffect::Idle)
+        && verus_proofs::start_remaining_steps(result.driver) == 3
+)))]
 pub fn begin_start() -> StartTransition {
     start_transition(start_blank(), StartEffect::CheckRateLimit)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_start_limit(driver, observation))))]
 fn on_start_limit(driver: StartDriver, observation: StartLimitObservation) -> StartTransition {
     match observation {
         StartLimitObservation::Allowed => start_transition(
@@ -253,6 +292,8 @@ fn on_start_limit(driver: StartDriver, observation: StartLimitObservation) -> St
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_start_validated(driver, observation))))]
 fn on_start_validated(
     driver: StartDriver,
     observation: StartValidationObservation,
@@ -270,6 +311,8 @@ fn on_start_validated(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_start_inserted(driver, observation))))]
 fn on_start_inserted(
     driver: StartDriver,
     observation: StartInsertObservation,
@@ -294,6 +337,20 @@ fn on_start_inserted(
     start_effect_is_sound(result.driver, result.effect)
         && (!start_state_is_sound(driver) || start_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(start_state_is_sound(driver)),
+    ensures(
+        result == start_step(driver, event)
+            && start_state_is_sound(result.driver)
+            && start_effect_is_sound(result.driver, result.effect)
+            && verus_proofs::start_effect_matches_stage(result.driver.stage, result.effect)
+            && verus_proofs::start_remaining_steps(result.driver) <= verus_proofs::start_remaining_steps(driver)
+            && (!verus_proofs::start_event_matches_stage(driver.stage, event)
+                || (!matches!(result.effect, StartEffect::Idle)
+                    && verus_proofs::start_remaining_steps(result.driver) < verus_proofs::start_remaining_steps(driver)))
+    )
+))]
 pub fn start_step(driver: StartDriver, event: StartEvent) -> StartTransition {
     match event {
         StartEvent::LimitObserved(observation) => {
@@ -325,6 +382,7 @@ pub fn start_step(driver: StartDriver, event: StartEvent) -> StartTransition {
 // ════════════════════════════════════════════════════════════════════════════
 
 /// Actor facts established by the authenticated `DeviceSession` extractor.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GrantActorObservation {
     pub authenticated: bool,
@@ -333,6 +391,7 @@ pub struct GrantActorObservation {
 }
 
 /// Observation from mode/epoch/capsule validation.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GrantValidationObservation {
     Valid,
@@ -340,6 +399,7 @@ pub enum GrantValidationObservation {
 }
 
 /// Outcome of the session row lookup.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GrantLookupObservation {
     Absent,
@@ -348,6 +408,7 @@ pub enum GrantLookupObservation {
 }
 
 /// Outcome of the atomic grant `UPDATE`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GrantUpdateObservation {
     Updated,
@@ -358,6 +419,7 @@ pub enum GrantUpdateObservation {
 }
 
 /// The values the verified grant permit authorizes the handler to write.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GrantUpdate {
     pub mode: SessionMode,
@@ -366,6 +428,7 @@ pub struct GrantUpdate {
 }
 
 /// Where a grant is in its decision sequence.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GrantStage {
     Validate,
@@ -375,6 +438,7 @@ pub enum GrantStage {
 }
 
 /// One grant driver event.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GrantEvent {
     Validated(GrantValidationObservation),
@@ -384,6 +448,7 @@ pub enum GrantEvent {
 
 /// Failure categories, preserving the handler's historical status/message
 /// precedence.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GrantFailure {
     Unauthenticated,
@@ -407,6 +472,7 @@ pub enum GrantFailure {
 }
 
 /// The effect the handler must perform next.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GrantEffect {
     ValidateGrant,
@@ -420,6 +486,7 @@ pub enum GrantEffect {
 }
 
 /// Per-request grant state.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GrantDriver {
     pub stage: GrantStage,
@@ -442,12 +509,15 @@ pub struct GrantDriver {
     pub failed: bool,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GrantTransition {
     pub driver: GrantDriver,
     pub effect: GrantEffect,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == grant_blank(actor_active, requested_ttl))))]
 fn grant_blank(actor_active: bool, requested_ttl: Option<i64>) -> GrantDriver {
     GrantDriver {
         stage: GrantStage::Validate,
@@ -465,6 +535,8 @@ fn grant_blank(actor_active: bool, requested_ttl: Option<i64>) -> GrantDriver {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == grant_state_is_sound(d))))]
 pub fn grant_state_is_sound(d: GrantDriver) -> bool {
     let validate = d.actor_active
         && !d.request_valid
@@ -506,6 +578,8 @@ pub fn grant_state_is_sound(d: GrantDriver) -> bool {
         && (!d.plan_authorized || d.permit_epoch >= crate::INITIAL_EPOCH)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == grant_effect_is_sound(d, effect))))]
 pub fn grant_effect_is_sound(d: GrantDriver, effect: GrantEffect) -> bool {
     match effect {
         GrantEffect::ValidateGrant => {
@@ -556,6 +630,8 @@ pub fn grant_effect_is_sound(d: GrantDriver, effect: GrantEffect) -> bool {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == same_grant_mode(a, b))))]
 fn same_grant_mode(a: SessionMode, b: SessionMode) -> bool {
     matches!(
         (a, b),
@@ -564,14 +640,20 @@ fn same_grant_mode(a: SessionMode, b: SessionMode) -> bool {
     )
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == grant_transition(driver, effect))))]
 fn grant_transition(driver: GrantDriver, effect: GrantEffect) -> GrantTransition {
     GrantTransition { driver, effect }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == grant_idle(driver))))]
 fn grant_idle(driver: GrantDriver) -> GrantTransition {
     grant_transition(driver, GrantEffect::Idle)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == grant_terminal(driver, failure))))]
 fn grant_terminal(driver: GrantDriver, failure: GrantFailure) -> GrantTransition {
     grant_transition(
         GrantDriver {
@@ -589,6 +671,15 @@ fn grant_terminal(driver: GrantDriver, failure: GrantFailure) -> GrantTransition
     grant_state_is_sound(result.driver)
         && grant_effect_is_sound(result.driver, result.effect)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result => ensures(
+    result == begin_grant(actor, requested_ttl)
+        && grant_state_is_sound(result.driver)
+        && grant_effect_is_sound(result.driver, result.effect)
+        && verus_proofs::grant_effect_matches_stage(result.driver.stage, result.effect)
+        && !matches!(result.effect, GrantEffect::Idle)
+        && verus_proofs::grant_remaining_steps(result.driver) <= 3
+)))]
 pub fn begin_grant(actor: GrantActorObservation, requested_ttl: Option<i64>) -> GrantTransition {
     let actor_active = actor.authenticated && actor.device_active;
     if actor_active {
@@ -606,6 +697,8 @@ pub fn begin_grant(actor: GrantActorObservation, requested_ttl: Option<i64>) -> 
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_grant_validated(driver, observation))))]
 fn on_grant_validated(
     driver: GrantDriver,
     observation: GrantValidationObservation,
@@ -626,22 +719,24 @@ fn on_grant_validated(
 /// Classify a refused plan while preserving the original handler's precedence.
 /// The *decision* is the checked policy's; this only chooses the historical
 /// status/message for the refusal.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == grant_refusal(observation))))]
 fn grant_refusal(observation: GrantObservation) -> GrantFailure {
     if !matches!(observation.phase, SessionPhase::Pending) {
-        return GrantFailure::NotPending;
+        GrantFailure::NotPending
+    } else if !matches!(observation.approver_user, Some(u) if u == observation.authenticated_user) {
+        GrantFailure::CrossAccount
+    } else if observation.nonce_length != 32 || !observation.nonce_equal {
+        GrantFailure::NonceMismatch
+    } else if matches!(observation.mode, SessionMode::ReadWrite) && !observation.has_web_vk {
+        GrantFailure::MissingWebVk
+    } else {
+        GrantFailure::InconsistentFacts
     }
-    if observation.approver_user != Some(observation.authenticated_user) {
-        return GrantFailure::CrossAccount;
-    }
-    if observation.nonce_length != 32 || !observation.nonce_equal {
-        return GrantFailure::NonceMismatch;
-    }
-    if matches!(observation.mode, SessionMode::ReadWrite) && !observation.has_web_vk {
-        return GrantFailure::MissingWebVk;
-    }
-    GrantFailure::InconsistentFacts
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_grant_session(driver, observation))))]
 fn on_grant_session(
     driver: GrantDriver,
     observation: GrantLookupObservation,
@@ -673,6 +768,8 @@ fn on_grant_session(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_grant_updated(driver, observation))))]
 fn on_grant_updated(
     driver: GrantDriver,
     observation: GrantUpdateObservation,
@@ -698,6 +795,20 @@ fn on_grant_updated(
     grant_effect_is_sound(result.driver, result.effect)
         && (!grant_state_is_sound(driver) || grant_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(grant_state_is_sound(driver)),
+    ensures(
+        result == grant_step(driver, event)
+            && grant_state_is_sound(result.driver)
+            && grant_effect_is_sound(result.driver, result.effect)
+            && verus_proofs::grant_effect_matches_stage(result.driver.stage, result.effect)
+            && verus_proofs::grant_remaining_steps(result.driver) <= verus_proofs::grant_remaining_steps(driver)
+            && (!verus_proofs::grant_event_matches_stage(driver.stage, event)
+                || (!matches!(result.effect, GrantEffect::Idle)
+                    && verus_proofs::grant_remaining_steps(result.driver) < verus_proofs::grant_remaining_steps(driver)))
+    )
+))]
 pub fn grant_step(driver: GrantDriver, event: GrantEvent) -> GrantTransition {
     match event {
         GrantEvent::Validated(observation) => {
@@ -729,6 +840,7 @@ pub fn grant_step(driver: GrantDriver, event: GrantEvent) -> GrantTransition {
 // ════════════════════════════════════════════════════════════════════════════
 
 /// Observation from the two limiters and the exponential backoff precheck.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenLimitObservation {
     Allowed,
@@ -738,6 +850,7 @@ pub enum TokenLimitObservation {
 /// The session facts needed to decide an exchange. `now` is the clock reading
 /// taken after the success-side backoff reset, exactly where the handler used
 /// to read it.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TokenSessionObservation {
     pub phase: SessionPhase,
@@ -754,6 +867,7 @@ pub struct TokenSessionObservation {
 
 /// Outcome of the session lookup. `Malformed` is a decodable row whose
 /// `web_vk` field is not valid base64 (an internal error in the original).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenLookupObservation {
     Absent,
@@ -765,6 +879,7 @@ pub enum TokenLookupObservation {
 }
 
 /// Outcome of the atomic purpose-bound challenge take.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenChallengeObservation {
     Observed(crate::challenge::ChallengeConsumption),
@@ -772,6 +887,7 @@ pub enum TokenChallengeObservation {
 }
 
 /// Outcome of decoding the challenge and running the verifier.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenSignatureObservation {
     Valid,
@@ -783,6 +899,7 @@ pub enum TokenSignatureObservation {
 }
 
 /// Outcome of recording a failed proof.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenFailureRecordObservation {
     Recorded,
@@ -791,6 +908,7 @@ pub enum TokenFailureRecordObservation {
 
 /// Outcome of the success-side backoff reset, carrying the clock reading the
 /// issuance decision uses.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenResetObservation {
     Reset { now: i64 },
@@ -798,6 +916,7 @@ pub enum TokenResetObservation {
 }
 
 /// Outcome of the first-writer-wins token claim.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenClaimObservation {
     Claimed,
@@ -806,6 +925,7 @@ pub enum TokenClaimObservation {
 }
 
 /// Outcome of PASETO issuance.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenIssueObservation {
     Issued,
@@ -820,6 +940,7 @@ pub enum TokenIssueObservation {
 /// Outcome of releasing the one claim after a failed issuance. A failed
 /// release leaves the claim in place: the exchange fails closed and every
 /// retry keeps getting `AlreadyIssued`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenReleaseObservation {
     Released,
@@ -827,6 +948,7 @@ pub enum TokenReleaseObservation {
 }
 
 /// Where an exchange is in its decision sequence.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenStage {
     /// Per-IP, per-session and backoff prechecks.
@@ -852,6 +974,7 @@ pub enum TokenStage {
 }
 
 /// One token driver event.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenEvent {
     LimitsObserved(TokenLimitObservation),
@@ -867,6 +990,7 @@ pub enum TokenEvent {
 
 /// Failure categories, preserving the handler's historical status/message
 /// precedence.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenFailure {
     RateLimited,
@@ -898,6 +1022,7 @@ pub enum TokenFailure {
 }
 
 /// The effect the handler must perform next.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenEffect {
     CheckTokenLimits,
@@ -922,6 +1047,7 @@ pub enum TokenEffect {
 }
 
 /// Per-request token-exchange state.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TokenDriver {
     pub stage: TokenStage,
@@ -949,12 +1075,15 @@ pub struct TokenDriver {
     pub failed: bool,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TokenTransition {
     pub driver: TokenDriver,
     pub effect: TokenEffect,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == token_blank())))]
 fn token_blank() -> TokenDriver {
     TokenDriver {
         stage: TokenStage::Precheck,
@@ -980,6 +1109,8 @@ fn token_blank() -> TokenDriver {
 }
 
 /// The clean prefix through each stage: every later fact is still false.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == token_clean(d))))]
 fn token_clean(d: TokenDriver) -> bool {
     !d.challenge_consumed
         && !d.signature_valid
@@ -991,6 +1122,8 @@ fn token_clean(d: TokenDriver) -> bool {
         && !d.failed
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == token_state_is_sound(d))))]
 pub fn token_state_is_sound(d: TokenDriver) -> bool {
     let precheck = !d.limits_allowed
         && !d.session_loaded
@@ -1114,6 +1247,8 @@ pub fn token_state_is_sound(d: TokenDriver) -> bool {
 
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == token_effect_is_sound(d, effect))))]
 pub fn token_effect_is_sound(d: TokenDriver, effect: TokenEffect) -> bool {
     match effect {
         TokenEffect::CheckTokenLimits => {
@@ -1231,14 +1366,20 @@ pub fn token_effect_is_sound(d: TokenDriver, effect: TokenEffect) -> bool {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == token_transition(driver, effect))))]
 fn token_transition(driver: TokenDriver, effect: TokenEffect) -> TokenTransition {
     TokenTransition { driver, effect }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == token_idle(driver))))]
 fn token_idle(driver: TokenDriver) -> TokenTransition {
     token_transition(driver, TokenEffect::Idle)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == token_terminal(driver, failure))))]
 fn token_terminal(driver: TokenDriver, failure: TokenFailure) -> TokenTransition {
     token_transition(
         TokenDriver {
@@ -1255,10 +1396,21 @@ fn token_terminal(driver: TokenDriver, failure: TokenFailure) -> TokenTransition
     token_state_is_sound(result.driver)
         && token_effect_is_sound(result.driver, result.effect)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result => ensures(
+    result == begin_token()
+        && token_state_is_sound(result.driver)
+        && token_effect_is_sound(result.driver, result.effect)
+        && verus_proofs::token_effect_matches_stage(result.driver.stage, result.effect)
+        && !matches!(result.effect, TokenEffect::Idle)
+        && verus_proofs::token_remaining_steps(result.driver) == 8
+)))]
 pub fn begin_token() -> TokenTransition {
     token_transition(token_blank(), TokenEffect::CheckTokenLimits)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_token_limits(driver, observation))))]
 fn on_token_limits(
     driver: TokenDriver,
     observation: TokenLimitObservation,
@@ -1276,6 +1428,8 @@ fn on_token_limits(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_token_session(driver, observation))))]
 fn on_token_session(
     driver: TokenDriver,
     observation: TokenLookupObservation,
@@ -1331,7 +1485,10 @@ fn on_token_session(
                         approver_user: session.approver_user,
                         nonce_present: session.nonce_present,
                         key_epoch: session.key_epoch,
-                        hard_cap: session.expires_at.unwrap_or(0),
+                        hard_cap: match session.expires_at {
+                            Some(v) => v,
+                            None => 0,
+                        },
                         ..driver
                     },
                     TokenEffect::ConsumeWebTokenChallenge,
@@ -1341,6 +1498,8 @@ fn on_token_session(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_token_challenge(driver, observation))))]
 fn on_token_challenge(
     driver: TokenDriver,
     observation: TokenChallengeObservation,
@@ -1367,6 +1526,8 @@ fn on_token_challenge(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_token_signature(driver, observation))))]
 fn on_token_signature(
     driver: TokenDriver,
     observation: TokenSignatureObservation,
@@ -1393,6 +1554,8 @@ fn on_token_signature(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_token_failure_recorded(driver, observation))))]
 fn on_token_failure_recorded(
     driver: TokenDriver,
     observation: TokenFailureRecordObservation,
@@ -1407,6 +1570,8 @@ fn on_token_failure_recorded(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_token_reset(driver, observation))))]
 fn on_token_reset(driver: TokenDriver, observation: TokenResetObservation) -> TokenTransition {
     match observation {
         TokenResetObservation::Reset { now } => token_transition(
@@ -1424,6 +1589,8 @@ fn on_token_reset(driver: TokenDriver, observation: TokenResetObservation) -> To
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_token_claim(driver, observation))))]
 fn on_token_claim(driver: TokenDriver, observation: TokenClaimObservation) -> TokenTransition {
     match observation {
         TokenClaimObservation::Claimed => {
@@ -1436,37 +1603,38 @@ fn on_token_claim(driver: TokenDriver, observation: TokenClaimObservation) -> To
                 && driver.key_epoch >= crate::INITIAL_EPOCH
                 && driver.hard_cap > 0)
             {
-                return token_terminal(driver, TokenFailure::InconsistentFacts);
-            }
-            // Re-run the checked plan with the clock reading the reset
-            // observed. The decision is the policy's; the driver only supplies
-            // the grant, nonce, challenge and verifier facts.
-            let decision = plan_observed_web_token(
-                WebTokenObservation {
-                    phase: SessionPhase::Granted,
-                    mode: SessionMode::ReadWrite,
-                    granted_user: driver.granted_user,
-                    approver_user: driver.approver_user,
-                    nonce_present: driver.nonce_present,
-                    challenge_consumed: driver.challenge_consumed,
-                    signature_valid: driver.signature_valid,
-                },
-                driver.now,
-                driver.hard_cap,
-                driver.key_epoch,
-            );
-            match decision {
-                TokenDecision::Issue(plan) => token_transition(
-                    TokenDriver {
-                        stage: TokenStage::Issue,
-                        token_claimed: true,
-                        plan_authorized: true,
-                        ..driver
+                token_terminal(driver, TokenFailure::InconsistentFacts)
+            } else {
+                // Re-run the checked plan with the clock reading the reset
+                // observed. The decision is the policy's; the driver only supplies
+                // the grant, nonce, challenge and verifier facts.
+                let decision = plan_observed_web_token(
+                    WebTokenObservation {
+                        phase: SessionPhase::Granted,
+                        mode: SessionMode::ReadWrite,
+                        granted_user: driver.granted_user,
+                        approver_user: driver.approver_user,
+                        nonce_present: driver.nonce_present,
+                        challenge_consumed: driver.challenge_consumed,
+                        signature_valid: driver.signature_valid,
                     },
-                    TokenEffect::IssueToken(plan),
-                ),
-                TokenDecision::Reject => {
-                    token_terminal(driver, TokenFailure::InconsistentFacts)
+                    driver.now,
+                    driver.hard_cap,
+                    driver.key_epoch,
+                );
+                match decision {
+                    TokenDecision::Issue(plan) => token_transition(
+                        TokenDriver {
+                            stage: TokenStage::Issue,
+                            token_claimed: true,
+                            plan_authorized: true,
+                            ..driver
+                        },
+                        TokenEffect::IssueToken(plan),
+                    ),
+                    TokenDecision::Reject => {
+                        token_terminal(driver, TokenFailure::InconsistentFacts)
+                    }
                 }
             }
         }
@@ -1475,6 +1643,8 @@ fn on_token_claim(driver: TokenDriver, observation: TokenClaimObservation) -> To
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_token_issued(driver, observation))))]
 fn on_token_issued(driver: TokenDriver, observation: TokenIssueObservation) -> TokenTransition {
     match observation {
         TokenIssueObservation::Issued => token_transition(
@@ -1502,6 +1672,8 @@ fn on_token_issued(driver: TokenDriver, observation: TokenIssueObservation) -> T
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_token_released(driver, observation))))]
 fn on_token_released(
     driver: TokenDriver,
     observation: TokenReleaseObservation,
@@ -1523,6 +1695,20 @@ fn on_token_released(
     token_effect_is_sound(result.driver, result.effect)
         && (!token_state_is_sound(driver) || token_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(token_state_is_sound(driver)),
+    ensures(
+        result == token_step(driver, event)
+            && token_state_is_sound(result.driver)
+            && token_effect_is_sound(result.driver, result.effect)
+            && verus_proofs::token_effect_matches_stage(result.driver.stage, result.effect)
+            && verus_proofs::token_remaining_steps(result.driver) <= verus_proofs::token_remaining_steps(driver)
+            && (!verus_proofs::token_event_matches_stage(driver.stage, event)
+                || (!matches!(result.effect, TokenEffect::Idle)
+                    && verus_proofs::token_remaining_steps(result.driver) < verus_proofs::token_remaining_steps(driver)))
+    )
+))]
 pub fn token_step(driver: TokenDriver, event: TokenEvent) -> TokenTransition {
     match event {
         TokenEvent::LimitsObserved(observation) => {
@@ -1596,6 +1782,7 @@ pub fn token_step(driver: TokenDriver, event: TokenEvent) -> TokenTransition {
 // ════════════════════════════════════════════════════════════════════════════
 
 /// Actor facts established by the authenticated `DeviceSession` extractor.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DeleteActorObservation {
     pub authenticated: bool,
@@ -1604,6 +1791,7 @@ pub struct DeleteActorObservation {
 }
 
 /// The ownership fields of a session row.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DeleteSessionFacts {
     pub session_user: Option<u128>,
@@ -1611,6 +1799,7 @@ pub struct DeleteSessionFacts {
 }
 
 /// Outcome of the session lookup.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeleteLookupObservation {
     Absent,
@@ -1619,6 +1808,7 @@ pub enum DeleteLookupObservation {
 }
 
 /// Outcome of the `device:revoked:` sentinel write.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeleteSentinelObservation {
     Applied,
@@ -1626,6 +1816,7 @@ pub enum DeleteSentinelObservation {
 }
 
 /// Outcome of the `web_sessions` revocation `UPDATE`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeleteRecordObservation {
     Updated,
@@ -1633,6 +1824,7 @@ pub enum DeleteRecordObservation {
 }
 
 /// Where a session delete is in its decision sequence.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeleteStage {
     Observe,
@@ -1642,6 +1834,7 @@ pub enum DeleteStage {
 }
 
 /// One delete driver event.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeleteEvent {
     SessionObserved(DeleteLookupObservation),
@@ -1650,6 +1843,7 @@ pub enum DeleteEvent {
 }
 
 /// Failure categories.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeleteFailure {
     Unauthenticated,
@@ -1662,6 +1856,7 @@ pub enum DeleteFailure {
 }
 
 /// The effect the handler must perform next.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeleteEffect {
     LoadSession,
@@ -1675,6 +1870,7 @@ pub enum DeleteEffect {
 }
 
 /// Per-request delete state.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DeleteDriver {
     pub stage: DeleteStage,
@@ -1688,12 +1884,15 @@ pub struct DeleteDriver {
     pub failed: bool,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DeleteTransition {
     pub driver: DeleteDriver,
     pub effect: DeleteEffect,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == delete_blank(actor_active))))]
 fn delete_blank(actor_active: bool) -> DeleteDriver {
     DeleteDriver {
         stage: DeleteStage::Observe,
@@ -1707,6 +1906,8 @@ fn delete_blank(actor_active: bool) -> DeleteDriver {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == delete_state_is_sound(d))))]
 pub fn delete_state_is_sound(d: DeleteDriver) -> bool {
     let observe = d.actor_active
         && !d.owner_matches
@@ -1740,6 +1941,8 @@ pub fn delete_state_is_sound(d: DeleteDriver) -> bool {
         && (!d.failed || !d.responded)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == delete_effect_is_sound(d, effect))))]
 pub fn delete_effect_is_sound(d: DeleteDriver, effect: DeleteEffect) -> bool {
     match effect {
         DeleteEffect::LoadSession => {
@@ -1783,14 +1986,20 @@ pub fn delete_effect_is_sound(d: DeleteDriver, effect: DeleteEffect) -> bool {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == delete_transition(driver, effect))))]
 fn delete_transition(driver: DeleteDriver, effect: DeleteEffect) -> DeleteTransition {
     DeleteTransition { driver, effect }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == delete_idle(driver))))]
 fn delete_idle(driver: DeleteDriver) -> DeleteTransition {
     delete_transition(driver, DeleteEffect::Idle)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == delete_terminal(driver, failure))))]
 fn delete_terminal(driver: DeleteDriver, failure: DeleteFailure) -> DeleteTransition {
     delete_transition(
         DeleteDriver {
@@ -1809,6 +2018,15 @@ fn delete_terminal(driver: DeleteDriver, failure: DeleteFailure) -> DeleteTransi
     delete_state_is_sound(result.driver)
         && delete_effect_is_sound(result.driver, result.effect)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result => ensures(
+    result == begin_delete(actor)
+        && delete_state_is_sound(result.driver)
+        && delete_effect_is_sound(result.driver, result.effect)
+        && verus_proofs::delete_effect_matches_stage(result.driver.stage, result.effect)
+        && !matches!(result.effect, DeleteEffect::Idle)
+        && verus_proofs::delete_remaining_steps(result.driver) <= 3
+)))]
 pub fn begin_delete(actor: DeleteActorObservation) -> DeleteTransition {
     if actor.authenticated {
         delete_transition(
@@ -1830,6 +2048,8 @@ pub fn begin_delete(actor: DeleteActorObservation) -> DeleteTransition {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == delete_owner(facts))))]
 fn delete_owner(facts: DeleteSessionFacts) -> Option<u128> {
     match facts.session_user {
         Some(user) => Some(user),
@@ -1837,6 +2057,8 @@ fn delete_owner(facts: DeleteSessionFacts) -> Option<u128> {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_delete_session(driver, actor_user, observation))))]
 fn on_delete_session(
     driver: DeleteDriver,
     actor_user: u128,
@@ -1848,7 +2070,7 @@ fn on_delete_session(
             delete_terminal(driver, DeleteFailure::LookupStorage)
         }
         DeleteLookupObservation::Present(facts) => {
-            if delete_owner(facts) == Some(actor_user) {
+            if matches!(delete_owner(facts), Some(u) if u == actor_user) {
                 delete_transition(
                     DeleteDriver {
                         stage: DeleteStage::Lockout,
@@ -1864,6 +2086,8 @@ fn on_delete_session(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_delete_sentinel(driver, observation))))]
 fn on_delete_sentinel(
     driver: DeleteDriver,
     observation: DeleteSentinelObservation,
@@ -1883,6 +2107,8 @@ fn on_delete_sentinel(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == on_delete_record(driver, observation))))]
 fn on_delete_record(
     driver: DeleteDriver,
     observation: DeleteRecordObservation,
@@ -1907,6 +2133,20 @@ fn on_delete_record(
     delete_effect_is_sound(result.driver, result.effect)
         && (!delete_state_is_sound(driver) || delete_state_is_sound(result.driver))
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(result =>
+    requires(delete_state_is_sound(driver)),
+    ensures(
+        result == delete_step(driver, event)
+            && delete_state_is_sound(result.driver)
+            && delete_effect_is_sound(result.driver, result.effect)
+            && verus_proofs::delete_effect_matches_stage(result.driver.stage, result.effect)
+            && verus_proofs::delete_remaining_steps(result.driver) <= verus_proofs::delete_remaining_steps(driver)
+            && (!verus_proofs::delete_event_matches_stage(driver.stage, event)
+                || (!matches!(result.effect, DeleteEffect::Idle)
+                    && verus_proofs::delete_remaining_steps(result.driver) < verus_proofs::delete_remaining_steps(driver)))
+    )
+))]
 pub fn delete_step(driver: DeleteDriver, event: DeleteEvent) -> DeleteTransition {
     match event {
         DeleteEvent::SessionObserved(observation) => {

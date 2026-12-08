@@ -24,32 +24,51 @@ use crate::websession_driver::{
 };
 use crate::TokenPlan;
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
 // The four transition records share the field names `driver` and `effect`.
 // hax keeps the projections, and F* cannot infer a record type from a bare
 // `transition.effect` when several records declare that field, so the extracted
 // loops reach them through typed accessors. They are pure functions.
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.driver)))]
 pub fn start_driver_of(transition: StartTransition) -> StartDriver {
     transition.driver
 }
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.effect)))]
 pub fn start_effect_of(transition: StartTransition) -> StartEffect {
     transition.effect
 }
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.driver)))]
 pub fn grant_driver_of(transition: GrantTransition) -> GrantDriver {
     transition.driver
 }
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.effect)))]
 pub fn grant_effect_of(transition: GrantTransition) -> GrantEffect {
     transition.effect
 }
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.driver)))]
 pub fn token_driver_of(transition: TokenTransition) -> TokenDriver {
     transition.driver
 }
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.effect)))]
 pub fn token_effect_of(transition: TokenTransition) -> TokenEffect {
     transition.effect
 }
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.driver)))]
 pub fn delete_driver_of(transition: DeleteTransition) -> DeleteDriver {
     transition.driver
 }
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.effect)))]
 pub fn delete_effect_of(transition: DeleteTransition) -> DeleteEffect {
     transition.effect
 }
@@ -57,8 +76,11 @@ pub fn delete_effect_of(transition: DeleteTransition) -> DeleteEffect {
 // ── POST /web-session/start ────────────────────────────────────────────────
 
 /// The three effects a start can perform before its verdict.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const START_MAX_EFFECTS: usize = 3;
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == start_effect_is_terminal(effect))))]
 pub fn start_effect_is_terminal(effect: StartEffect) -> bool {
     matches!(
         effect,
@@ -68,6 +90,7 @@ pub fn start_effect_is_terminal(effect: StartEffect) -> bool {
 
 executor_trait! {
     /// The I/O behind each non-terminal start effect.
+    #[cfg_attr(verus_keep_ghost, verus_verify)]
     pub trait StartIo {
         fn check_rate_limit(&mut self) -> crate::websession_driver::StartLimitObservation;
         fn validate_start(&mut self) -> crate::websession_driver::StartValidationObservation;
@@ -88,7 +111,16 @@ macro_rules! websession_start_interpreter {
             start_driver_of as __driver, start_effect_of as __effect,
         };
         let mut transition = $crate::websession_driver::begin_start();
-        for _ in 0..$crate::websession_interpreter::START_MAX_EFFECTS {
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                $crate::websession_driver::start_state_is_sound(transition.driver),
+                $crate::websession_driver::start_effect_is_sound(transition.driver, transition.effect),
+                $crate::websession_driver::verus_proofs::start_effect_matches_stage(transition.driver.stage, transition.effect),
+                !matches!(transition.effect, __E::Idle),
+                $crate::websession_driver::verus_proofs::start_remaining_steps(transition.driver) + __i
+                    <= $crate::websession_interpreter::START_MAX_EFFECTS,
+        ))]
+        for __i in 0..$crate::websession_interpreter::START_MAX_EFFECTS {
             #[cfg(hax)]
             hax_lib::loop_invariant!(|_: usize| {
                 $crate::websession_driver::start_state_is_sound(__driver(transition))
@@ -115,6 +147,12 @@ macro_rules! websession_start_interpreter {
 }
 
 /// The synchronous expansion of [`websession_start_interpreter!`].
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    crate::websession_driver::start_state_is_sound(res.driver)
+        && crate::websession_driver::start_effect_is_sound(res.driver, res.effect)
+        && start_effect_is_terminal(res.effect)
+)))]
 pub fn run_start<Io: StartIo>(io: &mut Io) -> StartTransition {
     crate::websession_start_interpreter!(io)
 }
@@ -122,8 +160,11 @@ pub fn run_start<Io: StartIo>(io: &mut Io) -> StartTransition {
 // ── POST /web-session/:id/grant ────────────────────────────────────────────
 
 /// The three effects a grant can perform before its verdict.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const GRANT_MAX_EFFECTS: usize = 3;
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == grant_effect_is_terminal(effect))))]
 pub fn grant_effect_is_terminal(effect: GrantEffect) -> bool {
     matches!(
         effect,
@@ -133,6 +174,7 @@ pub fn grant_effect_is_terminal(effect: GrantEffect) -> bool {
 
 executor_trait! {
     /// The I/O behind each non-terminal grant effect.
+    #[cfg_attr(verus_keep_ghost, verus_verify)]
     pub trait GrantIo {
         fn validate_grant(&mut self) -> crate::websession_driver::GrantValidationObservation;
         fn grant_load_session(&mut self) -> crate::websession_driver::GrantLookupObservation;
@@ -153,7 +195,16 @@ macro_rules! websession_grant_interpreter {
             grant_driver_of as __driver, grant_effect_of as __effect,
         };
         let mut transition = $crate::websession_driver::begin_grant($actor, $ttl);
-        for _ in 0..$crate::websession_interpreter::GRANT_MAX_EFFECTS {
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                $crate::websession_driver::grant_state_is_sound(transition.driver),
+                $crate::websession_driver::grant_effect_is_sound(transition.driver, transition.effect),
+                $crate::websession_driver::verus_proofs::grant_effect_matches_stage(transition.driver.stage, transition.effect),
+                !matches!(transition.effect, __E::Idle),
+                $crate::websession_driver::verus_proofs::grant_remaining_steps(transition.driver) + __i
+                    <= $crate::websession_interpreter::GRANT_MAX_EFFECTS,
+        ))]
+        for __i in 0..$crate::websession_interpreter::GRANT_MAX_EFFECTS {
             #[cfg(hax)]
             hax_lib::loop_invariant!(|_: usize| {
                 $crate::websession_driver::grant_state_is_sound(__driver(transition))
@@ -180,6 +231,12 @@ macro_rules! websession_grant_interpreter {
 }
 
 /// The synchronous expansion of [`websession_grant_interpreter!`].
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    crate::websession_driver::grant_state_is_sound(res.driver)
+        && crate::websession_driver::grant_effect_is_sound(res.driver, res.effect)
+        && grant_effect_is_terminal(res.effect)
+)))]
 pub fn run_grant<Io: GrantIo>(
     io: &mut Io,
     actor: crate::websession_driver::GrantActorObservation,
@@ -191,8 +248,11 @@ pub fn run_grant<Io: GrantIo>(
 // ── POST /web-session/:id/token ────────────────────────────────────────────
 
 /// The eight effects an exchange can perform before its verdict.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const TOKEN_MAX_EFFECTS: usize = 8;
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == token_effect_is_terminal(effect))))]
 pub fn token_effect_is_terminal(effect: TokenEffect) -> bool {
     matches!(
         effect,
@@ -202,6 +262,7 @@ pub fn token_effect_is_terminal(effect: TokenEffect) -> bool {
 
 executor_trait! {
     /// The I/O behind each non-terminal token effect.
+    #[cfg_attr(verus_keep_ghost, verus_verify)]
     pub trait TokenIo {
         fn check_token_limits(&mut self) -> crate::websession_driver::TokenLimitObservation;
         fn token_load_session(&mut self) -> crate::websession_driver::TokenLookupObservation;
@@ -231,7 +292,16 @@ macro_rules! websession_token_interpreter {
             token_driver_of as __driver, token_effect_of as __effect,
         };
         let mut transition = $crate::websession_driver::begin_token();
-        for _ in 0..$crate::websession_interpreter::TOKEN_MAX_EFFECTS {
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                $crate::websession_driver::token_state_is_sound(transition.driver),
+                $crate::websession_driver::token_effect_is_sound(transition.driver, transition.effect),
+                $crate::websession_driver::verus_proofs::token_effect_matches_stage(transition.driver.stage, transition.effect),
+                !matches!(transition.effect, __E::Idle),
+                $crate::websession_driver::verus_proofs::token_remaining_steps(transition.driver) + __i
+                    <= $crate::websession_interpreter::TOKEN_MAX_EFFECTS,
+        ))]
+        for __i in 0..$crate::websession_interpreter::TOKEN_MAX_EFFECTS {
             #[cfg(hax)]
             hax_lib::loop_invariant!(|_: usize| {
                 $crate::websession_driver::token_state_is_sound(__driver(transition))
@@ -282,6 +352,12 @@ macro_rules! websession_token_interpreter {
 }
 
 /// The synchronous expansion of [`websession_token_interpreter!`].
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    crate::websession_driver::token_state_is_sound(res.driver)
+        && crate::websession_driver::token_effect_is_sound(res.driver, res.effect)
+        && token_effect_is_terminal(res.effect)
+)))]
 pub fn run_token<Io: TokenIo>(io: &mut Io) -> TokenTransition {
     crate::websession_token_interpreter!(io)
 }
@@ -289,8 +365,11 @@ pub fn run_token<Io: TokenIo>(io: &mut Io) -> TokenTransition {
 // ── DELETE /web-session/:id ────────────────────────────────────────────────
 
 /// The three effects a delete can perform before its verdict.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const DELETE_SESSION_MAX_EFFECTS: usize = 3;
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == delete_effect_is_terminal(effect))))]
 pub fn delete_effect_is_terminal(effect: DeleteEffect) -> bool {
     matches!(
         effect,
@@ -300,6 +379,7 @@ pub fn delete_effect_is_terminal(effect: DeleteEffect) -> bool {
 
 executor_trait! {
     /// The I/O behind each non-terminal delete effect.
+    #[cfg_attr(verus_keep_ghost, verus_verify)]
     pub trait DeleteSessionIo {
         fn delete_load_session(&mut self) -> crate::websession_driver::DeleteLookupObservation;
         fn lockout_session(&mut self) -> crate::websession_driver::DeleteSentinelObservation;
@@ -319,7 +399,16 @@ macro_rules! websession_delete_interpreter {
             delete_driver_of as __driver, delete_effect_of as __effect,
         };
         let mut transition = $crate::websession_driver::begin_delete($actor);
-        for _ in 0..$crate::websession_interpreter::DELETE_SESSION_MAX_EFFECTS {
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                $crate::websession_driver::delete_state_is_sound(transition.driver),
+                $crate::websession_driver::delete_effect_is_sound(transition.driver, transition.effect),
+                $crate::websession_driver::verus_proofs::delete_effect_matches_stage(transition.driver.stage, transition.effect),
+                !matches!(transition.effect, __E::Idle),
+                $crate::websession_driver::verus_proofs::delete_remaining_steps(transition.driver) + __i
+                    <= $crate::websession_interpreter::DELETE_SESSION_MAX_EFFECTS,
+        ))]
+        for __i in 0..$crate::websession_interpreter::DELETE_SESSION_MAX_EFFECTS {
             #[cfg(hax)]
             hax_lib::loop_invariant!(|_: usize| {
                 $crate::websession_driver::delete_state_is_sound(__driver(transition))
@@ -346,6 +435,12 @@ macro_rules! websession_delete_interpreter {
 }
 
 /// The synchronous expansion of [`websession_delete_interpreter!`].
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    crate::websession_driver::delete_state_is_sound(res.driver)
+        && crate::websession_driver::delete_effect_is_sound(res.driver, res.effect)
+        && delete_effect_is_terminal(res.effect)
+)))]
 pub fn run_delete<Io: DeleteSessionIo>(
     io: &mut Io,
     actor: crate::websession_driver::DeleteActorObservation,
