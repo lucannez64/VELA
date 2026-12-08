@@ -1014,10 +1014,16 @@ jobs:
           merge-multiple: true
           path: .
       - name: Audit extraction assumptions
+        env:
+          RUN_ALL: ${{ needs.pr-changes.outputs.run_all }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/refinement-logs"
-          python3 security/assurance/check-proof-boundary.py | tee "$RUNNER_TEMP/refinement-logs/proof-boundary.log"
+          args=()
+          if [ "$RUN_ALL" != "true" ]; then
+            args+=(--only-present)
+          fi
+          python3 security/assurance/check-proof-boundary.py "${args[@]}" | tee "$RUNNER_TEMP/refinement-logs/proof-boundary.log"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: refinement-logs-proof-boundary
@@ -1027,6 +1033,7 @@ jobs:
           name: assurance-refinement-logs
           pattern: refinement-logs-*
       - uses: actions/upload-artifact/merge@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: needs.refinement.result == 'success'
         with:
           name: assurance-refinement-extractions
           pattern: refinement-extractions-*
