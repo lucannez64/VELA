@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Reject extraction assumption drift; this is not a proof checker."""
+import argparse
 import json
 import re
 from pathlib import Path
@@ -27,13 +28,29 @@ def check_artifact(path, expected):
     return len(assumptions), count
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        '--only-present',
+        action='store_true',
+        help='Skip artifacts absent from disk (for PR runs where untouched refinement shards were skipped).',
+    )
+    args = parser.parse_args()
+
     boundary = json.loads((ROOT/'security/assurance/proof-boundary.json').read_text())
     totals = [0, 0]
+    checked = 0
+    skipped = 0
     for artifact in boundary['artifacts']:
-        assumptions, count = check_artifact(ROOT/artifact['artifact'], artifact)
+        path = ROOT / artifact['artifact']
+        if args.only_present and not path.exists():
+            skipped += 1
+            continue
+        assumptions, count = check_artifact(path, artifact)
         totals[0] += assumptions
         totals[1] += count
-    print(f'{len(boundary["artifacts"])} checked module artifacts: {totals[1]} selected postconditions, {totals[0]} explicitly reviewed assume val declarations.')
+        checked += 1
+    suffix = f' ({skipped} untouched skipped)' if skipped else ''
+    print(f'{checked} checked module artifacts{suffix}: {totals[1]} selected postconditions, {totals[0]} explicitly reviewed assume val declarations.')
     print('Imported libraries, the defined String/Vec models, extraction, solvers and the OS remain trusted; this static gate is not a proof.')
 
 if __name__ == '__main__':
