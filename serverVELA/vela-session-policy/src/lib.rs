@@ -26,11 +26,19 @@ pub mod store_model;
 pub mod websession_driver;
 pub mod websession_interpreter;
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const TOKEN_LIFETIME_SECS: i64 = 15 * 60;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const DEVICE_HARD_CAP_SECS: i64 = 8 * 60 * 60;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const RENEWAL_WINDOW_SECS: i64 = 5 * 60;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const INITIAL_EPOCH: i64 = 1;
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CapabilityScope {
     Device,
@@ -79,6 +87,7 @@ pub fn parse_scope_claim(claim: ScopeClaim) -> ScopeDecision {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SessionPhase {
     Pending,
@@ -87,12 +96,14 @@ pub enum SessionPhase {
     Expired,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SessionMode {
     ReadOnly,
     ReadWrite,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GrantFacts {
     pub phase: SessionPhase,
@@ -103,28 +114,37 @@ pub struct GrantFacts {
     pub declared_epoch: i64,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GrantPermit {
     mode: SessionMode,
     epoch: i64,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl GrantPermit {
+    #[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+    #[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == self.mode())))]
     pub const fn mode(self) -> SessionMode {
         self.mode
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+    #[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == self.epoch())))]
     pub const fn epoch(self) -> i64 {
         self.epoch
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GrantDecision {
     Grant(GrantPermit),
     Reject,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == grant_is_authorized(facts))))]
 pub fn grant_is_authorized(facts: GrantFacts) -> bool {
     matches!(facts.phase, SessionPhase::Pending)
         && facts.approver_matches
@@ -133,6 +153,8 @@ pub fn grant_is_authorized(facts: GrantFacts) -> bool {
         && (matches!(facts.mode, SessionMode::ReadOnly) || facts.has_web_vk)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == grant_decision_matches_spec(facts, decision))))]
 pub fn grant_decision_matches_spec(facts: GrantFacts, decision: GrantDecision) -> bool {
     match decision {
         GrantDecision::Grant(permit) => {
@@ -148,6 +170,11 @@ pub fn grant_decision_matches_spec(facts: GrantFacts, decision: GrantDecision) -
 #[cfg_attr(hax, hax_lib::ensures(|decision| {
     grant_decision_matches_spec(facts, decision)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(decision => ensures(
+    decision == plan_grant(facts)
+        && grant_decision_matches_spec(facts, decision)
+)))]
 pub fn plan_grant(facts: GrantFacts) -> GrantDecision {
     if grant_is_authorized(facts) {
         GrantDecision::Grant(GrantPermit {
@@ -159,6 +186,7 @@ pub fn plan_grant(facts: GrantFacts) -> GrantDecision {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WebTokenFacts {
     pub phase: SessionPhase,
@@ -172,6 +200,7 @@ pub struct WebTokenFacts {
 /// Decoded observations from the session row and authenticated grant request.
 /// UUID parsing, nonce comparison and row loading remain caller obligations;
 /// account equality and nonce-length enforcement are computed here.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GrantObservation {
     pub phase: SessionPhase,
@@ -184,6 +213,8 @@ pub struct GrantObservation {
     pub declared_epoch: i64,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == observed_approver_matches(expected, actual))))]
 fn observed_approver_matches(expected: Option<u128>, actual: u128) -> bool {
     match expected {
         Some(user) => user == actual,
@@ -191,6 +222,8 @@ fn observed_approver_matches(expected: Option<u128>, actual: u128) -> bool {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == observed_users_match(user, approver))))]
 fn observed_users_match(user: Option<u128>, approver: Option<u128>) -> bool {
     match (user, approver) {
         (Some(user), Some(approver)) => user == approver,
@@ -198,6 +231,8 @@ fn observed_users_match(user: Option<u128>, approver: Option<u128>) -> bool {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == grant_facts_match_observation(o, f))))]
 pub fn grant_facts_match_observation(o: GrantObservation, f: GrantFacts) -> bool {
     same_session_phase(f.phase, o.phase)
         && same_session_mode(f.mode, o.mode)
@@ -208,6 +243,11 @@ pub fn grant_facts_match_observation(o: GrantObservation, f: GrantFacts) -> bool
 }
 
 #[cfg_attr(hax, hax_lib::ensures(|facts| grant_facts_match_observation(observation, facts)))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(facts => ensures(
+    facts == grant_facts(observation)
+        && grant_facts_match_observation(observation, facts)
+)))]
 pub fn grant_facts(observation: GrantObservation) -> GrantFacts {
     GrantFacts {
         phase: observation.phase,
@@ -224,6 +264,7 @@ pub fn grant_facts(observation: GrantObservation) -> GrantFacts {
 
 /// Observations after the actual challenge take and signature verification.
 /// Absent accounts never establish a binding, including the (None, None) case.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WebTokenObservation {
     pub phase: SessionPhase,
@@ -235,6 +276,8 @@ pub struct WebTokenObservation {
     pub signature_valid: bool,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == web_facts_match_observation(o, f))))]
 pub fn web_facts_match_observation(o: WebTokenObservation, f: WebTokenFacts) -> bool {
     same_session_phase(f.phase, o.phase)
         && same_session_mode(f.mode, o.mode)
@@ -245,6 +288,11 @@ pub fn web_facts_match_observation(o: WebTokenObservation, f: WebTokenFacts) -> 
 }
 
 #[cfg_attr(hax, hax_lib::ensures(|facts| web_facts_match_observation(observation, facts)))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(facts => ensures(
+    facts == web_token_facts(observation)
+        && web_facts_match_observation(observation, facts)
+)))]
 pub fn web_token_facts(observation: WebTokenObservation) -> WebTokenFacts {
     WebTokenFacts {
         phase: observation.phase,
@@ -259,6 +307,11 @@ pub fn web_token_facts(observation: WebTokenObservation) -> WebTokenFacts {
 #[cfg_attr(hax, hax_lib::ensures(|decision| {
     grant_decision_matches_spec(grant_facts(observation), decision)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(decision => ensures(
+    decision == plan_observed_grant(observation)
+        && grant_decision_matches_spec(grant_facts(observation), decision)
+)))]
 pub fn plan_observed_grant(observation: GrantObservation) -> GrantDecision {
     plan_grant(grant_facts(observation))
 }
@@ -266,6 +319,11 @@ pub fn plan_observed_grant(observation: GrantObservation) -> GrantDecision {
 #[cfg_attr(hax, hax_lib::ensures(|decision| {
     web_decision_matches_spec(web_token_facts(observation), now, hard_cap, epoch, decision)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(decision => ensures(
+    decision == plan_observed_web_token(observation, now, hard_cap, epoch)
+        && web_decision_matches_spec(web_token_facts(observation), now, hard_cap, epoch, decision)
+)))]
 pub fn plan_observed_web_token(
     observation: WebTokenObservation,
     now: i64,
@@ -353,6 +411,7 @@ pub fn invalid_signature_observation_can_issue(
     )
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TokenClaims {
     pub scope: CapabilityScope,
@@ -363,6 +422,7 @@ pub struct TokenClaims {
 
 /// The only value the production signer accepts. Its fields are private so
 /// server code cannot bypass the verified constructors.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TokenPlan {
     scope: CapabilityScope,
@@ -371,23 +431,34 @@ pub struct TokenPlan {
     hard_cap: i64,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl TokenPlan {
+    #[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+    #[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == self.scope())))]
     pub const fn scope(self) -> CapabilityScope {
         self.scope
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+    #[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == self.key_epoch())))]
     pub const fn key_epoch(self) -> Option<i64> {
         self.key_epoch
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+    #[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == self.expires_at())))]
     pub const fn expires_at(self) -> i64 {
         self.expires_at
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+    #[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == self.hard_cap())))]
     pub const fn hard_cap(self) -> i64 {
         self.hard_cap
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+    #[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == self.claims())))]
     pub const fn claims(self) -> TokenClaims {
         TokenClaims {
             scope: self.scope,
@@ -398,12 +469,14 @@ impl TokenPlan {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenDecision {
     Issue(TokenPlan),
     Reject,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RenewalDecision {
     Renew(TokenPlan),
@@ -411,6 +484,8 @@ pub enum RenewalDecision {
     Reject,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == add_lifetime_without_overflow(now))))]
 fn add_lifetime_without_overflow(now: i64) -> i64 {
     if now > i64::MAX - TOKEN_LIFETIME_SECS {
         i64::MAX
@@ -419,6 +494,8 @@ fn add_lifetime_without_overflow(now: i64) -> i64 {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == add_device_cap_without_overflow(now))))]
 fn add_device_cap_without_overflow(now: i64) -> Option<i64> {
     if now > i64::MAX - DEVICE_HARD_CAP_SECS {
         None
@@ -427,6 +504,8 @@ fn add_device_cap_without_overflow(now: i64) -> Option<i64> {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == bounded_expiry(now, hard_cap))))]
 fn bounded_expiry(now: i64, hard_cap: i64) -> i64 {
     let normal_expiry = add_lifetime_without_overflow(now);
     if normal_expiry < hard_cap {
@@ -436,6 +515,8 @@ fn bounded_expiry(now: i64, hard_cap: i64) -> i64 {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == claims_shape_is_valid(claims))))]
 fn claims_shape_is_valid(claims: TokenClaims) -> bool {
     match claims.scope {
         CapabilityScope::Device => claims.key_epoch.is_none(),
@@ -448,6 +529,8 @@ fn claims_shape_is_valid(claims: TokenClaims) -> bool {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == token_plan_is_valid(plan, now))))]
 pub fn token_plan_is_valid(plan: TokenPlan, now: i64) -> bool {
     let claims = plan.claims();
     now >= 0
@@ -506,6 +589,8 @@ pub fn plan_device_token(now: i64, requested_hard_cap: Option<i64>) -> TokenDeci
     })
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == web_exchange_is_authorized(facts, now, hard_cap, epoch))))]
 pub fn web_exchange_is_authorized(
     facts: WebTokenFacts,
     now: i64,
@@ -523,6 +608,8 @@ pub fn web_exchange_is_authorized(
         && facts.signature_valid
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == web_decision_matches_spec(facts, now, hard_cap, epoch, decision))))]
 pub fn web_decision_matches_spec(
     facts: WebTokenFacts,
     now: i64,
@@ -535,7 +622,7 @@ pub fn web_decision_matches_spec(
             web_exchange_is_authorized(facts, now, hard_cap, epoch)
                 && token_plan_is_valid(plan, now)
                 && matches!(plan.scope, CapabilityScope::WebSession)
-                && plan.key_epoch == Some(epoch)
+                && matches!(plan.key_epoch, Some(e) if e == epoch)
                 && plan.hard_cap == hard_cap
                 && plan.expires_at == bounded_expiry(now, hard_cap)
         }
@@ -546,6 +633,11 @@ pub fn web_decision_matches_spec(
 #[cfg_attr(hax, hax_lib::ensures(|decision| {
     web_decision_matches_spec(facts, now, hard_cap, epoch, decision)
 }))]
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(decision => ensures(
+    decision == plan_web_session_token(facts, now, hard_cap, epoch)
+        && web_decision_matches_spec(facts, now, hard_cap, epoch, decision)
+)))]
 pub fn plan_web_session_token(
     facts: WebTokenFacts,
     now: i64,
@@ -553,14 +645,15 @@ pub fn plan_web_session_token(
     epoch: i64,
 ) -> TokenDecision {
     if !web_exchange_is_authorized(facts, now, hard_cap, epoch) {
-        return TokenDecision::Reject;
+        TokenDecision::Reject
+    } else {
+        TokenDecision::Issue(TokenPlan {
+            scope: CapabilityScope::WebSession,
+            key_epoch: Some(epoch),
+            expires_at: bounded_expiry(now, hard_cap),
+            hard_cap,
+        })
     }
-    TokenDecision::Issue(TokenPlan {
-        scope: CapabilityScope::WebSession,
-        key_epoch: Some(epoch),
-        expires_at: bounded_expiry(now, hard_cap),
-        hard_cap,
-    })
 }
 
 pub fn renewal_input_is_valid(claims: TokenClaims, now: i64) -> bool {
@@ -641,24 +734,34 @@ pub enum RouteDecision {
 
 // ── Web-session TTL and expiry (M25) ────────────────────────────────────────
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const DEFAULT_WEB_TTL_SECS: i64 = 30 * 60; // 30 minutes
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const MIN_WEB_TTL_SECS: i64 = 60;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const MAX_WEB_TTL_SECS: i64 = 24 * 60 * 60; // 24 hours
 
 /// Clamp a browser-requested TTL to [60 s, 24 h], defaulting to 30 min.
 /// Written with comparisons only (no min/max) so hax extracts a decision
 /// that F* discharges without i64 op encoding.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    res == clamp_web_ttl(requested)
+        && res >= MIN_WEB_TTL_SECS
+        && res <= MAX_WEB_TTL_SECS
+)))]
 pub fn clamp_web_ttl(requested: Option<i64>) -> i64 {
-    let requested = match requested {
-        None => return DEFAULT_WEB_TTL_SECS,
-        Some(r) => r,
-    };
-    if requested < MIN_WEB_TTL_SECS {
-        MIN_WEB_TTL_SECS
-    } else if requested > MAX_WEB_TTL_SECS {
-        MAX_WEB_TTL_SECS
-    } else {
-        requested
+    match requested {
+        None => DEFAULT_WEB_TTL_SECS,
+        Some(r) => {
+            if r < MIN_WEB_TTL_SECS {
+                MIN_WEB_TTL_SECS
+            } else if r > MAX_WEB_TTL_SECS {
+                MAX_WEB_TTL_SECS
+            } else {
+                r
+            }
+        }
     }
 }
 
@@ -941,6 +1044,8 @@ mod tests {
 
 // Structural comparisons keep the hax translation independent of opaque
 // derived PartialEq implementations. Normal Rust retains its derived Eq API.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == same_session_mode(a, b))))]
 fn same_session_mode(a: SessionMode, b: SessionMode) -> bool {
     matches!(
         (a, b),
@@ -985,6 +1090,8 @@ mod structural_equality_tests {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == same_session_phase(a, b))))]
 fn same_session_phase(a: SessionPhase, b: SessionPhase) -> bool {
     matches!(
         (a, b),

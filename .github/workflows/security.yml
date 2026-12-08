@@ -728,7 +728,6 @@ jobs:
           # vela-session-policy is split into its independent gate groups.
           - { name: vela-session-policy-deletion, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: deletion, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-account, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: account, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
-          - { name: vela-session-policy-websession, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: websession, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-session, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: session, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-core, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: core, fresh: true, ships: true, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-recovery-policy, dir: serverVELA/vela-recovery-policy, script: verify-fstar.sh, fresh: true, ships: true, deps: '' }
@@ -1021,6 +1020,7 @@ jobs:
           export PATH="$HOME/.local/share/verus/verus-x86-linux:$PATH"
           ./serverVELA/vela-session-policy/verify-verus-revocation.sh
           ./serverVELA/vela-session-policy/verify-verus-login.sh
+          ./serverVELA/vela-session-policy/verify-verus-websession.sh
 
   # Audits the selected postconditions and reviewed assumptions across every
   # crate, over the extractions the matrix jobs just regenerated and checked,
