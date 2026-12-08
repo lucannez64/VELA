@@ -48,28 +48,47 @@ use crate::websession_driver::{
     TokenIssueObservation, TokenReleaseObservation,
 };
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
+/// Verus proofs of the plans, classifiers and key builders below against the
+/// store model (F-1, O4).
+#[cfg(verus_keep_ghost)]
+#[path = "store_verus_proofs.rs"]
+pub mod verus_proofs;
+
 /// The remaining-lifetime TTL of a revoked JTI, in seconds
 /// (`rate_limit::TOKEN_MAX_LIFETIME_SECS`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const TOKEN_MAX_LIFETIME_SECS: u64 = 15 * 60;
 /// The ceiling of a granted web session, in seconds
 /// (`web_session::MAX_TTL_SECS`); a revoked session is locked out for it.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const WEB_SESSION_MAX_TTL_SECS: u64 = 24 * 60 * 60;
 /// The window of the per-(ip, device) failed-proof counter
 /// (`rate_limit::verify_fail_by_device`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const VERIFY_FAIL_WINDOW_SECS: u64 = 60;
 /// How many failed proofs that window allows.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const VERIFY_FAIL_LIMIT: u64 = 5;
 /// The TTL of a device's tracked-JTI set (`rate_limit::SESSION_HARD_CAP_SECS`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const JTI_SET_TTL_SECS: u64 = 8 * 60 * 60;
 /// 20 challenge issues per minute per IP (`rate_limit::challenge_by_ip`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const CHALLENGE_RATE_LIMIT: u64 = 20;
 /// The challenge limiter's fixed window (`rate_limit::WINDOW_SECS`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const CHALLENGE_RATE_WINDOW_SECS: u64 = 60;
 /// The lifetime of one issued challenge (`challenge::CHALLENGE_TTL_SECS`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const CHALLENGE_TTL_SECS: u64 = 60;
 /// 5 registrations per hour per IP (`account::RegisterIo`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const REGISTER_RATE_LIMIT: u64 = 5;
 /// The registration limiter's fixed window.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const REGISTER_RATE_WINDOW_SECS: u64 = 60 * 60;
 
 /// `prefix + id`: a store key with one identifier.
@@ -78,6 +97,8 @@ pub const REGISTER_RATE_WINDOW_SECS: u64 = 60 * 60;
 /// so hax extracts the bytes into F* instead of an opaque formatting call.
 /// Every caller's key is byte-for-byte what its `format!` produced; the
 /// `key_builders_match_format` test below pins that against `format!` itself.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r@ == prefix@ + id@)))]
 fn store_key(prefix: &str, id: &str) -> String {
     let mut key = String::new();
     key.push_str(prefix);
@@ -87,16 +108,21 @@ fn store_key(prefix: &str, id: &str) -> String {
 
 /// `prefix + scope + ":" + id`: the `(ip, device)` / `(ip, session)` keys.
 /// Only the final identifier is colon-free; `scope` (the IP) may be IPv6.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r@ == prefix@ + scope@ + seq![':'] + id@)))]
 fn store_key_scoped(prefix: &str, scope: &str, id: &str) -> String {
     let mut key = String::new();
     key.push_str(prefix);
     key.push_str(scope);
     key.push_str(":");
+    #[cfg(verus_keep_ghost)]
+    proof!{ reveal_strlit(":"); }
     key.push_str(id);
     key
 }
 
 /// One SQL statement an executor may run.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SqlStmt {
     /// `SELECT id FROM devices WHERE user_id = ?`
@@ -237,6 +263,7 @@ pub enum SqlStmt {
 }
 
 /// One store statement an executor may run.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StoreStmt {
     /// `set_ex(key, [value], ttl)`.
@@ -288,6 +315,7 @@ pub enum StoreStmt {
 }
 
 /// What one SQL statement returned.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WriteOutcome {
     /// It ran; the number of rows it changed (0 for the commit).
@@ -297,6 +325,7 @@ pub enum WriteOutcome {
 }
 
 /// What one store statement returned.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StoreOutcome {
     Applied,
@@ -304,6 +333,7 @@ pub enum StoreOutcome {
 }
 
 /// What one read statement returned: its first row, or an error.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ReadOutcome<R> {
     Row(Option<R>),
@@ -311,6 +341,7 @@ pub enum ReadOutcome<R> {
 }
 
 /// What an id scan returned: the ids of the matching rows, or an error.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum IdsOutcome {
     Ids(Vec<String>),
@@ -319,6 +350,7 @@ pub enum IdsOutcome {
 
 /// The cells of a `SelectDeviceById` row that the classifier reads:
 /// `user_id` and `revoked`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TargetRowView {
     pub user_id: Option<String>,
@@ -327,6 +359,7 @@ pub struct TargetRowView {
 
 /// What the atomic challenge take returned: the stored value it removed, or
 /// the `get_del` error.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TakeOutcome {
     Taken(Option<String>),
@@ -335,6 +368,7 @@ pub enum TakeOutcome {
 
 /// What a first-writer-wins insert (`set_ex_nx`) returned: it inserted, the
 /// key was already there, or the store failed.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NxOutcome {
     Inserted,
@@ -344,6 +378,7 @@ pub enum NxOutcome {
 
 /// What `Store::exists` returned: the key is present, absent, or the call
 /// failed.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ExistsOutcome {
     Present,
@@ -352,6 +387,7 @@ pub enum ExistsOutcome {
 }
 
 /// What `SELECT COUNT(*) FROM users` returned.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CountOutcome {
     Count(i64),
@@ -359,6 +395,7 @@ pub enum CountOutcome {
 }
 
 /// What the unrevoked-device lookup returned, after decoding.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeviceReadOutcome {
     /// One row with `revoked = 0`, decoded into a device.
@@ -375,6 +412,7 @@ pub enum DeviceReadOutcome {
 /// The cells of a `SelectWebSessionById` row: the whole row the web-session
 /// grant, token and delete handlers read. Text cells stay text, exactly as the
 /// database returned them; the handler decodes them as it always did.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SessionRowView {
     pub user_id: Option<String>,
@@ -391,6 +429,7 @@ pub struct SessionRowView {
 
 /// What the shared web-session lookup observed: the stored row, no row, or the
 /// query error.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SessionLookup {
     Row(SessionRowView),
@@ -399,6 +438,7 @@ pub enum SessionLookup {
 }
 
 /// One row of `GET /web-sessions`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SessionListRowView {
     pub id: String,
@@ -410,6 +450,7 @@ pub struct SessionListRowView {
 
 /// What the `GET /web-sessions` query observed. The SQL orders and bounds the
 /// result; the model states the exact set (order is presentation).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SessionsList {
     Rows(Vec<SessionListRowView>),
@@ -417,6 +458,7 @@ pub enum SessionsList {
 }
 
 /// What one cleanup statement removed.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 pub struct CleanupReport {
     pub revoked: u64,
@@ -427,6 +469,7 @@ pub struct CleanupReport {
 /// Whether a rate limiter let the request through. `Denied` covers both a
 /// spent budget and a live backoff window, which the handlers have always
 /// reported through the same error path.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LimitObservation {
     Allowed,
@@ -435,6 +478,7 @@ pub enum LimitObservation {
 
 /// What the one-shot capsule clear did: exactly one caller retracts the
 /// capsule, everyone else finds it already gone.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CapsuleClearObservation {
     Cleared,
@@ -443,6 +487,7 @@ pub enum CapsuleClearObservation {
 }
 
 /// The cells of a `SelectSessionKeys` row.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SessionKeysView {
     pub ephemeral_pk: Option<String>,
@@ -451,6 +496,7 @@ pub struct SessionKeysView {
 }
 
 /// What the approver's key fetch observed.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SessionKeysLookup {
     Row(SessionKeysView),
@@ -462,6 +508,8 @@ pub enum SessionKeysLookup {
 
 /// `LogoutJtiIo::revoke_jti`: the caller's JTI marker, with the token
 /// lifetime's TTL.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_logout_s(jti@))))]
 pub fn plan_logout(jti: String) -> Vec<StoreStmt> {
     vec![StoreStmt::SetEx {
         key: store_key("jti:revoked:", jti.as_str()),
@@ -472,6 +520,8 @@ pub fn plan_logout(jti: String) -> Vec<StoreStmt> {
 
 /// One `device:revoked:` sentinel: a revoked device (or web session) is
 /// rejected by the middleware for the whole token lifetime.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_sentinel_s(device@, ttl))))]
 pub fn plan_sentinel(device: String, ttl: u64) -> Vec<StoreStmt> {
     vec![StoreStmt::SetEx {
         key: store_key("device:revoked:", device.as_str()),
@@ -482,6 +532,8 @@ pub fn plan_sentinel(device: String, ttl: u64) -> Vec<StoreStmt> {
 
 /// `RevokeDeviceIo::lockout_device`: revoke every tracked JTI, then — only if
 /// that succeeded — write the sentinel.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_lockout_device_s(device@))))]
 pub fn plan_lockout_device(device: String) -> Vec<StoreStmt> {
     vec![
         StoreStmt::RevokeJtis {
@@ -497,6 +549,8 @@ pub fn plan_lockout_device(device: String) -> Vec<StoreStmt> {
 
 /// `DeleteAccountIo::lockout_web_sessions`, per session: the sentinel first,
 /// then every tracked JTI (the historical order).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_lockout_web_session_s(session@))))]
 pub fn plan_lockout_web_session(session: String) -> Vec<StoreStmt> {
     vec![
         StoreStmt::SetEx {
@@ -511,16 +565,22 @@ pub fn plan_lockout_web_session(session: String) -> Vec<StoreStmt> {
 }
 
 /// `DeleteAccountIo::scan_devices`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::SelectDeviceIdsByUser { user: user@ })))]
 pub fn plan_scan_devices(user: String) -> SqlStmt {
     SqlStmt::SelectDeviceIdsByUser { user }
 }
 
 /// `DeleteAccountIo::scan_web_sessions`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::SelectWebSessionIdsByUser { user: user@ })))]
 pub fn plan_scan_web_sessions(user: String) -> SqlStmt {
     SqlStmt::SelectWebSessionIdsByUser { user }
 }
 
 /// `DeleteAccountIo::delete_table`, in the driver's historical order.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::plan_delete_table_s(user@, table))))]
 pub fn plan_delete_table(user: String, table: DeletionTable) -> SqlStmt {
     match table {
         DeletionTable::WebSessions => SqlStmt::DeleteWebSessionsByUser { user },
@@ -534,21 +594,29 @@ pub fn plan_delete_table(user: String, table: DeletionTable) -> SqlStmt {
 }
 
 /// `DeleteAccountIo::delete_users`: the account-existence signal.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::DeleteUserById { user: user@ })))]
 pub fn plan_delete_users(user: String) -> SqlStmt {
     SqlStmt::DeleteUserById { user }
 }
 
 /// `DeleteAccountIo::commit`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::Commit)))]
 pub fn plan_commit() -> SqlStmt {
     SqlStmt::Commit
 }
 
 /// `RevokeDeviceIo::lookup_target`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::SelectDeviceById { device_id: device_id@ })))]
 pub fn plan_target_lookup(device_id: String) -> SqlStmt {
     SqlStmt::SelectDeviceById { device_id }
 }
 
 /// `RevokeDeviceIo::record_revocation`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::RevokeDeviceRecord { now: now@, revoked_by: revoked_by@, device_id: device_id@ })))]
 pub fn plan_revoke_record(device_id: String, now: String, revoked_by: String) -> SqlStmt {
     SqlStmt::RevokeDeviceRecord {
         now,
@@ -558,12 +626,16 @@ pub fn plan_revoke_record(device_id: String, now: String, revoked_by: String) ->
 }
 
 /// `revoke_web_sessions_approved_by`: read the sessions the device approved.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::SelectWebSessionIdsApprovedBy { device_id: device_id@, user: user@ })))]
 pub fn plan_cascade_read(device_id: String, user: String) -> SqlStmt {
     SqlStmt::SelectWebSessionIdsApprovedBy { device_id, user }
 }
 
 /// `revoke_web_sessions_approved_by`: mark the approved sessions revoked and
 /// drop their capsules.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::RevokeWebSessionsApprovedBy { device_id: device_id@, user: user@ })))]
 pub fn plan_cascade_update(device_id: String, user: String) -> SqlStmt {
     SqlStmt::RevokeWebSessionsApprovedBy { device_id, user }
 }
@@ -578,6 +650,8 @@ pub fn challenge_tag_text(purpose: crate::challenge::ChallengePurpose) -> String
 }
 
 /// `VerifyIo::consume_challenge`: remove the one challenge key.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_take_challenge_s(challenge@))))]
 pub fn plan_take_challenge(challenge: String) -> Vec<StoreStmt> {
     vec![StoreStmt::Take {
         key: store_key("challenge:", challenge.as_str()),
@@ -585,12 +659,16 @@ pub fn plan_take_challenge(challenge: String) -> Vec<StoreStmt> {
 }
 
 /// `VerifyIo::observe_device`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::SelectUnrevokedDeviceById { device_id: device_id@ })))]
 pub fn plan_login_device(device_id: String) -> SqlStmt {
     SqlStmt::SelectUnrevokedDeviceById { device_id }
 }
 
 /// `VerifyIo::record_verification_failure`: the log-only exponential-backoff
 /// record for the request's `(ip, device)` scope.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_backoff_record_s(ip@, device@))))]
 pub fn plan_backoff_record(ip: String, device: String) -> Vec<StoreStmt> {
     vec![StoreStmt::BackoffFailure {
         streak: store_key_scoped("rl:streak:verify:", ip.as_str(), device.as_str()),
@@ -600,6 +678,8 @@ pub fn plan_backoff_record(ip: String, device: String) -> Vec<StoreStmt> {
 
 /// `VerifyIo::record_verification_failure`: the request-level failed-proof
 /// counter, whose refusal is the only failure the driver propagates.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_failure_counter_s(ip@, device@))))]
 pub fn plan_failure_counter(ip: String, device: String) -> Vec<StoreStmt> {
     vec![StoreStmt::Incr {
         key: store_key_scoped("rl:verify:fail:dev:", ip.as_str(), device.as_str()),
@@ -609,6 +689,8 @@ pub fn plan_failure_counter(ip: String, device: String) -> Vec<StoreStmt> {
 }
 
 /// `VerifyIo::reset_backoff`: drop the success streak and backoff marker.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_reset_login_streak_s(ip@, device@))))]
 pub fn plan_reset_login_streak(ip: String, device: String) -> Vec<StoreStmt> {
     vec![StoreStmt::ResetBackoff {
         streak: store_key_scoped("rl:streak:verify:", ip.as_str(), device.as_str()),
@@ -618,6 +700,8 @@ pub fn plan_reset_login_streak(ip: String, device: String) -> Vec<StoreStmt> {
 
 /// `VerifyIo::reset_backoff`: the historical best-effort `last_active` stamp,
 /// with the device's own name and type when the request did not rename it.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::plan_login_last_active_s(device_id@, now@, verus_proofs::opt_v(name), verus_proofs::opt_v(kind)))))]
 pub fn plan_login_last_active(
     device_id: String,
     now: String,
@@ -636,6 +720,8 @@ pub fn plan_login_last_active(
 }
 
 /// `VerifyIo::track_token`: register the issued JTI against the device.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_track_jti_s(device@, jti@))))]
 pub fn plan_track_jti(device: String, jti: String) -> Vec<StoreStmt> {
     vec![StoreStmt::AddMember {
         key: store_key("device:jtis:", device.as_str()),
@@ -647,6 +733,8 @@ pub fn plan_track_jti(device: String, jti: String) -> Vec<StoreStmt> {
 // ── Registration and challenge ─────────────────────────────────────────────
 
 /// `ChallengeIssueIo::check_rate_limit`: the per-IP fixed window.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_challenge_rate_limit_s(ip@))))]
 pub fn plan_challenge_rate_limit(ip: String) -> Vec<StoreStmt> {
     vec![StoreStmt::Incr {
         key: store_key("rl:challenge:ip:", ip.as_str()),
@@ -657,6 +745,8 @@ pub fn plan_challenge_rate_limit(ip: String) -> Vec<StoreStmt> {
 
 /// `ChallengeIssueIo::store_nonce`: one purpose tag under the fresh nonce's
 /// key, first writer wins.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_store_nonce_s(challenge@, tag@))))]
 pub fn plan_store_nonce(challenge: String, tag: String) -> Vec<StoreStmt> {
     vec![StoreStmt::SetExNx {
         key: store_key("challenge:", challenge.as_str()),
@@ -666,6 +756,8 @@ pub fn plan_store_nonce(challenge: String, tag: String) -> Vec<StoreStmt> {
 }
 
 /// `RegisterIo::check_rate_limit`: the per-IP fixed window.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_registration_rate_limit_s(ip@))))]
 pub fn plan_registration_rate_limit(ip: String) -> Vec<StoreStmt> {
     vec![StoreStmt::Incr {
         key: store_key("rl:register:ip:", ip.as_str()),
@@ -675,11 +767,15 @@ pub fn plan_registration_rate_limit(ip: String) -> Vec<StoreStmt> {
 }
 
 /// `RegisterIo::check_account_budget`: the account-count query.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::CountUsers)))]
 pub fn plan_account_count() -> SqlStmt {
     SqlStmt::CountUsers
 }
 
 /// `RegisterIo::insert_account`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::InsertUser { user: user@, now: now@, share_ek: share_ek@, share_ek_since: share_ek_since@ })))]
 pub fn plan_insert_account(
     user: String,
     now: String,
@@ -695,6 +791,8 @@ pub fn plan_insert_account(
 }
 
 /// `RegisterIo::insert_device`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::InsertDevice { device: device@, user: user@, name: name@, kind: kind@, now: now@, ek: ek@, vk: vk@ })))]
 pub fn plan_insert_device(
     device: String,
     user: String,
@@ -719,6 +817,8 @@ pub fn plan_insert_device(
 
 /// `StartIo::insert_pending`: the one pending `web_sessions` row, with the
 /// account the browser committed to and `user_id`/grant fields still NULL.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::InsertPendingSession { session: session@, approver: approver@, poll_secret_hash: poll_secret_hash@, ephemeral_pk: ephemeral_pk@, web_vk: web_vk@, link_nonce: link_nonce@, now: now@, now_secs })))]
 pub fn plan_insert_pending(
     session: String,
     approver: String,
@@ -745,6 +845,8 @@ pub fn plan_insert_pending(
 /// grant only while the session is still pending for this approver, the
 /// account is not mid-rekey at the declared epoch, and the approving device is
 /// stored, owned by the account and unrevoked.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::GrantWebSession { session: session@, user: user@, device: device@, mode: mode@, capsule: capsule@, expires_at: expires_at@, epoch, expires_secs })))]
 pub fn plan_grant_update(
     session: String,
     user: String,
@@ -768,32 +870,44 @@ pub fn plan_grant_update(
 }
 
 /// `DeleteSessionIo::record_revocation`: the audit row.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::RevokeSessionById { session: session@ })))]
 pub fn plan_revoke_session(session: String) -> SqlStmt {
     SqlStmt::RevokeSessionById { session }
 }
 
 /// The shared web-session lookup behind `GrantIo`, `TokenIo` and
 /// `DeleteSessionIo` (`load_session`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::SelectWebSessionById { session: session@ })))]
 pub fn plan_load_session(session: String) -> SqlStmt {
     SqlStmt::SelectWebSessionById { session }
 }
 
 /// `get_sessions_list`: the account's granted sessions.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::SelectGrantedSessionsByUser { user: user@ })))]
 pub fn plan_sessions_list(user: String) -> SqlStmt {
     SqlStmt::SelectGrantedSessionsByUser { user }
 }
 
 /// `cleanup_task`'s first delete.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::DeleteRevokedWebSessions)))]
 pub fn plan_cleanup_revoked() -> SqlStmt {
     SqlStmt::DeleteRevokedWebSessions
 }
 
 /// `cleanup_task`'s second delete.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::DeleteExpiredWebSessions { now: now@, now_secs })))]
 pub fn plan_cleanup_expired(now: String, now_secs: u64) -> SqlStmt {
     SqlStmt::DeleteExpiredWebSessions { now, now_secs }
 }
 
 /// `cleanup_task`'s third delete.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::DeleteStalePendingWebSessions { cutoff: pending_cutoff@, cutoff_secs: pending_cutoff_secs })))]
 pub fn plan_cleanup_pending(pending_cutoff: String, pending_cutoff_secs: u64) -> SqlStmt {
     SqlStmt::DeleteStalePendingWebSessions {
         cutoff: pending_cutoff,
@@ -803,6 +917,8 @@ pub fn plan_cleanup_pending(pending_cutoff: String, pending_cutoff_secs: u64) ->
 
 /// `post_verify`'s per-IP request limiter and then its `(ip, device)` backoff
 /// precheck, in the historical order.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_login_limits_s(ip@, device@))))]
 pub fn plan_login_limits(ip: String, device: String) -> Vec<StoreStmt> {
     vec![
         StoreStmt::Incr {
@@ -817,6 +933,8 @@ pub fn plan_login_limits(ip: String, device: String) -> Vec<StoreStmt> {
 }
 
 /// `StartIo::check_rate_limit`: 30 starts/hour per IP.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_start_limit_s(ip@))))]
 pub fn plan_start_limit(ip: String) -> Vec<StoreStmt> {
     vec![StoreStmt::Incr {
         key: store_key("rl:websession:start:ip:", ip.as_str()),
@@ -828,6 +946,8 @@ pub fn plan_start_limit(ip: String) -> Vec<StoreStmt> {
 /// `TokenIo::check_token_limits`: the per-(ip, session) budget, then the
 /// per-session backstop, then the `(ip, session)` backoff precheck, in the
 /// historical order.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_token_limits_s(ip@, session@))))]
 pub fn plan_token_limits(ip: String, session: String) -> Vec<StoreStmt> {
     vec![
         StoreStmt::Incr {
@@ -848,6 +968,8 @@ pub fn plan_token_limits(ip: String, session: String) -> Vec<StoreStmt> {
 
 /// `TokenIo::record_token_failure`: the log-only backoff record on the
 /// `(ip, session)` scope.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_token_backoff_record_s(ip@, session@))))]
 pub fn plan_token_backoff_record(ip: String, session: String) -> Vec<StoreStmt> {
     vec![StoreStmt::BackoffFailure {
         streak: store_key_scoped("rl:streak:websession:token:", ip.as_str(), session.as_str()),
@@ -856,6 +978,8 @@ pub fn plan_token_backoff_record(ip: String, session: String) -> Vec<StoreStmt> 
 }
 
 /// `TokenIo::reset_token_backoff`: drop the success streak and backoff marker.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_token_backoff_reset_s(ip@, session@))))]
 pub fn plan_token_backoff_reset(ip: String, session: String) -> Vec<StoreStmt> {
     vec![StoreStmt::ResetBackoff {
         streak: store_key_scoped("rl:streak:websession:token:", ip.as_str(), session.as_str()),
@@ -864,6 +988,8 @@ pub fn plan_token_backoff_reset(ip: String, session: String) -> Vec<StoreStmt> {
 }
 
 /// `get_session`'s per-IP poll limiter: 120 polls/min per IP.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_poll_limit_s(ip@))))]
 pub fn plan_poll_limit(ip: String) -> Vec<StoreStmt> {
     vec![StoreStmt::Incr {
         key: store_key("rl:websession:poll:ip:", ip.as_str()),
@@ -873,6 +999,8 @@ pub fn plan_poll_limit(ip: String) -> Vec<StoreStmt> {
 }
 
 /// `get_keys`'s per-user key-fetch limiter: 60/min.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_keys_limit_s(user@))))]
 pub fn plan_keys_limit(user: String) -> Vec<StoreStmt> {
     vec![StoreStmt::Incr {
         key: store_key("rl:websession:keys:user:", user.as_str()),
@@ -882,18 +1010,24 @@ pub fn plan_keys_limit(user: String) -> Vec<StoreStmt> {
 }
 
 /// `get_session`'s one-shot capsule delivery: clear only a non-NULL capsule.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::ClearSessionCapsule { session: session@ })))]
 pub fn plan_capsule_clear(session: String) -> SqlStmt {
     SqlStmt::ClearSessionCapsule { session }
 }
 
 /// `get_keys`: the approver's lookup, scoped to the account the browser
 /// committed to at `start`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::qv(r) == verus_proofs::SSql::SelectSessionKeys { session: session@, user: user@ })))]
 pub fn plan_session_keys(session: String, user: String) -> SqlStmt {
     SqlStmt::SelectSessionKeys { session, user }
 }
 
 /// `TokenIo::claim_token`: the one `web_session:token_issued:` marker, first
 /// writer wins for the session's whole token ceiling.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_token_claim_s(session@))))]
 pub fn plan_token_claim(session: String) -> Vec<StoreStmt> {
     vec![StoreStmt::SetExNxByte {
         key: store_key("web_session:token_issued:", session.as_str()),
@@ -904,6 +1038,8 @@ pub fn plan_token_claim(session: String) -> Vec<StoreStmt> {
 
 /// `TokenIo::issue_token`: the issue-time lockout re-check. It reads the
 /// sentinel the delete handler and the revocation cascade write.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_token_sentinel_s(session@))))]
 pub fn plan_token_sentinel(session: String) -> Vec<StoreStmt> {
     vec![StoreStmt::Exists {
         key: store_key("device:revoked:", session.as_str()),
@@ -913,6 +1049,8 @@ pub fn plan_token_sentinel(session: String) -> Vec<StoreStmt> {
 /// `TokenIo::release_token`: give the one claim back after issuance failed
 /// before a token was handed to the caller. It deletes exactly the claim key
 /// `plan_token_claim` writes, so a retry can claim again.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::plan_v(r@) =~= verus_proofs::plan_token_release_s(session@))))]
 pub fn plan_token_release(session: String) -> Vec<StoreStmt> {
     vec![StoreStmt::Delete {
         key: store_key("web_session:token_issued:", session.as_str()),
@@ -922,6 +1060,8 @@ pub fn plan_token_release(session: String) -> Vec<StoreStmt> {
 // ── Classification ─────────────────────────────────────────────────────────
 
 /// The logout marker: it was written exactly when its one statement ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_logout_s(outcomes@))))]
 pub fn classify_logout(outcomes: &[StoreOutcome]) -> LogoutObservation {
     if outcomes.len() == 1 {
         match outcomes[0] {
@@ -935,6 +1075,8 @@ pub fn classify_logout(outcomes: &[StoreOutcome]) -> LogoutObservation {
 
 /// The device lockout: both statements ran. A `Failed` outcome means the
 /// sentinel was not written (the JTI enumeration failed first).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_lockout_device_s(outcomes@))))]
 pub fn classify_lockout_device(
     outcomes: &[StoreOutcome],
 ) -> crate::revocation_driver::LockoutObservation {
@@ -951,6 +1093,8 @@ pub fn classify_lockout_device(
 }
 
 /// A row scan: it returned rows exactly when its one query ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_scan_s(*outcome))))]
 pub fn classify_scan(outcome: &IdsOutcome) -> ScanObservation {
     match outcome {
         IdsOutcome::Ids(_) => ScanObservation::Rows,
@@ -961,11 +1105,15 @@ pub fn classify_scan(outcome: &IdsOutcome) -> ScanObservation {
 /// A batch lockout whose failures the deletion handler ignores: it always
 /// reports `Applied`, exactly as before (the observation carries no claim
 /// about the store).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == LockoutObservation::Applied)))]
 pub fn classify_lockout_ignored(_outcomes: &[StoreOutcome]) -> LockoutObservation {
     LockoutObservation::Applied
 }
 
 /// Opening the transaction.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_transaction_s(*outcome))))]
 pub fn classify_transaction(outcome: &WriteOutcome) -> TransactionObservation {
     match outcome {
         WriteOutcome::Applied(_) => TransactionObservation::Begun,
@@ -974,6 +1122,8 @@ pub fn classify_transaction(outcome: &WriteOutcome) -> TransactionObservation {
 }
 
 /// One table delete.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_table_delete_s(*outcome))))]
 pub fn classify_table_delete(outcome: &WriteOutcome) -> TableDeleteObservation {
     match outcome {
         WriteOutcome::Applied(_) => TableDeleteObservation::Deleted,
@@ -982,6 +1132,8 @@ pub fn classify_table_delete(outcome: &WriteOutcome) -> TableDeleteObservation {
 }
 
 /// The `users` delete: zero rows is the account-absence signal.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_users_delete_s(*outcome))))]
 pub fn classify_users_delete(outcome: &WriteOutcome) -> UsersDeleteObservation {
     match outcome {
         WriteOutcome::Applied(0) => UsersDeleteObservation::Absent,
@@ -991,6 +1143,8 @@ pub fn classify_users_delete(outcome: &WriteOutcome) -> UsersDeleteObservation {
 }
 
 /// The commit.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_commit_s(*outcome))))]
 pub fn classify_commit(outcome: &WriteOutcome) -> CommitObservation {
     match outcome {
         WriteOutcome::Applied(_) => CommitObservation::Committed,
@@ -1001,6 +1155,8 @@ pub fn classify_commit(outcome: &WriteOutcome) -> CommitObservation {
 /// The target device row as the revocation policy sees it. A failed read is a
 /// storage failure; a missing row is `Absent`. A row the handler cannot decode
 /// is reported as `Malformed` before this classifier runs.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_target_s(caller@, *outcome))))]
 #[allow(clippy::ptr_arg)]
 pub fn classify_target(
     caller: &String,
@@ -1025,6 +1181,8 @@ pub fn classify_target(
 
 /// The durable revocation record: it was written exactly when its one
 /// statement ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_record_s(*outcome))))]
 pub fn classify_record(outcome: &WriteOutcome) -> RecordObservation {
     match outcome {
         WriteOutcome::Applied(_) => RecordObservation::Updated,
@@ -1034,6 +1192,8 @@ pub fn classify_record(outcome: &WriteOutcome) -> RecordObservation {
 
 /// The approved-web-session cascade: `ok` is the read, every per-session
 /// lockout and the SQL update all having succeeded.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_cascade_s(ok))))]
 pub fn classify_cascade(ok: bool) -> CascadeObservation {
     if ok {
         CascadeObservation::Completed
@@ -1048,6 +1208,8 @@ pub fn classify_cascade(ok: bool) -> CascadeObservation {
 /// otherwise the observation is the exact match of the value it removed
 /// against the tag this consumer expected. A present but different value (or
 /// an unrecognized one) is spent and reported as the wrong purpose.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_login_challenge_s(*outcome, expected_tag@))))]
 pub fn classify_login_challenge(
     outcome: &TakeOutcome,
     expected_tag: &String,
@@ -1067,6 +1229,8 @@ pub fn classify_login_challenge(
 
 /// The unrevoked-device lookup: the observation names exactly what the query
 /// and decoder produced.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_login_device_s(*outcome))))]
 pub fn classify_login_device(outcome: &DeviceReadOutcome) -> DeviceObservation {
     match outcome {
         DeviceReadOutcome::Row => DeviceObservation::Present,
@@ -1078,6 +1242,8 @@ pub fn classify_login_device(outcome: &DeviceReadOutcome) -> DeviceObservation {
 
 /// The failed-proof side effects: only the request-level counter's refusal is
 /// reported; the log-only backoff record cannot change the observation.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_failure_counter_s(outcomes@))))]
 pub fn classify_failure_counter(outcomes: &[StoreOutcome]) -> FailureRecordObservation {
     let fallback_counter_ok = outcomes.len() == 1
         && match outcomes[0] {
@@ -1088,6 +1254,8 @@ pub fn classify_failure_counter(outcomes: &[StoreOutcome]) -> FailureRecordObser
 }
 
 /// The success-streak reset: `Reset` exactly when its one statement ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_backoff_reset_s(*outcome))))]
 pub fn classify_backoff_reset(outcome: &StoreOutcome) -> BackoffResetObservation {
     match outcome {
         StoreOutcome::Applied => BackoffResetObservation::Reset,
@@ -1096,6 +1264,8 @@ pub fn classify_backoff_reset(outcome: &StoreOutcome) -> BackoffResetObservation
 }
 
 /// JTI tracking: `Tracked` exactly when the set add ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_track_jti_s(*outcome))))]
 pub fn classify_track_jti(outcome: &StoreOutcome) -> TokenTrackObservation {
     match outcome {
         StoreOutcome::Applied => TokenTrackObservation::Tracked,
@@ -1106,6 +1276,8 @@ pub fn classify_track_jti(outcome: &StoreOutcome) -> TokenTrackObservation {
 // ── Registration and challenge ─────────────────────────────────────────────
 
 /// A rate limiter: `Allowed` exactly when its one counter statement ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_challenge_rate_limit_s(*outcome))))]
 pub fn classify_challenge_rate_limit(outcome: &StoreOutcome) -> RateLimitObservation {
     match outcome {
         StoreOutcome::Applied => RateLimitObservation::Allowed,
@@ -1115,6 +1287,8 @@ pub fn classify_challenge_rate_limit(outcome: &StoreOutcome) -> RateLimitObserva
 
 /// The first-writer-wins challenge write: `Inserted` exactly when the key was
 /// absent and the write ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_store_nonce_s(*outcome))))]
 pub fn classify_store_nonce(outcome: &NxOutcome) -> StoreObservation {
     match outcome {
         NxOutcome::Inserted => StoreObservation::Inserted,
@@ -1124,6 +1298,8 @@ pub fn classify_store_nonce(outcome: &NxOutcome) -> StoreObservation {
 }
 
 /// The registration limiter.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_registration_rate_limit_s(*outcome))))]
 pub fn classify_registration_rate_limit(
     outcome: &StoreOutcome,
 ) -> crate::registration_driver::RateLimitObservation {
@@ -1134,6 +1310,8 @@ pub fn classify_registration_rate_limit(
 }
 
 /// The registration transaction begin.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_registration_transaction_s(*outcome))))]
 pub fn classify_registration_transaction(
     outcome: &WriteOutcome,
 ) -> crate::registration_driver::TransactionObservation {
@@ -1144,6 +1322,8 @@ pub fn classify_registration_transaction(
 }
 
 /// The registration commit.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_registration_commit_s(*outcome))))]
 pub fn classify_registration_commit(
     outcome: &WriteOutcome,
 ) -> crate::registration_driver::CommitObservation {
@@ -1155,6 +1335,8 @@ pub fn classify_registration_commit(
 
 /// The account budget: `Counted` exactly when the query ran, carrying the
 /// exact number of `users` rows.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_account_count_s(*outcome))))]
 pub fn classify_account_count(outcome: &CountOutcome) -> BudgetObservation {
     match outcome {
         CountOutcome::Count(count) => BudgetObservation::Counted { count: *count },
@@ -1163,6 +1345,8 @@ pub fn classify_account_count(outcome: &CountOutcome) -> BudgetObservation {
 }
 
 /// One `INSERT`: `Inserted` exactly when it ran (its id was fresh).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_insert_s(*outcome))))]
 pub fn classify_insert(outcome: &WriteOutcome) -> InsertObservation {
     match outcome {
         WriteOutcome::Applied(_) => InsertObservation::Inserted,
@@ -1171,6 +1355,8 @@ pub fn classify_insert(outcome: &WriteOutcome) -> InsertObservation {
 }
 
 /// `RegisterIo::track_token`: `Tracked` exactly when the set add ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_registration_track_s(*outcome))))]
 pub fn classify_registration_track(outcome: &StoreOutcome) -> TrackObservation {
     match outcome {
         StoreOutcome::Applied => TrackObservation::Tracked,
@@ -1182,6 +1368,8 @@ pub fn classify_registration_track(outcome: &StoreOutcome) -> TrackObservation {
 
 /// `StartIo::insert_pending`: `Inserted` exactly when the one statement ran
 /// (its id was fresh).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_start_insert_s(*outcome))))]
 pub fn classify_start_insert(outcome: &WriteOutcome) -> StartInsertObservation {
     match outcome {
         WriteOutcome::Applied(_) => StartInsertObservation::Inserted,
@@ -1191,6 +1379,8 @@ pub fn classify_start_insert(outcome: &WriteOutcome) -> StartInsertObservation {
 
 /// `GrantIo::update_grant`: zero rows is the CAS conflict; a failure is the
 /// storage error; one row is the grant.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_grant_update_s(*outcome))))]
 pub fn classify_grant_update(outcome: &WriteOutcome) -> GrantUpdateObservation {
     match outcome {
         WriteOutcome::Applied(0) => GrantUpdateObservation::Conflict,
@@ -1201,6 +1391,8 @@ pub fn classify_grant_update(outcome: &WriteOutcome) -> GrantUpdateObservation {
 
 /// `TokenIo::claim_token`: `Claimed` exactly when this call inserted the
 /// marker, `AlreadyClaimed` when it was already there.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_token_claim_s(*outcome))))]
 pub fn classify_token_claim(outcome: &NxOutcome) -> TokenClaimObservation {
     match outcome {
         NxOutcome::Inserted => TokenClaimObservation::Claimed,
@@ -1213,14 +1405,16 @@ pub fn classify_token_claim(outcome: &NxOutcome) -> TokenClaimObservation {
 /// the issue-time sentinel was absent and the JTI was tracked. A revoked
 /// sentinel is its own observation: the session is dead and the claim is not
 /// released. Every other failure releases the claim.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_token_issue_s(issued, *sentinel, *tracked_outcome))))]
 pub fn classify_token_issue(
     issued: bool,
     sentinel: &ExistsOutcome,
-    tracked: &StoreOutcome,
+    tracked_outcome: &StoreOutcome,
 ) -> TokenIssueObservation {
     if issued
         && matches!(sentinel, ExistsOutcome::Absent)
-        && matches!(tracked, StoreOutcome::Applied)
+        && matches!(tracked_outcome, StoreOutcome::Applied)
     {
         TokenIssueObservation::Issued
     } else if matches!(sentinel, ExistsOutcome::Present) {
@@ -1231,6 +1425,8 @@ pub fn classify_token_issue(
 }
 
 /// `TokenIo::release_token`: `Released` exactly when the one delete ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_token_release_s(*outcome))))]
 pub fn classify_token_release(outcome: &StoreOutcome) -> TokenReleaseObservation {
     match outcome {
         StoreOutcome::Applied => TokenReleaseObservation::Released,
@@ -1240,6 +1436,8 @@ pub fn classify_token_release(outcome: &StoreOutcome) -> TokenReleaseObservation
 
 /// `DeleteSessionIo::lockout_session`: `Applied` exactly when the sentinel
 /// write ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_lockout_session_s(*outcome))))]
 pub fn classify_lockout_session(outcome: &StoreOutcome) -> DeleteSentinelObservation {
     match outcome {
         StoreOutcome::Applied => DeleteSentinelObservation::Applied,
@@ -1249,6 +1447,8 @@ pub fn classify_lockout_session(outcome: &StoreOutcome) -> DeleteSentinelObserva
 
 /// `DeleteSessionIo::record_revocation`: `Updated` exactly when the audit
 /// statement ran (its row count is not observed).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_revoke_session_s(*outcome))))]
 pub fn classify_revoke_session(outcome: &WriteOutcome) -> DeleteRecordObservation {
     match outcome {
         WriteOutcome::Applied(_) => DeleteRecordObservation::Updated,
@@ -1260,6 +1460,8 @@ pub fn classify_revoke_session(outcome: &WriteOutcome) -> DeleteRecordObservatio
 
 /// `load_session`: the stored row exactly as the query returned it, `Absent`
 /// exactly when no row matched, `QueryFailed` on the query error.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_session_lookup_s(*outcome))))]
 pub fn classify_session_lookup(outcome: &ReadOutcome<SessionRowView>) -> SessionLookup {
     match outcome {
         ReadOutcome::Row(Some(row)) => SessionLookup::Row(row.clone()),
@@ -1270,6 +1472,8 @@ pub fn classify_session_lookup(outcome: &ReadOutcome<SessionRowView>) -> Session
 
 /// `get_sessions_list`: the exact rows the query returned, or the error. The
 /// handler drops expired entries; the SQL orders and bounds them.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(verus_proofs::classify_sessions_list_ok(*outcome, r))))]
 pub fn classify_sessions_list(
     outcome: &ReadOutcome<Vec<SessionListRowView>>,
 ) -> SessionsList {
@@ -1281,6 +1485,8 @@ pub fn classify_sessions_list(
 }
 
 /// One cleanup delete's applied row count; a failed statement purged nothing.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::cleaned_rows_s(*outcome))))]
 fn cleaned_rows(outcome: &WriteOutcome) -> u64 {
     match outcome {
         WriteOutcome::Applied(rows) => *rows,
@@ -1289,6 +1495,8 @@ fn cleaned_rows(outcome: &WriteOutcome) -> u64 {
 }
 
 /// `cleanup_task`: each delete's exact count, or zero when it failed.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_cleanup_s(*revoked, *expired, *pending))))]
 pub fn classify_cleanup(
     revoked: &WriteOutcome,
     expired: &WriteOutcome,
@@ -1303,6 +1511,8 @@ pub fn classify_cleanup(
 
 /// `StartIo::check_rate_limit`: `Allowed` exactly when the one counter statement
 /// ran (it grows before it refuses, so a refusal is `Failed`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_limit_s(outcomes@, 1))))]
 pub fn classify_start_limit(outcomes: &[StoreOutcome]) -> LimitObservation {
     if outcomes.len() == 1 && matches!(outcomes[0], StoreOutcome::Applied) {
         LimitObservation::Allowed
@@ -1313,6 +1523,8 @@ pub fn classify_start_limit(outcomes: &[StoreOutcome]) -> LimitObservation {
 
 /// `post_verify`: `Allowed` exactly when the per-IP counter and the backoff
 /// precheck both ran (a live or unreadable backoff key is `Failed`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_limit_s(outcomes@, 2))))]
 pub fn classify_login_limits(outcomes: &[StoreOutcome]) -> LimitObservation {
     if outcomes.len() == 2
         && matches!(outcomes[0], StoreOutcome::Applied)
@@ -1326,6 +1538,8 @@ pub fn classify_login_limits(outcomes: &[StoreOutcome]) -> LimitObservation {
 
 /// `TokenIo::check_token_limits`: `Allowed` exactly when both counters and the
 /// backoff precheck ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_limit_s(outcomes@, 3))))]
 pub fn classify_token_limits(outcomes: &[StoreOutcome]) -> LimitObservation {
     if outcomes.len() == 3
         && matches!(outcomes[0], StoreOutcome::Applied)
@@ -1339,6 +1553,8 @@ pub fn classify_token_limits(outcomes: &[StoreOutcome]) -> LimitObservation {
 }
 
 /// `TokenIo::record_token_failure`: `Recorded` exactly when the record ran.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_token_failure_record_s(*outcome))))]
 pub fn classify_token_failure_record(outcome: &StoreOutcome) -> TokenFailureRecordObservation {
     match outcome {
         StoreOutcome::Applied => TokenFailureRecordObservation::Recorded,
@@ -1347,6 +1563,8 @@ pub fn classify_token_failure_record(outcome: &StoreOutcome) -> TokenFailureReco
 }
 
 /// `get_session`'s poll limiter: one counter statement.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_limit_s(outcomes@, 1))))]
 pub fn classify_poll_limit(outcomes: &[StoreOutcome]) -> LimitObservation {
     if outcomes.len() == 1 && matches!(outcomes[0], StoreOutcome::Applied) {
         LimitObservation::Allowed
@@ -1356,6 +1574,8 @@ pub fn classify_poll_limit(outcomes: &[StoreOutcome]) -> LimitObservation {
 }
 
 /// `get_keys`'s per-user limiter: one counter statement.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_limit_s(outcomes@, 1))))]
 pub fn classify_keys_limit(outcomes: &[StoreOutcome]) -> LimitObservation {
     if outcomes.len() == 1 && matches!(outcomes[0], StoreOutcome::Applied) {
         LimitObservation::Allowed
@@ -1367,6 +1587,8 @@ pub fn classify_keys_limit(outcomes: &[StoreOutcome]) -> LimitObservation {
 /// `get_session`'s capsule clear: `Cleared` exactly when the statement matched
 /// a live capsule; zero rows is another poll that got there first; a failure
 /// retracted nothing.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_capsule_clear_s(*outcome))))]
 pub fn classify_capsule_clear(outcome: &WriteOutcome) -> CapsuleClearObservation {
     match outcome {
         WriteOutcome::Applied(0) => CapsuleClearObservation::AlreadyCollected,
@@ -1376,6 +1598,8 @@ pub fn classify_capsule_clear(outcome: &WriteOutcome) -> CapsuleClearObservation
 }
 
 /// `get_keys`: the stored key row or none, or the query error.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures(r == verus_proofs::classify_session_keys_s(*outcome))))]
 pub fn classify_session_keys(outcome: &ReadOutcome<SessionKeysView>) -> SessionKeysLookup {
     match outcome {
         ReadOutcome::Row(Some(view)) => SessionKeysLookup::Row(view.clone()),

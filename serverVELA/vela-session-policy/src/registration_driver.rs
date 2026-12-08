@@ -57,7 +57,11 @@ pub enum KeyObservation {
     Invalid,
 }
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
 /// Outcome of the per-IP registration limiter.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RateLimitObservation {
     Allowed,
@@ -65,6 +69,7 @@ pub enum RateLimitObservation {
 }
 
 /// Outcome of `SELECT COUNT(*) FROM users`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BudgetObservation {
     Counted { count: i64 },
@@ -72,6 +77,7 @@ pub enum BudgetObservation {
 }
 
 /// Outcome of opening the one SQL transaction.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TransactionObservation {
     Begun,
@@ -79,6 +85,7 @@ pub enum TransactionObservation {
 }
 
 /// Outcome of one `INSERT`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InsertObservation {
     Inserted,
@@ -86,6 +93,7 @@ pub enum InsertObservation {
 }
 
 /// Outcome of the commit.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CommitObservation {
     Committed,
@@ -100,6 +108,7 @@ pub enum TokenObservation {
 }
 
 /// Outcome of JTI tracking.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TrackObservation {
     Tracked,

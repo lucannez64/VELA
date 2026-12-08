@@ -684,7 +684,6 @@ jobs:
           # vela-session-policy is split into its independent gate groups.
           - { name: vela-session-policy-deletion, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: deletion, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-account, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: account, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
-          - { name: vela-session-policy-session, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: session, fresh: false, ships: false, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-session-policy-core, dir: serverVELA/vela-session-policy, script: verify-fstar.sh, args: core, fresh: true, ships: true, deps: 'serverVELA/vela-server/src/auth/challenge.rs' }
           - { name: vela-recovery-policy, dir: serverVELA/vela-recovery-policy, script: verify-fstar.sh, fresh: true, ships: true, deps: '' }
           - { name: vela-rekey-policy, dir: serverVELA/vela-rekey-policy, script: verify-fstar.sh, args: core, fresh: true, ships: true, deps: '' }
@@ -959,13 +958,15 @@ jobs:
           # directory only contains files from CRATE_DIR/proofs/fstar.
           if-no-files-found: ${{ matrix.name == 'cross-driver' && 'warn' || 'error' }}
 
-  # Fast native Verus proof gate replacing the 15-minute F* revocation shard
-  # (driver contracts, per-request traces, concurrent composition, interpreters).
+  # Fast native Verus proof gate replacing the F* revocation, login,
+  # websession and session-executor shards (driver contracts, per-request
+  # traces, concurrent composition, interpreters, executor plans/classifiers
+  # with their mutation checks).
   verus-revocation:
     needs: [pr-changes, pick-runner]
     if: needs.pick-runner.outputs.proofs == 'true' && needs.pr-changes.outputs.verus_session == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Cache Verus 0.2026.12.06.d8ac11a
@@ -990,6 +991,7 @@ jobs:
           # the whole crate once with Verus instead of three times in a row.
           VELA_VERUS_SKIP_PROVE=1 ./serverVELA/vela-session-policy/verify-verus-revocation.sh
           VELA_VERUS_SKIP_PROVE=1 ./serverVELA/vela-session-policy/verify-verus-login.sh
+          VELA_VERUS_SKIP_PROVE=1 ./serverVELA/vela-session-policy/verify-verus-store.sh
           ./serverVELA/vela-session-policy/verify-verus-websession.sh
 
   # Audits the selected postconditions and reviewed assumptions across every

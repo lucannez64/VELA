@@ -27,6 +27,9 @@
 
 use crate::challenge::ChallengePurpose;
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
 /// Byte length of an issued nonce.
 pub const NONCE_LEN: usize = 32;
 
@@ -38,6 +41,7 @@ pub enum PurposeObservation {
 }
 
 /// Outcome of the per-IP challenge limiter.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RateLimitObservation {
     Allowed,
@@ -55,6 +59,7 @@ pub enum NonceObservation {
 
 /// Outcome of the first-writer-wins store write (`set_ex_nx`). `Inserted` is
 /// the only observation that proves the key was absent and is now ours.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StoreObservation {
     Inserted,

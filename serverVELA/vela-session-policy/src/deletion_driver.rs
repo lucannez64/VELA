@@ -48,7 +48,11 @@ pub struct DeletionActorObservation {
     pub scoped_to_session_account: bool,
 }
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
 /// Outcome of one row scan (devices, or web sessions).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScanObservation {
     /// The query returned (possibly zero) rows.
@@ -59,6 +63,7 @@ pub enum ScanObservation {
 
 /// Outcome of a store-side lockout batch. `StorageFailed` is an observation,
 /// not proof that nothing was written.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LockoutObservation {
     Applied,
@@ -66,6 +71,7 @@ pub enum LockoutObservation {
 }
 
 /// Outcome of opening the one SQL transaction.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TransactionObservation {
     Begun,
@@ -73,6 +79,7 @@ pub enum TransactionObservation {
 }
 
 /// Outcome of one `DELETE` inside the transaction.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TableDeleteObservation {
     Deleted,
@@ -81,6 +88,7 @@ pub enum TableDeleteObservation {
 
 /// Outcome of `DELETE FROM users WHERE id = ?`. `Absent` is the zero-row
 /// result and is the account-existence signal.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UsersDeleteObservation {
     Deleted,
@@ -90,6 +98,7 @@ pub enum UsersDeleteObservation {
 
 /// Outcome of the transaction commit. `Failed` is an observation, not proof
 /// that nothing was committed.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CommitObservation {
     Committed,
@@ -97,6 +106,7 @@ pub enum CommitObservation {
 }
 
 /// The account-scoped tables the handler deletes, in the historical order.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeletionTable {
     WebSessions,

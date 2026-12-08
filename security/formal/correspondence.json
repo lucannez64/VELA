@@ -443,7 +443,7 @@
     {
       "boundary": "account deletion driver (11 extracted contracts, 37 per-request, 5 bridge and 18 composition lemmas): lockouts precede the transaction, fixed table order, commit only after the users row was deleted, no cross-account deletion, second commit or locked-out admission, counted on driver decisions; ignored lockout-store failures, SQL transaction atomicity, store linearizability and handler effect fidelity remain open",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/deletion_driver.rs": "eebe95ab8e22b2e9bf53b3fd52107450e9c516006331edad27cd137978d445c2",
+        "serverVELA/vela-session-policy/src/deletion_driver.rs": "dfa5e6c8fd2c464a26c8450748f8fc0b726e9055317e2b70b0c5dc4f99d75386",
         "serverVELA/vela-session-policy/verify-fstar-deletion-driver.sh": "fa00995e53a78f1c41e7f26b4bfeba25734d458c88ade8c2ac0e1e7e3bef14a9",
         "serverVELA/vela-session-policy/proofs/fstar/extraction-deletion-driver/Vela_session_policy.Deletion_driver.fst": "881fc112102bd8277dba4876f30b495b2209aff40a94ba93a484e7fdd017c9f6",
         "serverVELA/vela-session-policy/proofs/fstar/deletion-driver-lemmas/Vela_session_policy_deletion_driver_lemmas.fst": "0a43f39a7b5a5af6c623f0993e54bfe36aa4be8b4860dd49ba46e1b17fb6150e",
@@ -603,7 +603,7 @@
     {
       "boundary": "registration driver (POST /account/register): a response only after the account insert, the device insert, the commit, token issue and token tracking, in that order; a device insert names an already-inserted account and a commit needs both inserts; a failure never responds and rolls the transaction back (U-21); the expensive key decode and share-key binding verification is an effect emitted only after the per-IP limiter and the account budget allow the request, so a rejected limiter or budget performs no key verification; SQL transaction semantics and handler effect fidelity remain open",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/registration_driver.rs": "c846897a813ee2594a985dbf7ea395d19bcc335f59a78ad073b5d4b8fa591158",
+        "serverVELA/vela-session-policy/src/registration_driver.rs": "4790c331d69257f22a49cfc9867a844c9588ad5d32796be24ae9cb38a369fc78",
         "serverVELA/vela-session-policy/verify-fstar-registration-driver.sh": "9e08b3b8d3ebaccc9e4d055a774172da45128f40d1a727571aa35ce8d8cee582",
         "serverVELA/vela-session-policy/proofs/fstar/extraction-registration-driver/Vela_session_policy.Registration_driver.fst": "39a3f531b745adda683fd285ab039f11c8e5328612c34e572199e46f5a4af6d8",
         "serverVELA/vela-session-policy/proofs/fstar/registration-driver-lemmas/Vela_session_policy_registration_driver_lemmas.fst": "ec33f1cfd8dd078023cfa747281d4f2b35a329e30fd495a3d80da65fc0105273"
@@ -612,7 +612,7 @@
     {
       "boundary": "challenge issue driver and composition (GET /auth/challenge): a nonce is issued only after a valid purpose, an allowed rate, a fresh nonce and a first-writer store, at most once per request; a collision fails closed (U-22); for any schedule of issues and verify/enroll/web-token takes, each key has one purpose and a fresh id, is consumed at most once, and is accepted only by a take expecting its purpose; store atomicity of set-if-absent and take, randomness and TTLs remain open",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/challenge_issue_driver.rs": "ec5c0cb65c5971f998bb4576cab0746c11a466cda96b58efd97ea69669ceeeed",
+        "serverVELA/vela-session-policy/src/challenge_issue_driver.rs": "6f09f7e038a1779583412d927a064344f17c7d1d5b616d763fe2da0f45fcf91e",
         "serverVELA/vela-session-policy/verify-fstar-challenge-issue-driver.sh": "283251a7337c27094602d06572c9beb65bae67c51484bb0489c13622ad84988b",
         "serverVELA/vela-session-policy/verify-fstar-challenge-issue-composition.sh": "fdf5aab9cdc5aee0058275b0b60c00f7308aa6322b5327d17eafcc99eaca26b6",
         "serverVELA/vela-session-policy/proofs/fstar/extraction-challenge-issue-driver/Vela_session_policy.Challenge_issue_driver.fst": "319b188c77c083d275913455077e0cd260efa005eff9ccc44ef52ff7eed891ce",
@@ -738,7 +738,7 @@
       }
     },
     {
-      "boundary": "logout, device-revocation, account-deletion, login, registration, challenge-issue and web-session start/grant/token/delete executor honesty (F-1), plus the wave-2 shared web-session I/O: each method of LogoutJtiIo, RevokeDeviceIo, DeleteAccountIo, VerifyIo, RegisterIo, ChallengeIssueIo, StartIo, GrantIo, TokenIo and DeleteSessionIo is an extracted typed SQL/store statement plan, a pinned rendering and an extracted classifier, proved against a store model of the eight account tables (including the UNIQUE-id INSERTs, the account-count read, the pending-session insert, the full web-session row lookup, the granted-session list, the one-shot capsule clear and the approver-scoped key lookup), the jti markers, the deletion and registration transactions, the challenge take and first-writer-wins issue, the login failure counters and backoff/streak keys, the device last-active stamp, the web-session grant CAS (epoch, approver and users/devices EXISTS guards evaluated on the modelled tables), the one-byte first-writer-wins token marker, the claim release delete after a failed issuance, the issue-time device:revoked: exists re-check, the JTI track and the delete lockout/audit statements, the pre-driver limiters and backoff prechecks (login per-IP, web-session start, token per-IP and per-session plus backoff, poll and key-fetch), and the three cleanup deletes, with a failure at any statement, and matched on real turso and sled with fault injection; the deletion transaction and revocation cascade are proved per statement (no single fold theorem), revoke_all_device_jtis and the backoff helpers are one atomic logical statement each (partial marker writes on failure are not modelled), store TTLs are abstracted, the granted-session list's ORDER BY/LIMIT is presentation (the conformance test compares the set), cleanup's numeric cutoff is the instant the stored RFC3339 text denotes (conformance pins the pairing), PASETO issuance is an input, and the start insert draws its random id inside the executor (the duplicate id is proved in the model and pinned by the schema)",
+      "boundary": "logout, device-revocation, account-deletion, login, registration, challenge-issue and web-session start/grant/token/delete executor honesty (F-1), plus the wave-2 shared web-session I/O: each method of LogoutJtiIo, RevokeDeviceIo, DeleteAccountIo, VerifyIo, RegisterIo, ChallengeIssueIo, StartIo, GrantIo, TokenIo and DeleteSessionIo is a typed SQL/store statement plan, a pinned rendering and a classifier, each proved in Verus equal to its spec mirror (src/store_verus_proofs.rs, with mutation checks), and the honesty theorems are proved against a store model of the eight account tables (including the UNIQUE-id INSERTs, the account-count read, the pending-session insert, the full web-session row lookup, the granted-session list, the one-shot capsule clear and the approver-scoped key lookup), the jti markers, the deletion and registration transactions, the challenge take and first-writer-wins issue, the login failure counters and backoff/streak keys, the device last-active stamp, the web-session grant CAS (epoch, approver and users/devices EXISTS guards evaluated on the modelled tables), the one-byte first-writer-wins token marker, the claim release delete after a failed issuance, the issue-time device:revoked: exists re-check, the JTI track and the delete lockout/audit statements, the pre-driver limiters and backoff prechecks (login per-IP, web-session start, token per-IP and per-session plus backoff, poll and key-fetch), and the three cleanup deletes, with a failure at any statement, and matched on real turso and sled with fault injection; the deletion transaction and revocation cascade are proved per statement (no single fold theorem), revoke_all_device_jtis and the backoff helpers are one atomic logical statement each (partial marker writes on failure are not modelled), store TTLs are abstracted, the granted-session list's ORDER BY/LIMIT is presentation (the conformance test compares the set), cleanup's numeric cutoff is the instant the stored RFC3339 text denotes (conformance pins the pairing), PASETO issuance is an input, and the start insert draws its random id inside the executor (the duplicate id is proved in the model and pinned by the schema)",
       "artifacts": {
         "serverVELA/vela-server/src/account/delete.rs": "3676236ade8d780739d77e6e067be4b0b5c9c3dc967805ef67aad357dd2c516e",
         "serverVELA/vela-server/src/account/mod.rs": "facfa8ea6881f7d2ab2ed0f70d40a78f40116e6256ba1c47d6762ae1dea915ac",
@@ -756,7 +756,7 @@
         "serverVELA/vela-session-policy/proofs/fstar/extraction-store/Vela_session_policy.Store.fst": "d69ea44ccc727f11f4acaf0d3185fbc25870753ad05396769bf2b83b00b2c99b",
         "serverVELA/vela-session-policy/proofs/fstar/store-lemmas/Vela_session_policy_store_lemmas.fst": "bfe89f51230cd2f0bb8b1489e3f32af409408e9e0b9956031cd25c19927d793a",
         "serverVELA/vela-session-policy/proofs/fstar/store-lemmas/Vela_session_policy_store_model.fst": "b9ef2100fe8c23753b67e922279372e2bbd73fd75c0ac01f776fcb6dedd15aa9",
-        "serverVELA/vela-session-policy/src/store.rs": "030052f06108aec0d243b006d0f16159ad715cbe5ebd140a054758d6187ed197",
+        "serverVELA/vela-session-policy/src/store.rs": "6922e96dbd3090746cf072874edc09a00b3c2991ac307cb0548ab78a08e60a80",
         "serverVELA/vela-session-policy/src/store_model.rs": "9c7bf7156ff4de1567190bb9b5b74e948aae35eee6de44113e88d160816c16df",
         "serverVELA/vela-session-policy/verify-fstar-session-executors-mutations.sh": "65136e2397034bcaa2ad315149abf1f6d632f1f8b2e2a8ae59a8e49cd784925e",
         "serverVELA/vela-session-policy/verify-fstar-session-executors.sh": "fdb6aba4e2f1986c3c30acaaf900c6316e565298e23d45c9b6a1a87456df8c88",
@@ -769,7 +769,10 @@
         "serverVELA/vela-share-policy/proofs/fstar/store-lemmas/Vela_share_policy_store_lemmas.fst": "4a7522f0575be169246d7470f07f2d62d28a33c856e7b7ec50cb0b7a7dd7396a",
         "serverVELA/vela-server/src/share/sql.rs": "a4cd3efc6dd7ea61a16e639738c8e6c9cf0781a2735bd83ddb313c9d2efad837",
         "serverVELA/vela-server/src/share/conformance.rs": "4adbc31ae173d416f17e2edf2a3a1441de52deb437afb548645b6df408609b24",
-        "serverVELA/vela-server/src/share/mod.rs": "3848d3cc2f235e376d8863c925ca59e2ef0d7d0f1fa313643b47d9c039c40fdf"
+        "serverVELA/vela-server/src/share/mod.rs": "3848d3cc2f235e376d8863c925ca59e2ef0d7d0f1fa313643b47d9c039c40fdf",
+        "serverVELA/vela-session-policy/src/store_verus_proofs.rs": "78d13e6b899e59f5200e173fe580d1b892d16c605cb7a22ff7e17c663f3964a9",
+        "serverVELA/vela-session-policy/verify-verus-store.sh": "abcdbb5e27d4e15d0ce19613b4be53eb698175190e56e2dec59326648121cd4a",
+        "serverVELA/vela-session-policy/verify-verus-store-mutations.sh": "b1b22378a71856c5b79e23654e0d165931445256faa52b5c3f739771e4ef5bdb"
       }
     },
     {
