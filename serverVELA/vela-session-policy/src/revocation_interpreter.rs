@@ -19,6 +19,9 @@
 //! What stays outside the proof is each executor method: that it runs the I/O
 //! its name describes and reports the outcome honestly.
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
 use crate::revocation_driver::{
     CascadeObservation, DeviceLookupObservation, LockoutObservation, LogoutDriver, LogoutEffect,
     LogoutObservation, LogoutTransition, RecordObservation, RevocationDriver, RevocationEffect,
@@ -30,18 +33,26 @@ use crate::revocation_driver::{
 /// a record type from a bare `transition.effect` when two records declare that
 /// field, so the extracted loop reaches both through these typed functions.
 /// They are pure accessors; nothing else depends on them.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.driver)))]
 pub fn revocation_driver_of(transition: RevocationTransition) -> RevocationDriver {
     transition.driver
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.effect)))]
 pub fn revocation_effect_of(transition: RevocationTransition) -> RevocationEffect {
     transition.effect
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.driver)))]
 pub fn logout_driver_of(transition: LogoutTransition) -> LogoutDriver {
     transition.driver
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == transition.effect)))]
 pub fn logout_effect_of(transition: LogoutTransition) -> LogoutEffect {
     transition.effect
 }
@@ -50,9 +61,12 @@ pub fn logout_effect_of(transition: LogoutTransition) -> LogoutEffect {
 /// lockout, the SQL record and the approved-web-session cascade. The
 /// already-revoked retry repeats the lockout and cascade instead of recording,
 /// so four turns is the longest path.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const REVOCATION_MAX_EFFECTS: usize = 4;
 
 /// The revocation driver has decided: nothing more may be performed.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == revocation_effect_is_terminal(effect))))]
 pub fn revocation_effect_is_terminal(effect: RevocationEffect) -> bool {
     matches!(
         effect,
@@ -63,6 +77,7 @@ pub fn revocation_effect_is_terminal(effect: RevocationEffect) -> bool {
 executor_trait! {
     /// The I/O behind each non-terminal revocation effect. Each method returns
     /// only the observation its effect expects.
+    #[cfg_attr(verus_keep_ghost, verus_verify)]
     pub trait RevocationIo {
         fn lookup_target(&mut self) -> DeviceLookupObservation;
         fn lockout_device(&mut self) -> LockoutObservation;
@@ -82,7 +97,16 @@ macro_rules! revocation_interpreter {
         };
         use $crate::revocation_interpreter::{revocation_driver_of as __driver, revocation_effect_of as __effect};
         let mut transition = $crate::revocation_driver::begin_revocation($actor);
-        for _ in 0..$crate::revocation_interpreter::REVOCATION_MAX_EFFECTS {
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                $crate::revocation_driver::revocation_state_is_sound(transition.driver),
+                $crate::revocation_driver::revocation_effect_is_sound(transition.driver, transition.effect),
+                matches!(transition.effect, $crate::revocation_driver::RevocationEffect::Idle)
+                    || $crate::revocation_driver::verus_proofs::revocation_remaining(transition.effect)
+                        == $crate::revocation_driver::verus_proofs::stage_remaining(transition.driver.stage),
+                $crate::revocation_driver::verus_proofs::revocation_remaining(transition.effect) <= 4 - _turn,
+        ))]
+        for _turn in 0..$crate::revocation_interpreter::REVOCATION_MAX_EFFECTS {
             #[cfg(hax)]
             hax_lib::loop_invariant!(|_: usize| {
                 $crate::revocation_driver::revocation_state_is_sound(__driver(transition))
@@ -112,8 +136,13 @@ macro_rules! revocation_interpreter {
     }};
 }
 
-/// The synchronous expansion of [`revocation_interpreter!`]: the artifact hax
-/// extracts and F* checks.
+/// The synchronous expansion of [`revocation_interpreter!`]: the artifact Verus
+/// and hax check.
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    crate::revocation_driver::revocation_state_is_sound(res.driver)
+        && crate::revocation_driver::revocation_effect_is_sound(res.driver, res.effect)
+        && revocation_effect_is_terminal(res.effect)
+)))]
 pub fn run_revocation<Io: RevocationIo>(
     io: &mut Io,
     actor: crate::revocation_driver::ActorObservation,
@@ -122,9 +151,12 @@ pub fn run_revocation<Io: RevocationIo>(
 }
 
 /// Most effects one logout performs: the single JTI marker write.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const LOGOUT_MAX_EFFECTS: usize = 1;
 
 /// The logout driver has decided: nothing more may be performed.
+#[cfg_attr(verus_keep_ghost, verus_verify(dual_spec))]
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(res == logout_effect_is_terminal(effect))))]
 pub fn logout_effect_is_terminal(effect: LogoutEffect) -> bool {
     matches!(
         effect,
@@ -134,6 +166,7 @@ pub fn logout_effect_is_terminal(effect: LogoutEffect) -> bool {
 
 executor_trait! {
     /// The I/O behind the one non-terminal logout effect.
+    #[cfg_attr(verus_keep_ghost, verus_verify)]
     pub trait LogoutIo {
         fn revoke_jti(&mut self) -> LogoutObservation;
     }
@@ -148,7 +181,13 @@ macro_rules! logout_interpreter {
         use $crate::revocation_driver::{logout_step as __step, LogoutEffect as __E};
         use $crate::revocation_interpreter::{logout_driver_of as __driver, logout_effect_of as __effect};
         let mut transition = $crate::revocation_driver::begin_logout();
-        for _ in 0..$crate::revocation_interpreter::LOGOUT_MAX_EFFECTS {
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                $crate::revocation_driver::logout_state_is_sound(transition.driver),
+                $crate::revocation_driver::logout_effect_is_sound(transition.driver, transition.effect),
+                $crate::revocation_driver::verus_proofs::logout_remaining(transition.effect) <= 1 - _turn,
+        ))]
+        for _turn in 0..$crate::revocation_interpreter::LOGOUT_MAX_EFFECTS {
             #[cfg(hax)]
             hax_lib::loop_invariant!(|_: usize| {
                 $crate::revocation_driver::logout_state_is_sound(__driver(transition))
@@ -163,8 +202,13 @@ macro_rules! logout_interpreter {
     }};
 }
 
-/// The synchronous expansion of [`logout_interpreter!`]: the artifact hax
-/// extracts and F* checks.
+/// The synchronous expansion of [`logout_interpreter!`]: the artifact Verus
+/// and hax check.
+#[cfg_attr(verus_keep_ghost, verus_spec(res => ensures(
+    crate::revocation_driver::logout_state_is_sound(res.driver)
+        && crate::revocation_driver::logout_effect_is_sound(res.driver, res.effect)
+        && logout_effect_is_terminal(res.effect)
+)))]
 pub fn run_logout<Io: LogoutIo>(io: &mut Io) -> crate::revocation_driver::LogoutTransition {
     crate::logout_interpreter!(io)
 }

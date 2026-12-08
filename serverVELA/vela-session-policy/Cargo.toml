@@ -13,4 +13,4 @@ path = "src/lib.rs"
 hax-lib = "=0.3.7"
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(hax)", "cfg(hax_compilation)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(hax)", "cfg(hax_compilation)", "cfg(verus_keep_ghost)"] }

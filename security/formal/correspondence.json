@@ -87,7 +87,7 @@
         "serverVELA/vela-enrollment-policy/src/lib.rs": "abba34eca5bbe98e2244c7446619ea9241ad3b3ec93584897f881ecb9b863d3d",
         "serverVELA/vela-recovery-policy/src/lib.rs": "493056cd04f4b752e3785b02d3dbca15e0511d5ae571dcbfd71aeba19a2be60c",
         "serverVELA/vela-rekey-policy/src/lib.rs": "c0435657ee153960fe9f7dfc9b39d712880684c05bc312c30f85fa9067568dc0",
-        "serverVELA/vela-session-policy/src/lib.rs": "6f5cad0d6cbbe53cb24bfbae77d4f7cab4526fb4281ebbe0f836bf102e19da83",
+        "serverVELA/vela-session-policy/src/lib.rs": "f83fcada08c48d480137056621415299ec8ef3ec61f1a36fec6838bb76e2e1c3",
         "serverVELA/vela-share-policy/src/lib.rs": "b947fc6fea5293a998a6ba88044a5760ec46747c1abccf88488db50b4f2b25d9"
       }
     },
@@ -188,7 +188,7 @@
     {
       "boundary": "web-session observation construction and policy composition (SQL/store/verifier sources, UUID conversion and full handler effects remain open)",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/lib.rs": "6f5cad0d6cbbe53cb24bfbae77d4f7cab4526fb4281ebbe0f836bf102e19da83",
+        "serverVELA/vela-session-policy/src/lib.rs": "f83fcada08c48d480137056621415299ec8ef3ec61f1a36fec6838bb76e2e1c3",
         "serverVELA/vela-session-policy/README.md": "8baf43669c2475b5281f145476ce4b47d3610939570413674f9e5a0fd4832fd3",
         "serverVELA/vela-session-policy/verify-fstar.sh": "785a3dd44a2beacd8ae715e46d672b642d1505a6e14053c690dfd763d6711272",
         "serverVELA/vela-session-policy/proofs/fstar/extraction/Vela_session_policy.fst": "f558711ac3d165952846d03d1d7b2b91186fa3ff1925a0780b35fdf824f2dd1d",
@@ -385,7 +385,7 @@
         "serverVELA/vela-session-policy/proofs/fstar/login-raw-nonce-lemmas/README.md": "c59f1b048985cf68750b9c33c4ffe4699624cf47e8b5df8ef4c0387a3494adcc",
         "serverVELA/Cargo.toml": "77e23c5dddb56901a805f46b5432e15215ee5bf2e13bed26080459a04e3a2173",
         "serverVELA/Cargo.lock": "c29ae23ed99b5fa10a9cfcf2480874e55e860fb6f962e15644ad4a41ddd68df6",
-        "serverVELA/vela-session-policy/Cargo.toml": "9891af2597c255e247172bade4aa01e6f979d198f4baa567fb4df5800fda8677",
+        "serverVELA/vela-session-policy/Cargo.toml": "3cae24f668d85f9e3280ab121ae5f396d1b011784bd6bdacc8eb00ac8ebafa68",
         "serverVELA/vela-session-policy/proofs/fstar/challenge-take-adapter-lemmas/Vela_session_policy_challenge_take_adapter.fst": "55d6f8e91b56ded9db7f8e38cbd9de0e59bd7bf53d35630e05e6048b64a4ac31",
         "serverVELA/vela-session-policy/proofs/fstar/challenge-store-world-lemmas/Vela_session_policy_challenge_store_world.fst": "c4ac18f38ba8e136b7b1143d359f300d9c9b083f69d68a9b1f4012b9d7bf0d0c"
       }
@@ -393,7 +393,7 @@
     {
       "boundary": "device revocation/logout/admission driver (13 extracted contracts, 28 per-request and 56 composition lemmas): lockout precedes record, no cross-account or revoked-actor revocation and no admission of a revoked device's token, counted on driver decisions; store/SQL atomicity, PASETO, rate limits, in-flight revoked actors and handler effect fidelity remain open",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/revocation_driver.rs": "1ba8ac1d551cbc9fc2feb2ae0e83f313506e42b2ab4ed4eb4cf6c2b081f7174f",
+        "serverVELA/vela-session-policy/src/revocation_driver.rs": "75b00a1efdb8230051792bd3387be21dd52a9e01aaa4e29d2e3b3d6c521b56b5",
         "serverVELA/vela-session-policy/verify-fstar-revocation-driver.sh": "590616c81d5e0110dde48f1116a51d135c53754dce1acbe43b9425330d365c4f",
         "serverVELA/vela-session-policy/proofs/fstar/extraction-revocation-driver/Vela_session_policy.Revocation_driver.fst": "a0f60fcfeba214d5929cf061d090dd3a64c26772acdaacfb0be6e57c2dbd6474",
         "serverVELA/vela-session-policy/proofs/fstar/revocation-driver-lemmas/Vela_session_policy_revocation_driver_lemmas.fst": "cb78fec6340dc968f015fc4e34b80822dbc5d0aab3b46a06b3b11ae55234e005",
@@ -476,7 +476,7 @@
     {
       "boundary": "device revocation and logout handler-to-driver interpreters: the handler expands its policy crate's interpreter macro, whose synchronous expansion is proved for every executor to call exactly the method for the driver's current effect, stop at the verdict within its budget and end in a state the driver's per-request theorem covers; executor method I/O, the await-only macro difference, pre-driver validation and post-verdict rendering remain open",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/revocation_interpreter.rs": "e972666ac7ba5f581a4c033e62896647ea1a41f3393465405947b15a27f66b18",
+        "serverVELA/vela-session-policy/src/revocation_interpreter.rs": "2c5971c6a5d8d706edc90fdc32ce31b7f6085d92c2dbf15a2280325ab82f3ba0",
         "serverVELA/vela-session-policy/verify-fstar-revocation-interpreter.sh": "11a02c06b02bdc89c4bcb781fe245b35c42597306413b19245d3d940a1d276b1",
         "serverVELA/vela-session-policy/proofs/fstar/extraction-revocation-interpreter/Vela_session_policy.Revocation_interpreter.fst": "f55d26b178a1da5999e1980b95ea1788a6e68640abf234f395356c2b84075f54",
         "serverVELA/vela-session-policy/proofs/fstar/revocation-interpreter-lemmas/Vela_session_policy_revocation_interpreter_lemmas.fst": "87e6efd35df204fc6c58af0853bd3077b55cd1a52a590073e61308dcf4e3ea24",
