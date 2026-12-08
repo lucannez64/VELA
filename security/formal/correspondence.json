@@ -364,8 +364,8 @@
     {
       "boundary": "login driver and byte producer: 17 selections / 12 postconditions, 23 producer lemmas, 60 nonce-composition and 44 raw-world projection/literal-refusal lemmas and a 26-lemma Option<Vec<u8>> take-adapter proof joined to the raw world by a 10-lemma store-world commutation; modeled raw takes use actual converter/classifier; real store take semantics, the hax Vec model, handler effects, SQL/verifier origins, revocation/issuance linearization and full lifecycle composition remain open",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/challenge.rs": "c45023bd826355c65b63e120c2be6ce60491ef4f2c39cbdbad60971d47cf027d",
-        "serverVELA/vela-session-policy/src/login_driver.rs": "455602a9035d8766c5cd30b9b901ef9cbaab3cb48da685aa832f6408a8b1e441",
+        "serverVELA/vela-session-policy/src/challenge.rs": "8ba7c819e908a4d39c1c477716ab4beb19a358c6a4d34459ba79c9a50ffec4de",
+        "serverVELA/vela-session-policy/src/login_driver.rs": "8b8df4d0457afe792f68245aec96a074348ccf34181fff4edc85c3bd46677c49",
         "serverVELA/vela-session-policy/tests/login_driver.rs": "8dbb576cbb60960437f9dee20e3e3982ded6a104c6e94ccdbdbbb40ff6855df6",
         "serverVELA/vela-session-policy/verify-fstar-login-driver.sh": "20ae2b94cad3791607e8a28f54713c3eca63ba5962e73f0d7d51a156eaf1bfcd",
         "serverVELA/vela-session-policy/rust-toolchain.toml": "50786309c2f9d452b358b0995257d726737eb19aa007a4b97606a40499f51b3f",
@@ -466,7 +466,7 @@
     {
       "boundary": "login handler-to-driver interpreter (POST /auth/verify): the handler expands its policy crate's interpreter macro, whose synchronous expansion is proved for every executor to call exactly the method for the driver's current effect, stop at the verdict within its budget and end in a state the driver's per-request theorem covers; executor method I/O, the await-only macro difference, pre-driver validation and post-verdict rendering remain open",
       "artifacts": {
-        "serverVELA/vela-session-policy/src/login_interpreter.rs": "8f423881e9d98dde48c4fa04ee7079febda6d9e72ca71587560eb55db79d432d",
+        "serverVELA/vela-session-policy/src/login_interpreter.rs": "3eee8f077ca919b0a180994271c77ed12fe83088dc835bd4446fe7413876886c",
         "serverVELA/vela-session-policy/verify-fstar-login-interpreter.sh": "c8fe5ce32ed710609f312a6158ff80ebb5dcf244bc5ff2a08f8579caec985981",
         "serverVELA/vela-session-policy/proofs/fstar/extraction-login-interpreter/Vela_session_policy.Login_interpreter.fst": "4d1bdbb1122715a6da96c68043e51961ba1a7a142f9cc719c6f43d0731106af3",
         "serverVELA/vela-session-policy/proofs/fstar/login-interpreter-lemmas/Vela_session_policy_login_interpreter_lemmas.fst": "7a1c91604eebca6588714edd43164a1a33b7038e10bd20fb238c8a082d81fa20",
