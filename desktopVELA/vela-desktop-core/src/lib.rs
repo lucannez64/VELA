@@ -163,6 +163,10 @@ pub struct AppState {
     /// through this, so a gate cannot be forgotten by a new caller: an absent
     /// host means there is nobody to ask, and every gate fails closed.
     host: RwLock<Option<Arc<dyn host::Host>>>,
+    /// Cached decrypted audit log keyed by `(session_generation, file_len, mtime_nanos)`
+    /// so `record_audit_event` does not re-read, decrypt, and JSON-parse all 1,000
+    /// entries on every item action or autofill release.
+    pub(crate) audit_cache: RwLock<Option<audit::CachedAuditLog>>,
 }
 
 /// How many *distinct* domains one unlock may release plaintext credentials
@@ -221,6 +225,7 @@ impl AppState {
 
     pub fn bump_session_generation(&self) {
         self.session_generation.fetch_add(1, Ordering::SeqCst);
+        *self.audit_cache.write() = None;
     }
 
     pub fn session_generation(&self) -> u64 {
@@ -280,6 +285,7 @@ impl AppState {
             pending_invite: RwLock::new(None),
             pending_join: RwLock::new(None),
             host: RwLock::new(None),
+            audit_cache: RwLock::new(None),
         }
     }
 
@@ -541,6 +547,7 @@ impl Default for AppState {
             pending_invite: RwLock::new(None),
             pending_join: RwLock::new(None),
             host: RwLock::new(None),
+            audit_cache: RwLock::new(None),
         }
     }
 }

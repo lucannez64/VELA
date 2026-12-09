@@ -1,11 +1,25 @@
 //! HTTP client for serverVELA API.
 
 use anyhow::{anyhow, Result};
+use once_cell::sync::Lazy;
 use parking_lot::RwLock;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::error::Error as _;
 use std::sync::Arc;
+
+/// Process-wide cache of `ApiClient` instances keyed by `base_url`.
+///
+/// Many command/sync paths call `ApiClient::with_url(server_url)`. Reusing the
+/// same `ApiClient` (all of whose fields are `Arc`-backed) preserves HTTP/2 and
+/// HTTP/3 connection pools, TLS session tickets, OS root certificates, and the
+/// probed `preferred_protocol` (avoiding a fresh `GET /health` H3 probe per call).
+/// Bounded to 16 entries so tests spinning up ephemeral loopback servers never
+/// accumulate unbounded clients.
+const API_CLIENT_POOL_MAX: usize = 16;
+static API_CLIENT_POOL: Lazy<RwLock<HashMap<String, ApiClient>>> =
+    Lazy::new(|| RwLock::new(HashMap::new()));
 
 #[derive(Clone)]
 pub struct ApiClient {
@@ -129,6 +143,12 @@ pub struct EnrollmentClaim {
 
 impl ApiClient {
     pub fn new(base_url: &str) -> Self {
+        if !base_url.is_empty() {
+            if let Some(cached) = API_CLIENT_POOL.read().get(base_url).cloned() {
+                return cached;
+            }
+        }
+
         let fallback_client = Client::builder()
             .timeout(std::time::Duration::from_secs(30))
             .build()
@@ -160,13 +180,26 @@ impl ApiClient {
         #[cfg(not(feature = "http3"))]
         let h3_client = None;
 
-        Self {
+        let client = Self {
             h3_client,
             fallback_client,
             stream_client,
             base_url: base_url.to_string(),
             preferred_protocol: Arc::new(RwLock::new(None)),
+        };
+
+        if !base_url.is_empty() {
+            let mut pool = API_CLIENT_POOL.write();
+            if let Some(existing) = pool.get(base_url).cloned() {
+                return existing;
+            }
+            if pool.len() >= API_CLIENT_POOL_MAX {
+                pool.clear();
+            }
+            pool.insert(base_url.to_string(), client.clone());
         }
+
+        client
     }
 
     pub async fn rich_schema(&self, token: &str, activate: bool) -> Result<()> {

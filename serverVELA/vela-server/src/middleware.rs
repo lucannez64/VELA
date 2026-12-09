@@ -28,7 +28,7 @@ use vela_session_policy::{
 };
 
 use crate::{
-    auth::token::{TokenScope, TokenService},
+    auth::token::TokenScope,
     error::AppError,
     rate_limit,
     sqldb::{Db as _, TursoValue},
@@ -95,7 +95,7 @@ impl FromRequestParts<AppState> for AuthSession {
             .ok_or_else(|| AppError::Unauthorized("Authorization must be Bearer scheme".into()))?;
 
         // ── 2. Verify signature & standard claims ────────────────────────────
-        let ts = TokenService::new(state.paseto_sk.clone(), state.paseto_pk.clone());
+        let ts = &state.token_service;
         let claims = ts.verify(token_str)?;
 
         // ── 3. Check hard-cap (8-hour max session) ───────────────────────────
@@ -111,8 +111,8 @@ impl FromRequestParts<AppState> for AuthSession {
         // the account query, exactly as the historical request path did.
         let store = &state.store;
 
-        let jti_revoked = store.exists(&format!("jti:revoked:{}", claims.jti))?;
-        let device_revoked = store.exists(&format!("device:revoked:{}", claims.device_id))?;
+        let jti_revoked = store.exists_ttl(&format!("jti:revoked:{}", claims.jti))?;
+        let device_revoked = store.exists_ttl(&format!("device:revoked:{}", claims.device_id))?;
         enforce_admission(AdmissionObservation {
             jti_revoked,
             device_revoked,
@@ -127,50 +127,16 @@ impl FromRequestParts<AppState> for AuthSession {
         // ── 5. Per-JTI rate limit (300 req/min) ──────────────────────────────
         rate_limit::authenticated_by_jti(store, &claims.jti)?;
 
-        // ── 5b. User existence check ─────────────────────────────────────────
-        // Web-session RW tokens use session_id as device_id and carry no
-        // devices row, so device-revocation alone cannot kill them when the
-        // account is deleted. One indexed lookup per request closes that gap.
-        let user_rows = state
-            .sqldb
-            .query(
-                "SELECT key_epoch FROM users WHERE id = ?",
-                vec![TursoValue::Text(claims.user_id.to_string())],
-            )
-            .await
-            .map_err(|e| AppError::Internal(e.to_string()))?;
-        let Some(user_row) = user_rows.first() else {
-            enforce_admission(AdmissionObservation {
-                jti_revoked: false,
-                device_revoked: false,
-                account_present: false,
-                device_row_active: true,
-                device_scoped: claims.scope == TokenScope::Device,
-            })?;
-            return Err(AppError::Internal(
-                "admission admitted an absent account".into(),
-            ));
-        };
-        let current_key_epoch = user_row.i64(0).unwrap_or(1).max(1);
-        if claims.scope == TokenScope::WebSession
-            && claims.key_epoch.unwrap_or(1) != current_key_epoch
-        {
-            return Err(AppError::Unauthorized(
-                "web session expired after vault key rotation".into(),
-            ));
-        }
-
-        // A login/renewal that read an active device can finish after revoke
-        // enumerated its JTIs. Its later-issued token may outlive the temporary
-        // sled sentinel. The durable row is therefore checked on every new
-        // device-token admission, before issuing a replacement token. Web
-        // sessions use their session id as device_id and have no devices row.
-        // This does not cancel a request that already passed authentication.
+        // ── 5b. User existence & active device check ─────────────────────────
+        // For device-scoped tokens, check account existence and the durable
+        // unrevoked device row in a single LEFT JOIN query. Web-session tokens
+        // use their session id as device_id and carry no devices row, so they
+        // only check the users row.
         if claims.scope == TokenScope::Device {
-            let active_device = state
+            let rows = state
                 .sqldb
                 .query(
-                    "SELECT id FROM devices WHERE id = ? AND user_id = ? AND revoked = 0",
+                    "SELECT u.key_epoch, d.id FROM users u LEFT JOIN devices d ON d.id = ? AND d.user_id = u.id AND d.revoked = 0 WHERE u.id = ?",
                     vec![
                         TursoValue::Text(claims.device_id.to_string()),
                         TursoValue::Text(claims.user_id.to_string()),
@@ -178,13 +144,53 @@ impl FromRequestParts<AppState> for AuthSession {
                 )
                 .await
                 .map_err(|e| AppError::Internal(e.to_string()))?;
+            let Some(row) = rows.first() else {
+                enforce_admission(AdmissionObservation {
+                    jti_revoked: false,
+                    device_revoked: false,
+                    account_present: false,
+                    device_row_active: true,
+                    device_scoped: true,
+                })?;
+                return Err(AppError::Internal(
+                    "admission admitted an absent account".into(),
+                ));
+            };
+            let device_row_active = row.text(1).is_some();
             enforce_admission(AdmissionObservation {
                 jti_revoked: false,
                 device_revoked: false,
                 account_present: true,
-                device_row_active: !active_device.is_empty(),
+                device_row_active,
                 device_scoped: true,
             })?;
+        } else {
+            let user_rows = state
+                .sqldb
+                .query(
+                    "SELECT key_epoch FROM users WHERE id = ?",
+                    vec![TursoValue::Text(claims.user_id.to_string())],
+                )
+                .await
+                .map_err(|e| AppError::Internal(e.to_string()))?;
+            let Some(user_row) = user_rows.first() else {
+                enforce_admission(AdmissionObservation {
+                    jti_revoked: false,
+                    device_revoked: false,
+                    account_present: false,
+                    device_row_active: true,
+                    device_scoped: false,
+                })?;
+                return Err(AppError::Internal(
+                    "admission admitted an absent account".into(),
+                ));
+            };
+            let current_key_epoch = user_row.i64(0).unwrap_or(1).max(1);
+            if claims.key_epoch.unwrap_or(1) != current_key_epoch {
+                return Err(AppError::Unauthorized(
+                    "web session expired after vault key rotation".into(),
+                ));
+            }
         }
 
         // ── 6. Verified token renewal ────────────────────────────────────────

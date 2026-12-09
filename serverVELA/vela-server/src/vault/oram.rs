@@ -283,7 +283,7 @@ impl PutOramIo<'_> {
                 bucket_index_i64,
                 lamport_clock,
                 self.session.device_id.to_string(),
-                crate::db::encode_b64(&ciphertext),
+                bucket.ciphertext.clone(),
                 self.epoch,
                 self.now.clone(),
             );
@@ -310,7 +310,7 @@ impl PutOramIo<'_> {
                 if_match,
                 lamport_clock,
                 self.session.device_id.to_string(),
-                crate::db::encode_b64(&ciphertext),
+                bucket.ciphertext.clone(),
                 self.epoch,
                 self.now.clone(),
             );

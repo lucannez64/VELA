@@ -10,7 +10,8 @@
 //! - `persist` tree: keys without TTL (persistent)
 //! - Default tree: legacy keys (auto-migrated on first access)
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use sled::{
     transaction::{ConflictableTransactionError, TransactionError},
@@ -52,6 +53,11 @@ pub struct Store {
     db: Arc<Db>,
     ttl: Arc<Tree>,
     persist: Arc<Tree>,
+    /// In-memory fixed-window and streak rate-limit counters (`key -> (expiry_secs, count)`).
+    /// Keeping ephemeral counters out of sled avoids per-request WAL writes and log bloat
+    /// on read-only endpoints while preserving the exact same `get`/`ttl`/`del`/`cleanup_expired`
+    /// semantics.
+    counters: Arc<Mutex<HashMap<String, (u64, u64)>>>,
 }
 
 impl Store {
@@ -73,6 +79,7 @@ impl Store {
             db: Arc::new(db),
             ttl: Arc::new(ttl),
             persist: Arc::new(persist),
+            counters: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 
@@ -107,6 +114,7 @@ impl Store {
             db: Arc::new(db),
             ttl: Arc::new(ttl),
             persist: Arc::new(persist),
+            counters: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 
@@ -345,6 +353,9 @@ impl Store {
 
     /// Get a key's value. Returns `None` if missing or expired.
     pub fn get(&self, key: &str) -> Result<Option<Vec<u8>>> {
+        if let Some(val) = self.counter_get(key) {
+            return Ok(val);
+        }
         match self.lookup_tree(key)? {
             Some((data, source)) => {
                 let (value, expired) = extract_value(&data);
@@ -428,17 +439,43 @@ impl Store {
 
     /// Delete a key. Returns how many keys were removed (0 or 1).
     pub fn del(&self, key: &str) -> Result<i64> {
+        let removed_counter = {
+            let mut counters = self
+                .counters
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            counters.remove(key).is_some()
+        };
         match self.lookup_tree(key)? {
             Some((_, source)) => {
                 self.remove_from_source(key, source)?;
                 Ok(1)
             }
-            None => Ok(0),
+            None => Ok(i64::from(removed_counter)),
+        }
+    }
+
+    /// Check whether a TTL-only key (such as a JTI or device revocation marker)
+    /// exists and is not expired, without probing the `persist` or legacy trees.
+    pub fn exists_ttl(&self, key: &str) -> Result<bool> {
+        match self.ttl.get(key.as_bytes()).map_err(map_err)? {
+            Some(data) => {
+                if entry_is_expired_at(&data, epoch_secs()) {
+                    let _ = self.ttl.remove(key.as_bytes());
+                    Ok(false)
+                } else {
+                    Ok(true)
+                }
+            }
+            None => Ok(false),
         }
     }
 
     /// Check whether a key exists (and is not expired).
     pub fn exists(&self, key: &str) -> Result<bool> {
+        if let Some(exists) = self.counter_exists(key) {
+            return Ok(exists);
+        }
         match self.lookup_tree(key)? {
             Some((data, source)) => {
                 let (_, expired) = extract_value(&data);
@@ -498,62 +535,79 @@ impl Store {
         self.incr_inner(key, delta, window_secs, false)
     }
 
+    fn counter_get(&self, key: &str) -> Option<Option<Vec<u8>>> {
+        let now = epoch_secs();
+        let mut counters = self.counters.lock().unwrap_or_else(|e| e.into_inner());
+        let &(expiry, count) = counters.get(key)?;
+        if expiry != u64::MAX && now >= expiry {
+            counters.remove(key);
+            Some(None)
+        } else {
+            Some(Some(count.to_le_bytes().to_vec()))
+        }
+    }
+
+    fn counter_exists(&self, key: &str) -> Option<bool> {
+        let now = epoch_secs();
+        let mut counters = self.counters.lock().unwrap_or_else(|e| e.into_inner());
+        let &(expiry, _) = counters.get(key)?;
+        if expiry != u64::MAX && now >= expiry {
+            counters.remove(key);
+            Some(false)
+        } else {
+            Some(true)
+        }
+    }
+
+    fn counter_ttl(&self, key: &str) -> Option<i64> {
+        let now = epoch_secs();
+        let mut counters = self.counters.lock().unwrap_or_else(|e| e.into_inner());
+        let &(expiry, _) = counters.get(key)?;
+        if expiry == u64::MAX {
+            Some(-1)
+        } else if now >= expiry {
+            counters.remove(key);
+            Some(-2)
+        } else {
+            Some((expiry - now) as i64)
+        }
+    }
+
     fn incr_inner(&self, key: &str, delta: u64, ttl_secs: i64, refresh_ttl: bool) -> Result<u64> {
         let now = epoch_secs();
-        let fresh_expiry = now + ttl_secs as u64;
+        let fresh_expiry = now + ttl_secs.max(0) as u64;
+        let mut counters = self.counters.lock().unwrap_or_else(|e| e.into_inner());
 
-        let updated = self
-            .ttl
-            .update_and_fetch(key.as_bytes(), |old| {
-                // Decode the live count, treating missing/expired entries as 0.
-                // Decode the live count and the window it belongs to, treating
-                // missing/expired entries as a fresh window.
-                let (current, live_expiry) = match old {
-                    Some(data) if data.len() >= 16 => {
-                        let mut exp = [0u8; 8];
-                        exp.copy_from_slice(&data[..8]);
-                        let stored_expiry = u64::from_le_bytes(exp);
-                        if stored_expiry != u64::MAX && now >= stored_expiry {
-                            (0, None)
-                        } else {
-                            let mut cnt = [0u8; 8];
-                            cnt.copy_from_slice(&data[8..16]);
-                            (u64::from_le_bytes(cnt), Some(stored_expiry))
-                        }
-                    }
-                    _ => (0, None),
-                };
+        let (current, live_expiry) = match counters.get(key).copied() {
+            Some((stored_expiry, count)) => {
+                if stored_expiry != u64::MAX && now >= stored_expiry {
+                    (0, None)
+                } else {
+                    (count, Some(stored_expiry))
+                }
+            }
+            None => (0, None),
+        };
 
-                // A fixed window keeps the expiry it opened with, so the count
-                // actually decays; a streak counter pushes it forward and only
-                // forgets after a quiet period (red-team RT-7).
-                let expiry = match live_expiry {
-                    Some(stored) if !refresh_ttl => stored,
-                    _ => fresh_expiry,
-                };
+        // A fixed window keeps the expiry it opened with, so the count
+        // actually decays; a streak counter pushes it forward and only
+        // forgets after a quiet period (red-team RT-7).
+        let expiry = match live_expiry {
+            Some(stored) if !refresh_ttl => stored,
+            _ => fresh_expiry,
+        };
 
-                let new_count = current.saturating_add(delta);
-                let mut entry = expiry.to_le_bytes().to_vec();
-                entry.extend_from_slice(&new_count.to_le_bytes());
-                Some(entry)
-            })
-            .map_err(|e| AppError::Internal(format!("sled incr_expire error: {e}")))?;
-
-        let data = updated
-            .ok_or_else(|| AppError::Internal("sled incr_expire returned no value".into()))?;
-        if data.len() < 16 {
-            return Err(AppError::Internal(
-                "sled incr_expire wrote short value".into(),
-            ));
-        }
-        let mut cnt = [0u8; 8];
-        cnt.copy_from_slice(&data[8..16]);
-        Ok(u64::from_le_bytes(cnt))
+        let new_count = current.saturating_add(delta);
+        counters.insert(key.to_owned(), (expiry, new_count));
+        Ok(new_count)
     }
 
     /// Get remaining TTL for a key in seconds. Returns -1 if no TTL, -2 if
     /// key doesn't exist or is expired.
     pub fn ttl(&self, key: &str) -> Result<i64> {
+        if let Some(remaining) = self.counter_ttl(key) {
+            return Ok(remaining);
+        }
         match self.lookup_tree(key)? {
             Some((data, source)) if data.len() >= 8 => {
                 let mut exp_bytes = [0u8; 8];
@@ -656,6 +710,13 @@ impl Store {
     pub fn cleanup_expired(&self) -> Result<u64> {
         let now = epoch_secs();
         let mut removed = 0u64;
+
+        {
+            let mut counters = self.counters.lock().unwrap_or_else(|e| e.into_inner());
+            let before = counters.len();
+            counters.retain(|_, (expiry, _)| *expiry == u64::MAX || now < *expiry);
+            removed += (before - counters.len()) as u64;
+        }
 
         for item in self.ttl.iter() {
             let (k, v) =

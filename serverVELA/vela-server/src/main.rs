@@ -105,7 +105,7 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "vela_server=info,tower_http=debug".into()),
+                .unwrap_or_else(|_| "vela_server=info,tower_http=info".into()),
         )
         .init();
 
@@ -194,11 +194,6 @@ async fn serve() -> anyhow::Result<()> {
     )?;
     tracing::info!(addr = %config.listen_addr, "VELA server starting");
 
-    // The legacy stoolap database is opened only to bootstrap an existing
-    // database into turso (and by `migrate import`); handlers never touch it.
-    let stoolap_db = db::open_and_init(&config.db_path)?;
-    tracing::info!(path = %config.db_path, "stoolap database opened (legacy read)");
-
     let kv = store::Store::open(&config.sled_path)?;
     tracing::info!(path = %config.sled_path, "sled embedded store opened");
 
@@ -216,14 +211,19 @@ async fn serve() -> anyhow::Result<()> {
     );
     tracing::info!(path = %turso_path.display(), "turso database opened");
 
-    // One-time migration: copy an existing stoolap database into the (empty)
-    // turso database so an upgraded server serves its pre-existing data. Safe
-    // on restart: a turso table that already has rows is left untouched.
-    let copied = db::bootstrap_stoolap_into_turso(&stoolap_db, &sqldb).await?;
-    if copied > 0 {
-        tracing::warn!(rows = copied, "bootstrap: copied stoolap data into turso");
+    // One-time migration: copy an existing legacy stoolap database into the
+    // (empty) turso database. Skip opening stoolap altogether on fresh Turso
+    // deployments where no legacy database exists on disk.
+    let legacy_path = config.db_path.strip_prefix("file://").unwrap_or(&config.db_path);
+    if !config.db_path.starts_with("memory://") && std::path::Path::new(legacy_path).exists() {
+        let stoolap_db = db::open_and_init(&config.db_path)?;
+        tracing::info!(path = %config.db_path, "stoolap database opened (legacy read)");
+        let copied = db::bootstrap_stoolap_into_turso(&stoolap_db, &sqldb).await?;
+        if copied > 0 {
+            tracing::warn!(rows = copied, "bootstrap: copied stoolap data into turso");
+        }
+        drop(stoolap_db);
     }
-    drop(stoolap_db);
 
     let state = Arc::new(
         state::AppStateInner::new(sqldb, kv, config.clone()).await?,
@@ -252,13 +252,15 @@ async fn serve() -> anyhow::Result<()> {
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(std::time::Duration::from_secs(300)).await;
-                match bg_store.cleanup_expired() {
-                    Ok(n) => {
+                let store = bg_store.clone();
+                match tokio::task::spawn_blocking(move || store.cleanup_expired()).await {
+                    Ok(Ok(n)) => {
                         if n > 0 {
                             tracing::info!(removed = n, "sled expired-key cleanup");
                         }
                     }
-                    Err(e) => tracing::error!(error = %e, "sled cleanup error"),
+                    Ok(Err(e)) => tracing::error!(error = %e, "sled cleanup error"),
+                    Err(e) => tracing::error!(error = %e, "sled cleanup task panicked"),
                 }
             }
         });

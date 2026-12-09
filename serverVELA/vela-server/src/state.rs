@@ -15,6 +15,7 @@ pub struct AppStateInner {
     pub webauthn: Webauthn,
     pub paseto_sk: AsymmetricSecretKey<V4>,
     pub paseto_pk: AsymmetricPublicKey<V4>,
+    pub token_service: crate::auth::token::TokenService,
     pub config: Config,
     /// Per-process vault change fan-out for `GET /vault/events`. Not durable:
     /// a missed event only delays a client's next sync, never loses data.
@@ -54,12 +55,16 @@ impl AppStateInner {
             tracing::warn!(error = %e, "WebAuthn cred_id backfill failed; continuing startup");
         }
 
+        let token_service =
+            crate::auth::token::TokenService::new(paseto_sk.clone(), paseto_pk.clone());
+
         Ok(Self {
             sqldb,
             store,
             webauthn,
             paseto_sk,
             paseto_pk,
+            token_service,
             config,
             vault_events: crate::vault::events::VaultEventBus::new(),
         })

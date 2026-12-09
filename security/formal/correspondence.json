@@ -9,7 +9,7 @@
         "desktopVELA/vela-desktop-core/src/sharing.rs": "f9abad7b79de948bdfbdc3453636c3d2162d08880eaf34a132fe753834d3c3ba",
         "security/formal/m19c_share_sender_authentication.spthy": "7cb3e243ec013165a20fa9988ef65f5697cb71e564eb8853e8d6d0113f291935",
         "security/formal/m19c_share_v1_baseline.spthy": "5e42bb07a3c6bfddeb4467736edbab9c8d89d12f8795907dbdefdcf82fed9b57",
-        "desktopVELA/vela-desktop-core/src/lib.rs": "f068242beb5453a5ac43dabfb989b0e180ead5049a18ddb60227cfeb7f95759c",
+        "desktopVELA/vela-desktop-core/src/lib.rs": "4305f0c38ec54ab9ac6ac88dc3afc047a0dc1af01401c7ff918cb3cba065cf2f",
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
         "desktopVELA/Cargo.lock": "70489ebbef95881be6cbba45def56b3501ee57daaf6d9a8828254310792b7213"
       }
@@ -28,7 +28,7 @@
       "artifacts": {
         "libVELA/vela-crypto/src/signing.rs": "3b235d4eac8cd0d71e49fa725bfadddf8b79e5dd93124dc6e054953bcd958889",
         "serverVELA/vela-server/src/auth/challenge.rs": "9cae8f6f2f18cd96f296cde7714eded9c0b9085b6b4d74103cc6c2e79327badb",
-        "serverVELA/vela-server/src/auth/verify.rs": "14921369ed53bafaa5b2408439f68a1e2822ab6b4ca53e14555b0c7f3d19197b",
+        "serverVELA/vela-server/src/auth/verify.rs": "9e68b0ed1df3eeb4a94c4d70f7d647e13f270ab18997c3d9456c4aa60336f6be",
         "security/formal/m27_device_authentication.spthy": "e935fe68bc6872ab11599af50f67ca96aee296139b02c4bb2b9ab76e91dbfcbc"
       }
     },
@@ -51,7 +51,7 @@
         "libVELA/vela-crypto/proofs/fstar/models/Alloc.String.fst": "ebb0c20ed7755594351ea238964573d1c0987427570839bf5a4cf11d5bc3864d",
         "desktopVELA/vela-desktop-core/src/sharing.rs": "f9abad7b79de948bdfbdc3453636c3d2162d08880eaf34a132fe753834d3c3ba",
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
-        "desktopVELA/vela-desktop-core/src/lib.rs": "f068242beb5453a5ac43dabfb989b0e180ead5049a18ddb60227cfeb7f95759c",
+        "desktopVELA/vela-desktop-core/src/lib.rs": "4305f0c38ec54ab9ac6ac88dc3afc047a0dc1af01401c7ff918cb3cba065cf2f",
         "desktopVELA/vela-desktop-core/Cargo.toml": "92eaebecf6bacac3d9798cea4d4872d1bd6a3442d26e9f4856f913d3624e09b4",
         "desktopVELA/Cargo.lock": "70489ebbef95881be6cbba45def56b3501ee57daaf6d9a8828254310792b7213",
         "security/formal/m28-trace-equivalence/M28TraceEquivalence.fst": "2e049ca0404d910891e88f33a144b3367204cb4b4130214123d01e197ca7b7a1",
@@ -254,7 +254,7 @@
         "androidVELA/app/src/test/java/com/vela/android/sync/EpochSyncContractTest.kt": "d962949f093728d9f4ba6c2e6e293453b4d1599d38aae8b4f2e2f779fb1c1532",
         "androidVELA/app/src/test/java/com/vela/android/sync/IdentityBindingTest.kt": "0fef3cb016a3b5cfa0e0670ea07229f6ae6eba6ed2aa1f1a71d522e944139722",
         "androidVELA/app/src/test/java/com/vela/android/sync/SyncSettingsPublicationTest.kt": "765382c8015901238bb318790f5469680f5dcdfd6edf80c95d52a7d4dcad635d",
-        "iosVELA/Shared/SyncEngine.swift": "c1a5227bd2d490833fbf2f777192a81e2b16aa7f485189c6361e06b208239054",
+        "iosVELA/Shared/SyncEngine.swift": "8193c5ca675da31b20be33b2062ea9075f4d8debe49676705d4c04f06c714288",
         "iosVELA/Shared/VelaClient.swift": "a9c925c3415608c46332787129c43ff288cebe5a5227653c381668e64061fe6f",
         "iosVELA/Shared/VelaCoreFFI.swift": "8254b9662304474da929c5177b62964af293f2ab4146165a392159b090259e51",
         "iosVELA/Sources/AccountViewModel.swift": "f0fb8c605cd4629d1d25ceeeaa3aafaddf90092c2afe24ca9aa284e4241b9ed8",
@@ -277,7 +277,7 @@
         "security/assurance/18-mobile-sync-admission.md": "aeef07f7d965e33f57122fd40f424c12439de4566cbaa21c5745a7b2ea869b89",
         "security/formal/check-sync-chunk-proof.py": "52f717ba328ada95de482234daf56dd8a99ca5b04083b449965427c3d62696a2",
         "security/formal/tests/test_sync_chunk_guard.py": "3bc8a630a152cfc62669c6d59e6149a1b47b4268a79f2bd137009013437a286b",
-        "androidVELA/app/src/main/java/com/vela/android/sync/AndroidVelaApiClient.kt": "9bf0a20bcfa1b253b87cdca958050ea20a53b9c1375b7d2b964c60bb8d277664",
+        "androidVELA/app/src/main/java/com/vela/android/sync/AndroidVelaApiClient.kt": "1ec69942f3b0c6b6f6e18807ca57cc56ab1ec9df6d677a616e8ee5026aa17180",
         "androidVELA/app/src/main/java/com/vela/android/security/SecureVaultManager.kt": "366d85d6d016288b2f5ac1c7795eaebf440addc1b97af50a76988225f55e87ba",
         "androidVELA/app/src/test/java/com/vela/android/sync/VaultEventStreamParserTest.kt": "98b4595e84a870b498a1fad2bcfa7ae304c79a822a955e6d25e2d05541e6ddaf",
         "androidVELA/app/src/test/java/com/vela/android/sync/RecoveryAccountBindingTest.kt": "227cf9a4bc026d5b225d5fdc5dad94331bc7d20482c7daea7aa5e3c9bbb64c40",
@@ -319,7 +319,7 @@
       "artifacts": {
         "serverVELA/vela-server/tests/challenge_single_use_model.rs": "5ae4494330f11200a28ab59ea65af1a8b4e41be7dc3b270382d92663b713c981",
         "serverVELA/vela-server/src/auth/challenge.rs": "9cae8f6f2f18cd96f296cde7714eded9c0b9085b6b4d74103cc6c2e79327badb",
-        "serverVELA/vela-server/src/auth/verify.rs": "14921369ed53bafaa5b2408439f68a1e2822ab6b4ca53e14555b0c7f3d19197b",
+        "serverVELA/vela-server/src/auth/verify.rs": "9e68b0ed1df3eeb4a94c4d70f7d647e13f270ab18997c3d9456c4aa60336f6be",
         "serverVELA/vela-server/src/device/enroll.rs": "383e66aef1d5291d8483853fa9f8dc5d235d59140701917be8beef0764c95b7d",
         "serverVELA/vela-server/src/web_session/mod.rs": "7ed2a3abb4d1c2477216aafb0e0e10711d7134c58fde967528d8a83a313cfb33"
       }
@@ -329,7 +329,7 @@
       "artifacts": {
         "serverVELA/vela-server/tests/account_deletion_model.rs": "905f16454863187fc7edb537ccca5311c0f0a82eaf21796750fa4ebbf2099d8e",
         "serverVELA/vela-server/src/account/delete.rs": "3676236ade8d780739d77e6e067be4b0b5c9c3dc967805ef67aad357dd2c516e",
-        "serverVELA/vela-server/src/db.rs": "c893ac5dc0939a96ed3c6849bcf3012aff1a31680569fbe0fd82c56ceab0d85e"
+        "serverVELA/vela-server/src/db.rs": "1f25f542a907cadf3c8917c6bbe3d97ff969adca00cc31c6e048913a6070b9d8"
       }
     },
     {
@@ -338,7 +338,7 @@
         "serverVELA/vela-server/tests/device_revocation_model.rs": "e555cef1104173a4dffd9cb09c4543f80c4d915976e7faa1ac81439bedbe5e95",
         "serverVELA/vela-server/src/device/revoke.rs": "efcbadf0aa9097308430b7f56328ce15791f7969fabde9a9f0b6a1a5112116e9",
         "serverVELA/vela-server/src/auth/logout.rs": "dd1a67af0df08111c82e18ecf53fee8b896bd8352efca22ee422a1d617ccf916",
-        "serverVELA/vela-server/src/middleware.rs": "28a8cd7a590fbec494b513a35fb0c14153c48c3afdd2f7beaabcce23a9fe2d05",
+        "serverVELA/vela-server/src/middleware.rs": "ba3dd98ce20848fc9d05a48e04116e4f76f7d190ec0e41c51087596ac92d7eb3",
         "serverVELA/vela-server/tests/integration.rs": "1bd5322314b52f7fb765053341c1e3cc0846594cee8dc40f13f8c2e60f39b9f1"
       }
     },
@@ -370,7 +370,7 @@
         "serverVELA/vela-session-policy/verify-fstar-login-driver.sh": "20ae2b94cad3791607e8a28f54713c3eca63ba5962e73f0d7d51a156eaf1bfcd",
         "serverVELA/vela-session-policy/rust-toolchain.toml": "50786309c2f9d452b358b0995257d726737eb19aa007a4b97606a40499f51b3f",
         "serverVELA/vela-server/src/auth/challenge.rs": "9cae8f6f2f18cd96f296cde7714eded9c0b9085b6b4d74103cc6c2e79327badb",
-        "serverVELA/vela-server/src/auth/verify.rs": "14921369ed53bafaa5b2408439f68a1e2822ab6b4ca53e14555b0c7f3d19197b",
+        "serverVELA/vela-server/src/auth/verify.rs": "9e68b0ed1df3eeb4a94c4d70f7d647e13f270ab18997c3d9456c4aa60336f6be",
         "serverVELA/vela-server/tests/login_driver_handler.rs": "e9ed016693f70febd4bcf8f26977022126fb5887fb89448d71addfeffd6a963d",
         "serverVELA/vela-session-policy/proofs/fstar/extraction-login-driver/Vela_session_policy.Challenge.fst": "1b96acdadd51dca6cdbdafe1608baa7f2173b51b3ca4bcf0f3374710a3513ea5",
         "serverVELA/vela-session-policy/proofs/fstar/extraction-login-driver/Vela_session_policy.Login_driver.fst": "ab5f233536bd6e98fe5b34433b4b7665f89906fac0ac900588926723bac72bb5",
@@ -400,7 +400,7 @@
         "serverVELA/vela-session-policy/proofs/fstar/revocation-driver-composition/Vela_session_policy_revocation_driver_composition.fst": "a35d438630d89b875a32271399151c0d5e63c5e980f3fe08142b00360c2f6ffe",
         "serverVELA/vela-server/src/device/revoke.rs": "efcbadf0aa9097308430b7f56328ce15791f7969fabde9a9f0b6a1a5112116e9",
         "serverVELA/vela-server/src/auth/logout.rs": "dd1a67af0df08111c82e18ecf53fee8b896bd8352efca22ee422a1d617ccf916",
-        "serverVELA/vela-server/src/middleware.rs": "28a8cd7a590fbec494b513a35fb0c14153c48c3afdd2f7beaabcce23a9fe2d05"
+        "serverVELA/vela-server/src/middleware.rs": "ba3dd98ce20848fc9d05a48e04116e4f76f7d190ec0e41c51087596ac92d7eb3"
       }
     },
     {
@@ -436,7 +436,7 @@
         "serverVELA/vela-rekey-policy/proofs/fstar/extraction-vault-upload-driver/Vela_rekey_policy.Vault_upload_driver.fst": "de21fb5e61ce9270d1e324d3775364e3562d14a4777d95178d8f62c26140f894",
         "serverVELA/vela-rekey-policy/proofs/fstar/vault-upload-driver-lemmas/Vela_rekey_policy_vault_upload_driver_lemmas.fst": "fea986169ec7c34c4c522afe689142399b2ea14a8cd4d0616e67709b5368baed",
         "serverVELA/vela-rekey-policy/proofs/fstar/vault-upload-driver-composition/Vela_rekey_policy_vault_upload_driver_composition.fst": "f786c5f37a5ae086b11bf205cae99fa37af639bce87097221ea4185d77b014b5",
-        "serverVELA/vela-server/src/vault/chunk.rs": "e7ff662eb69528c434cf2170756ccc00c053f4bff63a372cb0b77df5191027de",
+        "serverVELA/vela-server/src/vault/chunk.rs": "e239a11b3810f94b63ccd018044ecc54e68f89794c59ef67a95c5b63470e5d68",
         "serverVELA/vela-server/src/vault/rekey.rs": "0b19e9dbaad027ca31ef34aad342e525c4d3dd5d0cd925ef84dbee9ff2355c2f"
       }
     },
@@ -470,7 +470,7 @@
         "serverVELA/vela-session-policy/verify-fstar-login-interpreter.sh": "c8fe5ce32ed710609f312a6158ff80ebb5dcf244bc5ff2a08f8579caec985981",
         "serverVELA/vela-session-policy/proofs/fstar/extraction-login-interpreter/Vela_session_policy.Login_interpreter.fst": "4d1bdbb1122715a6da96c68043e51961ba1a7a142f9cc719c6f43d0731106af3",
         "serverVELA/vela-session-policy/proofs/fstar/login-interpreter-lemmas/Vela_session_policy_login_interpreter_lemmas.fst": "7a1c91604eebca6588714edd43164a1a33b7038e10bd20fb238c8a082d81fa20",
-        "serverVELA/vela-server/src/auth/verify.rs": "14921369ed53bafaa5b2408439f68a1e2822ab6b4ca53e14555b0c7f3d19197b"
+        "serverVELA/vela-server/src/auth/verify.rs": "9e68b0ed1df3eeb4a94c4d70f7d647e13f270ab18997c3d9456c4aa60336f6be"
       }
     },
     {
@@ -503,7 +503,7 @@
         "serverVELA/vela-rekey-policy/verify-fstar-vault-upload-interpreter.sh": "d3e76fcc8cc57ebc9bfb1d3770c43a5a641ad7445c64dfb55a5d300759225a66",
         "serverVELA/vela-rekey-policy/proofs/fstar/extraction-vault-upload-interpreter/Vela_rekey_policy.Vault_upload_interpreter.fst": "1bb850f5a06282d219d040ddef6076b20acb6de7c5dbd2604e88e02cd30fbda4",
         "serverVELA/vela-rekey-policy/proofs/fstar/vault-upload-interpreter-lemmas/Vela_rekey_policy_vault_upload_interpreter_lemmas.fst": "b557d0eabc6d71d0d17ca387dec51883f1e5da4942e173ca110653b0e794c057",
-        "serverVELA/vela-server/src/vault/chunk.rs": "e7ff662eb69528c434cf2170756ccc00c053f4bff63a372cb0b77df5191027de"
+        "serverVELA/vela-server/src/vault/chunk.rs": "e239a11b3810f94b63ccd018044ecc54e68f89794c59ef67a95c5b63470e5d68"
       }
     },
     {
@@ -715,8 +715,8 @@
         "serverVELA/vela-rekey-policy/verify-fstar-vault-mutation-interpreter.sh": "ce180e67e570cb69bc7a95329c18453b25f2c08c99176e7b8951d75cb80b5724",
         "serverVELA/vela-rekey-policy/proofs/fstar/vault-mutation-driver-lemmas/Vela_rekey_policy_vault_mutation_driver_lemmas.fst": "05818bb66bf015fdf597858ca4f484583ea5397633ae8c31d55f41d24c5d987d",
         "serverVELA/vela-rekey-policy/proofs/fstar/vault-mutation-interpreter-lemmas/Vela_rekey_policy_vault_mutation_interpreter_lemmas.fst": "e5f4957aad9ae059eb276c8c2dbbf83950a8f0cd94c3671353dd2fe4e2f3405f",
-        "serverVELA/vela-server/src/vault/chunk.rs": "e7ff662eb69528c434cf2170756ccc00c053f4bff63a372cb0b77df5191027de",
-        "serverVELA/vela-server/src/vault/oram.rs": "c009c1f7bf0a43297c65cc26b055d1c64d32f2b2050131a976d9d048b6b1848d",
+        "serverVELA/vela-server/src/vault/chunk.rs": "e239a11b3810f94b63ccd018044ecc54e68f89794c59ef67a95c5b63470e5d68",
+        "serverVELA/vela-server/src/vault/oram.rs": "638922d923cb21dc7eeeee349a6ec4d90191f6cfb9d08d18e0540adba3733388",
         "serverVELA/vela-server/src/vault/schema.rs": "9608828e8411dad4e275a3f0d80fa4940a7ba8f0b031a448d5dae9bfb0d0401c",
         "serverVELA/vela-server/src/device/capsule.rs": "91e6c398db2c0e2a0c311c965083a69e93532c0000ca0d35a8b44718ec3445e0"
       }
@@ -746,7 +746,7 @@
         "serverVELA/vela-server/src/auth/logout.rs": "dd1a67af0df08111c82e18ecf53fee8b896bd8352efca22ee422a1d617ccf916",
         "serverVELA/vela-server/src/auth/session_conformance.rs": "49dccb44560d619d1abc5300969e34a2f7993ceeba978aebf596bb3bf1e075af",
         "serverVELA/vela-server/src/auth/session_store.rs": "f59ccb479e636c237ddf1a564f4fb659d01f846716b952aea33c12fa07dd68b2",
-        "serverVELA/vela-server/src/auth/verify.rs": "14921369ed53bafaa5b2408439f68a1e2822ab6b4ca53e14555b0c7f3d19197b",
+        "serverVELA/vela-server/src/auth/verify.rs": "9e68b0ed1df3eeb4a94c4d70f7d647e13f270ab18997c3d9456c4aa60336f6be",
         "serverVELA/vela-server/src/device/revoke.rs": "efcbadf0aa9097308430b7f56328ce15791f7969fabde9a9f0b6a1a5112116e9",
         "serverVELA/vela-server/src/rate_limit.rs": "0277af0458c1309b6d21c28a1a6e81a174e84b631d041e6e58f8fb3029b0e0b8",
         "serverVELA/vela-server/src/web_session/mod.rs": "7ed2a3abb4d1c2477216aafb0e0e10711d7134c58fde967528d8a83a313cfb33",
@@ -844,9 +844,9 @@
         "serverVELA/vela-server/src/rate_limit.rs": "0277af0458c1309b6d21c28a1a6e81a174e84b631d041e6e58f8fb3029b0e0b8",
         "serverVELA/vela-server/src/device/capsule.rs": "91e6c398db2c0e2a0c311c965083a69e93532c0000ca0d35a8b44718ec3445e0",
         "serverVELA/vela-server/src/device/list.rs": "3b4828079efe7e2e96cf9812760d2ab6644862626c49e6f44e0fd69f6634c63c",
-        "serverVELA/vela-server/src/vault/chunk.rs": "e7ff662eb69528c434cf2170756ccc00c053f4bff63a372cb0b77df5191027de",
+        "serverVELA/vela-server/src/vault/chunk.rs": "e239a11b3810f94b63ccd018044ecc54e68f89794c59ef67a95c5b63470e5d68",
         "serverVELA/vela-server/src/vault/conformance.rs": "2c809597a27e90e429988172067cd92664000d56ca8a9adaa6f9ad4b40545b3f",
-        "serverVELA/vela-server/src/vault/oram.rs": "c009c1f7bf0a43297c65cc26b055d1c64d32f2b2050131a976d9d048b6b1848d",
+        "serverVELA/vela-server/src/vault/oram.rs": "638922d923cb21dc7eeeee349a6ec4d90191f6cfb9d08d18e0540adba3733388",
         "serverVELA/vela-server/src/vault/rekey.rs": "0b19e9dbaad027ca31ef34aad342e525c4d3dd5d0cd925ef84dbee9ff2355c2f",
         "serverVELA/vela-server/src/vault/schema.rs": "9608828e8411dad4e275a3f0d80fa4940a7ba8f0b031a448d5dae9bfb0d0401c",
         "serverVELA/vela-server/src/vault/sql.rs": "bd4c4ffa2f0ef2d150844106eb13c3535e007e3dd664d24cb7e48d78dfce3b1a",

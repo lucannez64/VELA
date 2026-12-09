@@ -234,6 +234,8 @@ pub fn build(state: AppState) -> Router {
             let index = std::path::Path::new(&web_dir).join("index.html");
             router = router.fallback_service(
                 tower_http::services::ServeDir::new(&web_dir)
+                    .precompressed_br()
+                    .precompressed_gzip()
                     .fallback(tower_http::services::ServeFile::new(index)),
             );
         }
@@ -253,6 +255,7 @@ pub fn build(state: AppState) -> Router {
 /// (same-origin assets + wasm + data-URL images like the QR code) while denying
 /// framing, plugins and cross-origin script/style injection.
 async fn security_headers(req: Request, next: Next) -> Response {
+    let is_hashed_asset = req.uri().path().starts_with("/assets/");
     let is_https = req.extensions().get::<NativeHttps>().is_some()
         || req
             .headers()
@@ -261,6 +264,7 @@ async fn security_headers(req: Request, next: Next) -> Response {
             .map(|v| v.eq_ignore_ascii_case("https"))
             .unwrap_or(false);
     let mut response = next.run(req).await;
+    let is_success = response.status().is_success();
     let headers = response.headers_mut();
     headers.insert(
         axum::http::header::X_CONTENT_TYPE_OPTIONS,
@@ -290,6 +294,12 @@ async fn security_headers(req: Request, next: Next) -> Response {
         headers.insert(
             HeaderName::from_static("strict-transport-security"),
             HeaderValue::from_static("max-age=63072000; includeSubDomains"),
+        );
+    }
+    if is_hashed_asset && is_success {
+        headers.insert(
+            axum::http::header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=31536000, immutable"),
         );
     }
     response
@@ -397,9 +407,17 @@ async fn health(
         tracing::error!(error = %e, "health check: turso failed");
     }
 
-    if let Err(e) = state.store.inner().size_on_disk() {
-        sled_ok = false;
-        tracing::error!(error = %e, "health check: sled failed");
+    let store = state.store.clone();
+    match tokio::task::spawn_blocking(move || store.inner().size_on_disk()).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(e)) => {
+            sled_ok = false;
+            tracing::error!(error = %e, "health check: sled failed");
+        }
+        Err(e) => {
+            sled_ok = false;
+            tracing::error!(error = %e, "health check: sled task failed");
+        }
     }
 
     let all_ok = db_ok && sled_ok;

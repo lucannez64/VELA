@@ -30,6 +30,22 @@ fn normalize_login_domain(url: &str) -> Option<String> {
 
 static FAVICON_CACHE: Lazy<Mutex<HashMap<String, (String, Instant)>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
+static FAVICON_HTTP_CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
+    reqwest::Client::builder()
+        .user_agent("VELA Desktop/1.0")
+        .timeout(Duration::from_secs(6))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5 {
+                return attempt.error("too many redirects");
+            }
+            match attempt.url().host_str() {
+                Some(host) if is_safe_favicon_host(host) => attempt.follow(),
+                _ => attempt.error("redirect target is not a public host"),
+            }
+        }))
+        .build()
+        .map_err(|e| format!("Failed to create favicon client: {e}"))
+});
 const FAVICON_CACHE_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 /// Hard cap on cached hosts. Each entry holds a base64 data URL (often
 /// several KB), so without a cap the cache grows for the whole process
@@ -292,20 +308,7 @@ pub async fn fetch_favicon(url: String) -> Result<Option<String>, String> {
         return Ok(None);
     }
 
-    let client = reqwest::Client::builder()
-        .user_agent("VELA Desktop/1.0")
-        .timeout(Duration::from_secs(6))
-        .redirect(reqwest::redirect::Policy::custom(|attempt| {
-            if attempt.previous().len() >= 5 {
-                return attempt.error("too many redirects");
-            }
-            match attempt.url().host_str() {
-                Some(host) if is_safe_favicon_host(host) => attempt.follow(),
-                _ => attempt.error("redirect target is not a public host"),
-            }
-        }))
-        .build()
-        .map_err(|e| format!("Failed to create favicon client: {e}"))?;
+    let client = FAVICON_HTTP_CLIENT.as_ref().map_err(Clone::clone)?;
 
     let base = format!("https://{domain}");
 

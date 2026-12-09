@@ -168,19 +168,57 @@ pub fn record_audit_event_checked(
     save_audit_log(state, &log)
 }
 
+pub(crate) struct CachedAuditLog {
+    session_generation: u64,
+    file_stamp: Option<(u64, u128)>,
+    log: AuditLog,
+}
+
+fn audit_file_stamp(path: &std::path::Path) -> Option<(u64, u128)> {
+    let meta = std::fs::metadata(path).ok()?;
+    let mtime_nanos = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    Some((meta.len(), mtime_nanos))
+}
+
 pub fn load_audit_log(state: &AppState) -> Option<AuditLog> {
     let _transition = state.key_transition_lock.read().ok()?;
     let crypto = state.crypto.read();
     let crypto = crypto.as_ref()?;
+    let generation = state.session_generation();
 
     let audit_path = state.store.store_path().join(AUDIT_FILE);
-    if !audit_path.exists() {
-        return Some(AuditLog::default());
+    let stamp = audit_file_stamp(&audit_path);
+
+    if let Some(cached) = state.audit_cache.read().as_ref() {
+        if cached.session_generation == generation && cached.file_stamp == stamp {
+            return Some(cached.log.clone());
+        }
+    }
+
+    if stamp.is_none() {
+        let empty = AuditLog::default();
+        *state.audit_cache.write() = Some(CachedAuditLog {
+            session_generation: generation,
+            file_stamp: None,
+            log: empty.clone(),
+        });
+        return Some(empty);
     }
 
     let ciphertext = std::fs::read(&audit_path).ok()?;
     let plaintext = crypto.decrypt_vault(&ciphertext).ok()?;
-    serde_json::from_slice(&plaintext).ok()
+    let log: AuditLog = serde_json::from_slice(&plaintext).ok()?;
+    *state.audit_cache.write() = Some(CachedAuditLog {
+        session_generation: generation,
+        file_stamp: stamp,
+        log: log.clone(),
+    });
+    Some(log)
 }
 
 pub fn save_audit_log(state: &AppState, log: &AuditLog) -> Result<(), String> {
@@ -197,7 +235,12 @@ pub fn save_audit_log(state: &AppState, log: &AuditLog) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
 
     let audit_path = state.store.store_path().join(AUDIT_FILE);
-    std::fs::write(audit_path, ciphertext).map_err(|e| e.to_string())?;
+    std::fs::write(&audit_path, ciphertext).map_err(|e| e.to_string())?;
+    *state.audit_cache.write() = Some(CachedAuditLog {
+        session_generation: state.session_generation(),
+        file_stamp: audit_file_stamp(&audit_path),
+        log: log.clone(),
+    });
 
     Ok(())
 }
