@@ -6,11 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -78,7 +73,7 @@ fun VelaTextField(
             if (isPassword) {
                 IconButton(onClick = { passwordVisible = !passwordVisible }) {
                     Icon(
-                        if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        if (passwordVisible) InstrumentIcons.Eyeoff else InstrumentIcons.Eye,
                         if (passwordVisible) stringResource(R.string.text_field_hide_password) else stringResource(R.string.text_field_reveal_password),
                         modifier = Modifier.size(20.dp),
                         tint = VelaColors.TextMuted
@@ -123,7 +118,7 @@ fun VelaSearchField(
         placeholder = { Text(placeholder, color = VelaColors.TextMuted.copy(alpha = 0.5f)) },
         leadingIcon = {
             Icon(
-                Icons.Filled.Search,
+                InstrumentIcons.Search,
                 null,
                 modifier = Modifier.size(22.dp),
                 tint = if (query.isNotEmpty()) VelaColors.Green else VelaColors.TextMuted
@@ -132,7 +127,7 @@ fun VelaSearchField(
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Filled.Close, stringResource(R.string.text_field_clear_search), modifier = Modifier.size(18.dp), tint = VelaColors.TextMuted)
+                    Icon(InstrumentIcons.X, stringResource(R.string.text_field_clear_search), modifier = Modifier.size(18.dp), tint = VelaColors.TextMuted)
                 }
             }
         },

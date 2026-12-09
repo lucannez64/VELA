@@ -7,8 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import com.vela.android.ui.components.InstrumentIcons
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -137,7 +136,7 @@ fun AuditLogScreen(onBack: () -> Unit, entriesOverride: List<AuditEntry>? = null
 
     Column(Modifier.fillMaxSize().background(VelaColors.SurfaceBase).padding(horizontal = 20.dp).padding(top = 4.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            InstrumentIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack, size = 38.dp, iconSize = 17.dp)
+            InstrumentIconButton(InstrumentIcons.Back, stringResource(R.string.common_back), onBack, size = 38.dp, iconSize = 17.dp)
             Spacer(Modifier.width(10.dp))
             Text("VELA", fontFamily = InstrumentBody, fontWeight = FontWeight.Medium,
                 fontSize = 13.sp, letterSpacing = 1.8.sp, color = VelaColors.TextPrimary)

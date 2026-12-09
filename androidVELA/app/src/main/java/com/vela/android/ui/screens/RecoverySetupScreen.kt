@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Key
+import com.vela.android.ui.components.InstrumentIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -76,7 +74,7 @@ fun RecoverySetupScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                Icon(InstrumentIcons.Back, contentDescription = stringResource(R.string.common_back))
             }
             Spacer(Modifier.width(4.dp))
             Text(stringResource(R.string.recovery_setup_title), fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -180,7 +178,7 @@ fun RecoverySetupScreen(onBack: () -> Unit) {
                     },
                     style = VelaButtonStyle.Gradient,
                     enabled = !isSettingUp,
-                    icon = Icons.Filled.Key
+                    icon = InstrumentIcons.Key
                 )
             } else {
                 Text(

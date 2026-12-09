@@ -15,11 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -140,7 +135,7 @@ private fun LinkedAppRow(
             // Says what the grant is actually tied to. An unpinned link follows
             // the package name wherever it goes; a pinned one does not.
             Icon(
-                Icons.Filled.Lock,
+                InstrumentIcons.Lock,
                 stringResource(R.string.linked_apps_signing_key_verified),
                 tint = VelaColors.Green,
                 modifier = Modifier.size(16.dp),
@@ -153,7 +148,7 @@ private fun LinkedAppRow(
             )
         }
         IconButton(onClick = onUnlink) {
-            Icon(Icons.Filled.Close, stringResource(R.string.linked_apps_remove_link), tint = VelaColors.TextMuted)
+            Icon(InstrumentIcons.X, stringResource(R.string.linked_apps_remove_link), tint = VelaColors.TextMuted)
         }
     }
 }
@@ -264,7 +259,7 @@ private fun AppIcon(drawable: Drawable?) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Filled.Smartphone,
+                InstrumentIcons.Phone,
                 null,
                 tint = VelaColors.TextMuted,
                 modifier = Modifier.size(18.dp),

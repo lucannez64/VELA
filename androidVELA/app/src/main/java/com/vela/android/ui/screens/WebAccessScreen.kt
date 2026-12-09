@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.QrCodeScanner
+import com.vela.android.ui.components.InstrumentIcons
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -105,7 +103,7 @@ fun WebAccessScreen(onBack: () -> Unit) {
                     }
                 },
                 style = VelaButtonStyle.Surface,
-                icon = Icons.Filled.QrCodeScanner,
+                icon = InstrumentIcons.Qr,
                 enabled = !busy,
             )
 
@@ -191,7 +189,7 @@ fun WebAccessScreen(onBack: () -> Unit) {
                     }
                 },
                 style = VelaButtonStyle.Gradient,
-                icon = Icons.Filled.Public,
+                icon = InstrumentIcons.Globe,
                 enabled = !busy && qrJson != null,
             )
 

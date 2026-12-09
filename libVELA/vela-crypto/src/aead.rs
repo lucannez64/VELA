@@ -4,11 +4,11 @@
 //! to the ciphertext so that the nonce travels with the ciphertext.
 
 use chacha20poly1305::{
-    aead::{Aead, KeyInit},
+    aead::{Aead, AeadInPlace, KeyInit},
     XChaCha20Poly1305, XNonce,
 };
 use rand_core::{OsRng, RngCore};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::error::{Result, VelaError};
 
@@ -79,20 +79,19 @@ pub fn seal(key: &[u8; 32], plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>> {
     OsRng.fill_bytes(&mut nonce_bytes);
     let nonce = XNonce::from(nonce_bytes);
 
-    let ciphertext = cipher
-        .encrypt(
-            &nonce,
-            chacha20poly1305::aead::Payload {
-                msg: plaintext,
-                aad,
-            },
-        )
-        .map_err(|_| VelaError::AeadError)?;
-
-    let mut out = Vec::with_capacity(SEALED_MAGIC.len() + 24 + ciphertext.len());
+    let header_len = SEALED_MAGIC.len() + 24;
+    let mut out = Vec::with_capacity(header_len + plaintext.len() + 16);
     out.extend_from_slice(SEALED_MAGIC);
     out.extend_from_slice(&nonce_bytes);
-    out.extend_from_slice(&ciphertext);
+    out.extend_from_slice(plaintext);
+    let tag = match cipher.encrypt_in_place_detached(&nonce, aad, &mut out[header_len..]) {
+        Ok(tag) => tag,
+        Err(_) => {
+            out[header_len..].zeroize();
+            return Err(VelaError::AeadError);
+        }
+    };
+    out.extend_from_slice(&tag);
     Ok(out)
 }
 
@@ -139,13 +138,17 @@ pub fn encrypt(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>> {
     OsRng.fill_bytes(&mut nonce_bytes);
     let nonce = XNonce::from(nonce_bytes);
 
-    let ciphertext = cipher
-        .encrypt(&nonce, plaintext)
-        .map_err(|_| VelaError::AeadError)?;
-
-    let mut out = Vec::with_capacity(24 + ciphertext.len());
+    let mut out = Vec::with_capacity(24 + plaintext.len() + 16);
     out.extend_from_slice(&nonce_bytes);
-    out.extend_from_slice(&ciphertext);
+    out.extend_from_slice(plaintext);
+    let tag = match cipher.encrypt_in_place_detached(&nonce, b"", &mut out[24..]) {
+        Ok(tag) => tag,
+        Err(_) => {
+            out[24..].zeroize();
+            return Err(VelaError::AeadError);
+        }
+    };
+    out.extend_from_slice(&tag);
     Ok(out)
 }
 

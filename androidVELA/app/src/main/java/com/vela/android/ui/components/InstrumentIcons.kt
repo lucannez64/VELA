@@ -63,4 +63,7 @@ object InstrumentIcons {
     val Fingerprint: ImageVector by lazy { icon("fingerprint", 1.5f, Triple("M5 10a7 7 0 0 1 14 0M3 12v2m18-2v2M8 11a4 4 0 0 1 8 0v4c0 2-1 4-2 6M11 21c1-3 2-6 1-10M5 13c0 3-1 5-2 6M8 14c0 3-1 5-2 7M19 15c0 2-1 4-2 6", false, 0.0f)) }
     val Link: ImageVector by lazy { icon("link", 1.5f, Triple("m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M13 8l1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0", false, 1.0f)) }
     val Mail: ImageVector by lazy { icon("mail", 1.5f, Triple("M6,5h12a3,3 0 0,1 3,3v8a3,3 0 0,1 -3,3h-12a3,3 0 0,1 -3,-3v-8a3,3 0 0,1 3,-3Z", false, 0.0f), Triple("m4 7 8 6 8-6", false, 0.0f)) }
+    val Download: ImageVector by lazy { icon("download", 1.6f, Triple("M12 4v11M8 11l4 4 4-4M5 19h14", false, 0.0f)) }
+    val Qr: ImageVector by lazy { icon("qr", 1.6f, Triple("M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8zM14 14h2v2h-2z", false, 0.0f)) }
+    val Warn: ImageVector by lazy { icon("warn", 1.6f, Triple("M12 4 3.5 19h17zM12 10v4", false, 0.0f), Triple("M11.1,16.8a0.9,0.9 0 1,0 1.8,0a0.9,0.9 0 1,0 -1.8,0Z", true, 0.0f)) }
 }

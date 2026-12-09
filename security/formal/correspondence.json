@@ -115,7 +115,7 @@
         "security/formal/cryptoverif/kem_v2_x25519_gdh.ocv": "fc5f9fa9beb55117e6a4ff9a0496a8f5b5287f2d2b8724a7608f434848e96777",
         "security/formal/cryptoverif/kem_v2_mlkem_cca.ocv": "0aee82cc577eb7fa26b6525bbed79a1f08e2ce738edca8f2228b2ea946c01b5e",
         "security/formal/cryptoverif/kem_v1_x25519_baseline.ocv": "cf5b6b780c01cd8bca5749723f4f083b7deb29c09dac3ef6a3e94e30a06e39cb",
-        "libVELA/vela-crypto/src/aead.rs": "9e48d9122dbe59d689a5432c9805edf56551a2f805ca48c736ec7fd6aa08c3ca",
+        "libVELA/vela-crypto/src/aead.rs": "b034e935d988a62cb9a43db199892b6bc574d5eb01b78341343370a0c5e071f4",
         "security/formal/cryptoverif/kem_dem_seal_share.ocv": "e3748c7aae82802d9a088e221ba0f4babb9e7165ed054dd6ad687a2c5e445725",
         "security/formal/cryptoverif/kem_v2_x25519_gdh_nonuniform.ocv": "d85cef886c776209a68a430ad51007e3c1caa3a07e03bc5833eb9094370c5726",
         "security/formal/cryptoverif/HPKE-LICENSE.txt": "590b84bda61a1562c260501aac68769dd751ca077d61dd634797ea858981eeec"
@@ -155,7 +155,7 @@
         "security/formal/tests/test_cryptoverif_runner.py": "dcaccec52def47be3e913e2c106728633a8a65de1ce1cc91cdd32bf47fef406d",
         "libVELA/vela-crypto/src/kem.rs": "745ad9fa88d14048fee7fcd73a8843be83984037b9d228bc0223da78e61749cd",
         "libVELA/vela-crypto/src/signing.rs": "3b235d4eac8cd0d71e49fa725bfadddf8b79e5dd93124dc6e054953bcd958889",
-        "libVELA/vela-crypto/src/aead.rs": "9e48d9122dbe59d689a5432c9805edf56551a2f805ca48c736ec7fd6aa08c3ca",
+        "libVELA/vela-crypto/src/aead.rs": "b034e935d988a62cb9a43db199892b6bc574d5eb01b78341343370a0c5e071f4",
         "security/formal/cryptoverif/kem_v2_x25519_gdh_nonuniform.ocv": "d85cef886c776209a68a430ad51007e3c1caa3a07e03bc5833eb9094370c5726",
         "security/formal/cryptoverif/HPKE-LICENSE.txt": "590b84bda61a1562c260501aac68769dd751ca077d61dd634797ea858981eeec",
         "security/formal/check-cryptoverif-bound.py": "6ce6ff75912a92d1eac0d49a3eb4b85bb5783fa23a7010cc6fbea6fa855ccfcd",
@@ -239,7 +239,7 @@
     {
       "boundary": "local mobile sync admission, epoch kernel and fail-closed auth implementation (4 Rust contracts +6 epoch lemmas; JVM-tested native auth/pin/RMS corrections passed focused internal review; hosted on fdee2bc; byte/FFI/storage traces unproved)",
       "artifacts": {
-        "androidVELA/app/build.gradle.kts": "cec234c2de8917756f2b2b12b7a617dff87ebce3bb6ba5f2218c7ed5e54e5bf1",
+        "androidVELA/app/build.gradle.kts": "2802569686387f0fa315b5fcebf696ad4a45685fe19c5ce136756357efc92654",
         "androidVELA/app/src/main/java/com/vela/android/MainActivity.kt": "43c74bcf8d027f9546866fd95fff7c4e3819ffe2af43a3023115f44f5055f7d4",
         "androidVELA/app/src/main/java/com/vela/android/core/LocalVaultRepository.kt": "4a57a7bbb66c555ab73f9295cfff7eaa2fdb0db118ae005de2a90564201ce3a2",
         "androidVELA/app/src/main/java/com/vela/android/core/NativeVelaCore.kt": "7210376200e368a55981d5cb27e957fd540e68367b7231fa0db6f581c585d6f7",

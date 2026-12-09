@@ -15,11 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,8 +92,8 @@ fun SharingScreen(items: List<VaultItem>, onBack: () -> Unit, preselectedItemId:
         ScreenHeader(stringResource(R.string.sharing_title), onBack)
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VelaButton(stringResource(R.string.sharing_tab_received), { sentTab = false }, style = if (!sentTab) VelaButtonStyle.Tonal else VelaButtonStyle.Surface, icon = Icons.Filled.Inbox, fullWidth = false)
-            VelaButton(stringResource(R.string.sharing_tab_sent), { sentTab = true }, style = if (sentTab) VelaButtonStyle.Tonal else VelaButtonStyle.Surface, icon = Icons.Filled.Send, fullWidth = false)
+            VelaButton(stringResource(R.string.sharing_tab_received), { sentTab = false }, style = if (!sentTab) VelaButtonStyle.Tonal else VelaButtonStyle.Surface, icon = InstrumentIcons.Mail, fullWidth = false)
+            VelaButton(stringResource(R.string.sharing_tab_sent), { sentTab = true }, style = if (sentTab) VelaButtonStyle.Tonal else VelaButtonStyle.Surface, icon = InstrumentIcons.Share, fullWidth = false)
         }
         error?.let {
             Spacer(Modifier.height(10.dp))
@@ -222,7 +217,7 @@ private fun ItemPickerDialog(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            Icons.Filled.SearchOff,
+                            InstrumentIcons.Search,
                             null,
                             modifier = Modifier.size(36.dp),
                             tint = VelaColors.TextMuted

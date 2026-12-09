@@ -167,6 +167,11 @@ struct InstrumentRootView: View {
         if env["VELA_SHEET"] == "add", addSheet == nil {
             addSheet = AddRequest(password: nil)
         }
+        if let readyPath = env["VELA_READY_FILE"], !readyPath.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                try? "ready\n".write(toFile: readyPath, atomically: true, encoding: .utf8)
+            }
+        }
         #endif
     }
 
