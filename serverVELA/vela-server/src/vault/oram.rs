@@ -5,6 +5,7 @@ use axum::{
 };
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use chrono::Utc;
+use futures_util::stream::{self, StreamExt as _};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -78,64 +79,79 @@ pub async fn get_path(
     let mut buckets = Vec::with_capacity(indices.len());
 
     // Serve only the account's current-epoch rows (re-keying design §5).
-    let read_epoch = crate::vault::rekey::read_epoch(&state, &session.user_id.to_string()).await?;
+    let user_id_str = session.user_id.to_string();
+    let read_epoch = crate::vault::rekey::read_epoch(&state, &user_id_str).await?;
 
-    for bucket_index in indices {
-        use vela_rekey_policy::executor::{
-            classify_oram_read, plan_read_oram_bucket, OramReadObservation, ReadOutcome,
-        };
-        let plan = plan_read_oram_bucket(
-            session.user_id.to_string(),
-            tree_id.clone(),
-            bucket_index as i64,
-            read_epoch,
-        );
-        let mut sql = crate::vault::sql::PoolSql(&state);
-        let mut read_error: Option<anyhow::Error> = None;
-        let outcome = match crate::vault::sql::run_read(&mut sql, &plan).await {
-            Ok(rows) => ReadOutcome::Rows(crate::vault::sql::oram_row_view(&rows)),
-            Err(error) => {
-                read_error = Some(error);
-                ReadOutcome::Failed
-            }
-        };
+    // Run per-bucket verified reads concurrently across the Turso connection pool
+    // while preserving exact path bucket order.
+    let results: Vec<Result<OramBucket>> = stream::iter(indices)
+        .map(|bucket_index| {
+            let state = &state;
+            let user_id_str = &user_id_str;
+            let tree_id = &tree_id;
+            async move {
+                use vela_rekey_policy::executor::{
+                    classify_oram_read, plan_read_oram_bucket, OramReadObservation, ReadOutcome,
+                };
+                let plan = plan_read_oram_bucket(
+                    user_id_str.clone(),
+                    tree_id.clone(),
+                    bucket_index as i64,
+                    read_epoch,
+                );
+                let mut sql = crate::vault::sql::PoolSql(state);
+                let mut read_error: Option<anyhow::Error> = None;
+                let outcome = match crate::vault::sql::run_read(&mut sql, &plan).await {
+                    Ok(mut rows) => ReadOutcome::Rows(crate::vault::sql::oram_row_view(&mut rows)),
+                    Err(error) => {
+                        read_error = Some(error);
+                        ReadOutcome::Failed
+                    }
+                };
 
-        match classify_oram_read(outcome) {
-            OramReadObservation::Found(view) => {
-                let version = view
-                    .version
-                    .ok_or_else(|| AppError::Internal("expected integer".into()))?;
-                let lamport_clock = view
-                    .lamport_clock
-                    .ok_or_else(|| AppError::Internal("expected integer".into()))?;
-                let last_writer = view.last_writer.as_deref().and_then(|text| Uuid::parse_str(text).ok());
-                let ciphertext = view
-                    .ciphertext
-                    .ok_or_else(|| AppError::Internal("expected ciphertext".into()))?;
-                buckets.push(OramBucket {
-                    bucket_index,
-                    version,
-                    lamport_clock,
-                    last_writer,
-                    ciphertext: Some(ciphertext),
-                });
+                match classify_oram_read(outcome) {
+                    OramReadObservation::Found(view) => {
+                        let version = view
+                            .version
+                            .ok_or_else(|| AppError::Internal("expected integer".into()))?;
+                        let lamport_clock = view
+                            .lamport_clock
+                            .ok_or_else(|| AppError::Internal("expected integer".into()))?;
+                        let last_writer = view
+                            .last_writer
+                            .as_deref()
+                            .and_then(|text| Uuid::parse_str(text).ok());
+                        let ciphertext = view
+                            .ciphertext
+                            .ok_or_else(|| AppError::Internal("expected ciphertext".into()))?;
+                        Ok(OramBucket {
+                            bucket_index,
+                            version,
+                            lamport_clock,
+                            last_writer,
+                            ciphertext: Some(ciphertext),
+                        })
+                    }
+                    OramReadObservation::Missing => Ok(OramBucket {
+                        bucket_index,
+                        version: 0,
+                        lamport_clock: 0,
+                        last_writer: None,
+                        ciphertext: None,
+                    }),
+                    OramReadObservation::Storage => Err(AppError::Internal(match read_error {
+                        Some(error) => error.to_string(),
+                        None => "ORAM bucket lookup failed".into(),
+                    })),
+                }
             }
-            OramReadObservation::Missing => {
-                buckets.push(OramBucket {
-                    bucket_index,
-                    version: 0,
-                    lamport_clock: 0,
-                    last_writer: None,
-                    ciphertext: None,
-                });
-            }
-            OramReadObservation::Storage => {
-                return Err(AppError::Internal(match read_error {
-                    Some(error) => error.to_string(),
-                    None => "ORAM bucket lookup failed".into(),
-                }));
-            }
-        }
+        })
+        .buffered(8)
+        .collect()
+        .await;
+
+    for bucket in results {
+        buckets.push(bucket?);
     }
 
     let mut headers = HeaderMap::new();

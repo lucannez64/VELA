@@ -12,7 +12,7 @@ ARG BUN_VERSION=1.2.19
 ARG WASM_PACK_VERSION=0.13.1
 # bun (JS toolchain), wasm-pack (prebuilt tarball), and the wasm target.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl ca-certificates unzip \
+ && apt-get install -y --no-install-recommends curl ca-certificates unzip brotli \
  && rm -rf /var/lib/apt/lists/* \
  && curl -fsSL https://bun.sh/install | bash -s -- "bun-v${BUN_VERSION}" \
  && curl -fsSL "https://github.com/rustwasm/wasm-pack/releases/download/v${WASM_PACK_VERSION}/wasm-pack-v${WASM_PACK_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
@@ -40,7 +40,10 @@ WORKDIR /src/webVELA
 RUN --mount=type=cache,id=vela-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,id=vela-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
     --mount=type=cache,id=vela-web-target,target=/src/libVELA/vela-wasm-bridge/target,sharing=locked \
-    bun run build:all
+    bun run build:all \
+ && find /src/webVELA/dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.wasm' -o -name '*.svg' -o -name '*.html' -o -name '*.json' \) \
+      -exec brotli -f -k -q 11 {} + \
+      -exec gzip -f -k -9 {} +
 
 # ---- server build stage ----
 # rust:1-bookworm, manifest-list digest resolved 2026-11-04.

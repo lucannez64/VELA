@@ -45,6 +45,18 @@ impl VelaRow {
             _ => None,
         }
     }
+    /// Move a text cell out of this row without cloning (replacing it with `Null`).
+    pub fn take_text(&mut self, idx: usize) -> Option<String> {
+        let slot = self.values.get_mut(idx)?;
+        if matches!(slot, TursoValue::Text(_)) {
+            match std::mem::replace(slot, TursoValue::Null) {
+                TursoValue::Text(s) => Some(s),
+                _ => unreachable!(),
+            }
+        } else {
+            None
+        }
+    }
     /// 64-bit integer cell (SQLite may return INTEGER or a numeric TEXT).
     pub fn i64(&self, idx: usize) -> Option<i64> {
         match self.get(idx)? {
@@ -112,8 +124,12 @@ impl TursoDb {
         let mut conns = Vec::with_capacity(n);
         let mut tx = Vec::with_capacity(n);
         for _ in 0..n {
-            conns.push(db.connect()?);
-            tx.push(Arc::new(tokio::sync::Mutex::new(db.connect()?)));
+            let c = db.connect()?;
+            Self::tune_connection(&c).await;
+            conns.push(c);
+            let tc = db.connect()?;
+            Self::tune_connection(&tc).await;
+            tx.push(Arc::new(tokio::sync::Mutex::new(tc)));
         }
         let this = Self {
             conns,
@@ -172,6 +188,16 @@ impl TursoDb {
         Ok(())
     }
 
+    /// Configure per-connection SQLite/Turso tuning (busy timeout, WAL, cache).
+    /// Unsupported pragmas are ignored so upgrades across Turso versions stay safe.
+    async fn tune_connection(conn: &turso::Connection) {
+        let _ = conn.busy_timeout(std::time::Duration::from_secs(5));
+        let _ = conn.pragma_update("journal_mode", "WAL").await;
+        let _ = conn.pragma_update("synchronous", "NORMAL").await;
+        let _ = conn.pragma_update("cache_size", -16000).await;
+        let _ = conn.pragma_update("temp_store", "MEMORY").await;
+    }
+
     fn conn(&self) -> &turso::Connection {
         &self.conns[self.idx.fetch_add(1, Ordering::Relaxed) % self.conns.len()]
     }
@@ -204,12 +230,13 @@ impl TxGuard {
         sql: &str,
         params: Vec<turso::Value>,
     ) -> anyhow::Result<Vec<VelaRow>> {
-        let mut stream = self
+        let mut stmt = self
             .guard
             .as_ref()
             .expect("tx guard taken while in use")
-            .query(sql, params)
+            .prepare_cached(sql)
             .await?;
+        let mut stream = stmt.query(params).await?;
         let mut out = Vec::new();
         while let Some(row) = stream.next().await? {
             let mut values = Vec::with_capacity(row.column_count());
@@ -222,12 +249,13 @@ impl TxGuard {
     }
 
     pub async fn execute(&self, sql: &str, params: Vec<turso::Value>) -> anyhow::Result<u64> {
-        Ok(self
+        let mut stmt = self
             .guard
             .as_ref()
             .expect("tx guard taken while in use")
-            .execute(sql, params)
-            .await?)
+            .prepare_cached(sql)
+            .await?;
+        Ok(stmt.execute(params).await?)
     }
 
     /// COMMIT and release the connection back to the tx pool.
@@ -283,7 +311,8 @@ impl Drop for TxGuard {
 
 impl Db for TursoDb {
     async fn query(&self, sql: &str, params: Vec<turso::Value>) -> anyhow::Result<Vec<VelaRow>> {
-        let mut stream = self.conn().query(sql, params).await?;
+        let mut stmt = self.conn().prepare_cached(sql).await?;
+        let mut stream = stmt.query(params).await?;
         let mut out = Vec::new();
         while let Some(row) = stream.next().await? {
             let mut values = Vec::with_capacity(row.column_count());
@@ -296,7 +325,8 @@ impl Db for TursoDb {
     }
 
     async fn execute(&self, sql: &str, params: Vec<turso::Value>) -> anyhow::Result<u64> {
-        Ok(self.conn().execute(sql, params).await?)
+        let mut stmt = self.conn().prepare_cached(sql).await?;
+        Ok(stmt.execute(params).await?)
     }
 
     async fn execute_batch(&self, sql: &str) -> anyhow::Result<()> {
