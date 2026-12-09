@@ -403,6 +403,16 @@ jobs:
 
       - name: Install lld linker
         run: |
+          if command -v ld.lld >/dev/null 2>&1; then
+            exit 0
+          fi
+          for candidate in /usr/bin/ld.lld-*; do
+            if [ -x "$candidate" ]; then
+              sudo ln -sf "$candidate" /usr/local/bin/ld.lld
+              command -v ld.lld
+              exit 0
+            fi
+          done
           sudo rm -f /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources
           sudo tee /etc/apt/sources.list.d/vela-snapshot.sources >/dev/null <<'EOF'
           Types: deb
@@ -411,8 +421,17 @@ jobs:
           Components: main restricted universe multiverse
           Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
           EOF
-          sudo apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=3 update -qq
-          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends lld
+          # snapshot.ubuntu.com can answer 5xx; retry both index fetch and package download.
+          for try in 1 2 3 4 5 6; do
+            sudo apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 --error-on=any update -qq && break
+            test "$try" -lt 6 || exit 1
+            sleep 15
+          done
+          for try in 1 2 3 4 5 6; do
+            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends lld && break
+            test "$try" -lt 6 || exit 1
+            sleep 15
+          done
 
       # Same target layout as formal-rekey (see there); one cache per shard,
       # since each shard builds a different set of test binaries.
@@ -1088,6 +1107,16 @@ jobs:
 
       - name: Install lld linker
         run: |
+          if command -v ld.lld >/dev/null 2>&1; then
+            exit 0
+          fi
+          for candidate in /usr/bin/ld.lld-*; do
+            if [ -x "$candidate" ]; then
+              sudo ln -sf "$candidate" /usr/local/bin/ld.lld
+              command -v ld.lld
+              exit 0
+            fi
+          done
           sudo rm -f /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources
           sudo tee /etc/apt/sources.list.d/vela-snapshot.sources >/dev/null <<'EOF'
           Types: deb
@@ -1096,8 +1125,17 @@ jobs:
           Components: main restricted universe multiverse
           Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
           EOF
-          sudo apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=3 update -qq
-          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends lld
+          # snapshot.ubuntu.com can answer 5xx; retry both index fetch and package download.
+          for try in 1 2 3 4 5 6; do
+            sudo apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 --error-on=any update -qq && break
+            test "$try" -lt 6 || exit 1
+            sleep 15
+          done
+          for try in 1 2 3 4 5 6; do
+            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends lld && break
+            test "$try" -lt 6 || exit 1
+            sleep 15
+          done
 
       # Its own cache: `cargo build` of the server resolves features differently
       # from formal-rekey's `cargo test`, so sharing that cache only partly helps.
