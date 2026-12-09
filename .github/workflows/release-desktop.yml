@@ -40,12 +40,34 @@ permissions:
   contents: write
 
 jobs:
+  test-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Lint and test React frontend
+        working-directory: desktopVELA
+        run: |
+          bun install --frozen-lockfile
+          bun run lint
+          bun run test
+
   build-windows:
     runs-on: windows-latest
+    env:
+      # Same content-hash cache as build-linux: stops vendor/gpui-ce from
+      # recompiling on fresh checkout mtimes.
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: "true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # need full history for `git rev-list --count`
+
+      - name: Run sccache-cache
+        uses: mozilla-actions/sccache-action@7d986dd989559c6ecdb630a3fd2557667be217ad # v0.0.9
 
       - name: Derive version from commit
         id: version
@@ -57,13 +79,6 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "tag=desktop-v$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Stamp version into the GPUI crate
-        shell: bash
-        run: |
-          sed -i '0,/^version = ".*"$/s//version = "${{ steps.version.outputs.version }}"/' \
-            desktopVELA/src-gpui/Cargo.toml
-          grep -m1 '^version' desktopVELA/src-gpui/Cargo.toml
 
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
 
@@ -92,9 +107,21 @@ jobs:
         working-directory: desktopVELA
         run: cargo test -p vela-desktop-gpui
 
+      # Stamp after tests so the version change does not bust test artifacts.
+      - name: Stamp version into the GPUI crate
+        shell: bash
+        run: |
+          sed -i '0,/^version = ".*"$/s//version = "${{ steps.version.outputs.version }}"/' \
+            desktopVELA/src-gpui/Cargo.toml
+          grep -m1 '^version' desktopVELA/src-gpui/Cargo.toml
+
       - name: Build GPUI app and native-messaging host
         working-directory: desktopVELA
         run: cargo build --release -p vela-desktop-gpui -p vela-nm-host -p vela-win-passkey
+
+      - name: sccache stats
+        if: always()
+        run: sccache --show-stats
 
       # The sparse identity package for the system-wide passkey provider.
       # Shipped unsigned; the release pipeline signs it alongside the
@@ -251,17 +278,6 @@ jobs:
           DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent
         run: cargo test -p vela-desktop-core -p vela-desktop-gpui -p vela-e2e
 
-      # React renderer unit tests (vitest) — the frontend has its own test
-      # suite under desktopVELA/src.
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-
-      - name: Test frontend
-        working-directory: desktopVELA
-        run: |
-          bun install
-          bun run lint
-          bun run test
-
       # Not a general clippy gate (the tree has pre-existing warnings) — just
       # the runtime-coupling guard from clippy.toml, which turns "panics on a
       # machine none of us has" into a red PR. See that file for the why.
@@ -287,11 +303,14 @@ jobs:
         if: always()
         run: sccache --show-stats
 
+      - name: Install cargo-deb and cargo-generate-rpm
+        uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
+        with:
+          tool: cargo-deb@3.8.0,cargo-generate-rpm@0.21.1
+
       - name: Package .deb and .rpm
         working-directory: desktopVELA/src-gpui
         run: |
-          cargo install --locked --version 3.8.0 cargo-deb
-          cargo install --locked --version 0.21.1 cargo-generate-rpm
           # --no-build/--no-strip: reuse the release binary built above rather
           # than triggering a second compile of the whole gpui tree.
           cargo deb --no-build --output ../target/debian/

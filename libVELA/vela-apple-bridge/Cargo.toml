@@ -22,3 +22,9 @@ vela-client-recovery-policy = { path = "../vela-client-recovery-policy" }
 vela-sync-policy = { path = "../vela-sync-policy" }
 # Opened chunk plaintext is wiped on drop (same as the Android bridge).
 zeroize = "1"
+
+# Optimize static libraries linked into VelaCore.xcframework for size and speed.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

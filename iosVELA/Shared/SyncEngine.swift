@@ -242,20 +242,28 @@ struct SyncEngine {
     /// Split a string into pieces of at most `maxBytes` UTF-8 bytes, never cutting
     /// a character (matches Android `splitUtf8Chunks`).
     static func splitUtf8(_ value: String, _ maxBytes: Int) -> [String] {
+        let utf8 = value.utf8
+        if utf8.count <= maxBytes { return [value] }
         var out: [String] = []
-        var current = ""
-        var currentBytes = 0
-        for ch in value {
-            let bytes = String(ch).utf8.count
-            if !current.isEmpty && currentBytes + bytes > maxBytes {
-                out.append(current)
-                current = ""
-                currentBytes = 0
+        var start = value.startIndex
+        while start < value.endIndex {
+            let remaining = utf8.distance(from: start, to: value.endIndex)
+            if remaining <= maxBytes {
+                out.append(String(value[start...]))
+                break
             }
-            current.append(ch)
-            currentBytes += bytes
+            var end = utf8.index(start, offsetBy: maxBytes)
+            // Walk back to a Character boundary so multi-byte scalars and
+            // extended grapheme clusters are never split.
+            while end > start && end.samePosition(in: value) == nil {
+                end = utf8.index(before: end)
+            }
+            if end == start {
+                end = value.index(after: start)
+            }
+            out.append(String(value[start..<end]))
+            start = end
         }
-        if !current.isEmpty || out.isEmpty { out.append(current) }
         return out
     }
 

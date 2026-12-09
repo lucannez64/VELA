@@ -57,22 +57,31 @@ const DATA_PREFIX = 'vault-data-';
 function dataChunkId(i: number): string {
   return DATA_PREFIX + String(i).padStart(6, '0');
 }
+const utf8Encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder();
 function splitUtf8(s: string, maxBytes: number): string[] {
-  const enc = new TextEncoder();
+  if (s.length === 0) return [''];
+  const bytes = utf8Encoder.encode(s);
+  if (bytes.length <= maxBytes) return [s];
   const out: string[] = [];
-  let cur = '';
-  let curBytes = 0;
-  for (const ch of s) {
-    const b = enc.encode(ch).length;
-    if (cur && curBytes + b > maxBytes) {
-      out.push(cur);
-      cur = '';
-      curBytes = 0;
+  let start = 0;
+  while (start < bytes.length) {
+    let end = Math.min(start + maxBytes, bytes.length);
+    if (end < bytes.length) {
+      // Never split a multi-byte UTF-8 sequence (continuation bytes are 10xxxxxx).
+      while (end > start && (bytes[end] & 0xc0) === 0x80) {
+        end--;
+      }
+      if (end === start) {
+        end = start + 1;
+        while (end < bytes.length && (bytes[end] & 0xc0) === 0x80) {
+          end++;
+        }
+      }
     }
-    cur += ch;
-    curBytes += b;
+    out.push(utf8Decoder.decode(bytes.subarray(start, end)));
+    start = end;
   }
-  if (cur || out.length === 0) out.push(cur);
   return out;
 }
 

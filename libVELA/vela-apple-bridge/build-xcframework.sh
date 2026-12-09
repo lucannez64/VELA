@@ -11,6 +11,18 @@ HEADERS=include
 # crate's own directory, so resolve it the way cargo does.
 TARGET_DIR="$(cargo metadata --format-version 1 --no-deps | jq -r .target_directory)"
 
+if [[ "${1:-}" == "--sim-arm64-only" ]]; then
+  rustup target add aarch64-apple-ios-sim >/dev/null 2>&1 || true
+  echo "==> building for iOS simulator arm64 only (aarch64-apple-ios-sim)"
+  cargo build --release --target aarch64-apple-ios-sim
+  rm -rf "$OUT"
+  xcodebuild -create-xcframework \
+    -library "$TARGET_DIR/aarch64-apple-ios-sim/release/$LIB" -headers "$HEADERS" \
+    -output "$OUT"
+  echo "==> created $OUT (sim-arm64-only)"
+  exit 0
+fi
+
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios >/dev/null 2>&1 || true
 
 echo "==> building for iOS device (aarch64-apple-ios)"

@@ -1060,6 +1060,12 @@ jobs:
         with:
           tool: cargo-audit@0.22.2,cargo-deny@0.20.2
 
+      - name: Cache pip for semgrep
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/pip
+          key: pip-semgrep-${{ runner.os }}-1.183.0
+
       - name: Install semgrep
         run: |
           python3 -m pip install --quiet 'semgrep==1.183.0'

@@ -41,7 +41,9 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+          # This job runs on Apple Silicon simulator only; ios-core.yml covers
+          # the full universal device + x86_64 simulator XCFramework.
+          targets: aarch64-apple-ios-sim
 
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -50,10 +52,13 @@ jobs:
           # VELA/target, so point rust-cache at it (cache-dir is relative to
           # the workspace dir).
 
-      - name: Build VelaCore.xcframework
-        run: bash libVELA/vela-apple-bridge/build-xcframework.sh
+      - name: Build VelaCore.xcframework (arm64 simulator)
+        run: bash libVELA/vela-apple-bridge/build-xcframework.sh --sim-arm64-only
 
       - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: brew install xcodegen
 
       - name: Generate Xcode project
@@ -70,7 +75,13 @@ jobs:
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
-          xcodebuild test \
+          xcodebuild build-for-testing \
+            -project VELA.xcodeproj -scheme VELA \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+          xcodebuild test-without-building \
             -project VELA.xcodeproj -scheme VELA \
             -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" \
@@ -140,7 +151,7 @@ jobs:
           REC_PID=$!
           sleep 2
           set +e
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project VELA.xcodeproj -scheme VELA \
             -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" \

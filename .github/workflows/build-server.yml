@@ -61,8 +61,8 @@ jobs:
             CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=server-release
+          cache-to: type=gha,mode=max,scope=server-release
 
       # Optional: auto-redeploy in Coolify after a new image is pushed.
       # Set repo secret COOLIFY_DEPLOY_HOOK (the app's Coolify deploy webhook URL,

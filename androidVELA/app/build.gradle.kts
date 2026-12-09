@@ -229,7 +229,11 @@ tasks.register("buildRustBridge") {
             // .cargo/config.toml redirects it to VELA/target, and the Android
             // triples are unique to this build anyway.
             cargo.environment()["CARGO_TARGET_DIR"] = File(bridgeDir, "target").absolutePath
-            cargo.environment()["CARGO_BUILD_JOBS"] = "1"
+            // Respect an explicit caller override, otherwise let Cargo use all
+            // available cores instead of capping every ABI build to 1 thread.
+            System.getenv("CARGO_BUILD_JOBS")?.takeIf { it.isNotBlank() }?.let {
+                cargo.environment()["CARGO_BUILD_JOBS"] = it
+            }
             cargo.environment()[rustTargetLinkerEnv(abi.rustTarget)] = linker.absolutePath
             cargo.environment()[abi.ccEnv] = linker.absolutePath
             cargo.environment()["AR_${abi.rustTarget.replace("-", "_")}"] = ar.absolutePath

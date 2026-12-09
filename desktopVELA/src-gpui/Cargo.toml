@@ -26,7 +26,7 @@ chrono = "0.4"
 base64 = "0.22"
 open = "5"
 qrcode = "0.14"
-image = "0.25.1"
+image = { version = "0.25.1", default-features = false, features = ["png"] }
 rfd = "0.15"
 # UI language detection (src/i18n.rs); version pinned to desktopVELA/Cargo.lock.
 sys-locale = "0.3.2"

@@ -21,3 +21,28 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 1
 debug = false
+
+# Pure-Rust PQ/symmetric crypto and embedded DB engines dominate conformance
+# test wall time (e.g. device_revocation_model's ~10k traces). Compiling these
+# cached dependencies at opt-level 3 speeds up dev/test runs without slowing
+# incremental rebuilds of local server crates.
+[profile.dev.package.vela-crypto]
+opt-level = 3
+[profile.dev.package.fips204]
+opt-level = 3
+[profile.dev.package.ml-kem]
+opt-level = 3
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.chacha20poly1305]
+opt-level = 3
+[profile.dev.package.blake3]
+opt-level = 3
+[profile.dev.package.ed25519-dalek]
+opt-level = 3
+[profile.dev.package.x25519-dalek]
+opt-level = 3
+[profile.dev.package.turso]
+opt-level = 3
+[profile.dev.package.sled]
+opt-level = 3
