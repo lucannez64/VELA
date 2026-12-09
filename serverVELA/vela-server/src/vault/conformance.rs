@@ -815,7 +815,7 @@ async fn chunk_executors_match_the_store_model() {
                         let view: ReadOutcome<Option<ChunkRowView>> =
                             match run_read(&mut sql, &stmt).await {
                                 Err(_) => ReadOutcome::Failed,
-                                Ok(rows) => ReadOutcome::Rows(chunk_row_view(&rows)),
+                                Ok(mut rows) => ReadOutcome::Rows(chunk_row_view(&mut rows)),
                             };
                         let observed =
                             policy::classify_chunk_read(&caller, epoch, false, &view);
@@ -1148,8 +1148,8 @@ async fn handler_io_matches_the_store_model() {
                         let mut sql = Faulty::new(Pool { db: &db, store: &store }, fault);
                         let observed = match run_read(&mut sql, &plan).await {
                             Err(_) => policy::classify_oram_read(ReadOutcome::Failed),
-                            Ok(rows) => policy::classify_oram_read(ReadOutcome::Rows(
-                                crate::vault::sql::oram_row_view(&rows),
+                            Ok(mut rows) => policy::classify_oram_read(ReadOutcome::Rows(
+                                crate::vault::sql::oram_row_view(&mut rows),
                             )),
                         };
                         let expected =

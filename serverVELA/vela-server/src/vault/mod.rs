@@ -39,21 +39,26 @@ async fn current_usage_bytes(state: &AppState, user_id: &str) -> Result<u64> {
     // Superseded rows left behind by a failed commit sweep and future shadow
     // rows must not count against the user.
     let user = user_id.to_string();
+    let chunks_plan = plan_usage_chunks(user.clone());
+    let oram_plan = plan_usage_oram(user);
+    let mut sql_chunks = crate::vault::sql::PoolSql(state);
+    let mut sql_oram = crate::vault::sql::PoolSql(state);
+    let (chunks_res, oram_res) = tokio::join!(
+        crate::vault::sql::run_read(&mut sql_chunks, &chunks_plan),
+        crate::vault::sql::run_read(&mut sql_oram, &oram_plan),
+    );
     let mut read_error: Option<anyhow::Error> = None;
-    let mut sql = crate::vault::sql::PoolSql(state);
-    let chunks = match crate::vault::sql::run_read(&mut sql, &plan_usage_chunks(user.clone())).await
-    {
+    let chunks = match chunks_res {
         Ok(rows) => ReadOutcome::Rows(crate::vault::sql::scalar_view(&rows)),
         Err(error) => {
             read_error = Some(error);
             ReadOutcome::Failed
         }
     };
-    // The historical query loop stopped at the first failure.
     let oram = if matches!(chunks, ReadOutcome::Failed) {
         ReadOutcome::Failed
     } else {
-        match crate::vault::sql::run_read(&mut sql, &plan_usage_oram(user)).await {
+        match oram_res {
             Ok(rows) => ReadOutcome::Rows(crate::vault::sql::scalar_view(&rows)),
             Err(error) => {
                 read_error = Some(error);

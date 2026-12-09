@@ -241,14 +241,15 @@ pub(crate) fn version_view(rows: &[VelaRow]) -> Option<i64> {
 }
 
 /// The first `SelectChunkRow` row, as the handler decodes it.
-pub(crate) fn chunk_row_view(rows: &[VelaRow]) -> Option<ChunkRowView> {
-    rows.first().map(|row| ChunkRowView {
-        chunk_id: row.text(0).map(String::from),
-        user_id: row.text(1).map(String::from),
+/// Moves large text cells out of `rows[0]` without cloning.
+pub(crate) fn chunk_row_view(rows: &mut [VelaRow]) -> Option<ChunkRowView> {
+    rows.first_mut().map(|row| ChunkRowView {
+        chunk_id: row.take_text(0),
+        user_id: row.take_text(1),
         version: row.i64(2),
         lamport_clock: row.i64(3),
-        last_writer: row.text(4).map(String::from),
-        ciphertext: row.text(5).map(String::from),
+        last_writer: row.take_text(4),
+        ciphertext: row.take_text(5),
         epoch: row.i64(6),
     })
 }
@@ -303,12 +304,13 @@ pub(crate) fn scalar_view(rows: &[VelaRow]) -> i64 {
 }
 
 /// The first `SelectOramRow` row.
-pub(crate) fn oram_row_view(rows: &[VelaRow]) -> Option<OramRowView> {
-    rows.first().map(|row| OramRowView {
+/// Moves the ciphertext text cell out of `rows[0]` without cloning.
+pub(crate) fn oram_row_view(rows: &mut [VelaRow]) -> Option<OramRowView> {
+    rows.first_mut().map(|row| OramRowView {
         version: row.i64(0),
         lamport_clock: row.i64(1),
-        last_writer: row.text(2).map(String::from),
-        ciphertext: row.text(3).map(String::from),
+        last_writer: row.take_text(2),
+        ciphertext: row.take_text(3),
     })
 }
 

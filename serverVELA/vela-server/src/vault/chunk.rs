@@ -68,27 +68,28 @@ impl GetChunkIo<'_> {
         let caller = self.session.user_id.to_string();
         let plan = plan_read_chunk(self.id.clone(), caller.clone(), read_epoch);
         let mut sql = crate::vault::sql::PoolSql(self.state);
-        let rows = match crate::vault::sql::run_read(&mut sql, &plan).await {
+        let mut rows = match crate::vault::sql::run_read(&mut sql, &plan).await {
             Err(error) => {
                 self.error = Some(AppError::Internal(error.to_string()));
                 return classify_chunk_read(&caller, read_epoch, false, &ReadOutcome::Failed);
             }
             Ok(rows) => rows,
         };
-        let view = crate::vault::sql::chunk_row_view(&rows);
-        match rows.first() {
-            None => classify_chunk_read(&caller, read_epoch, false, &ReadOutcome::Rows(view)),
+        let parse_failed = match rows.first() {
+            None => false,
             Some(raw) => match crate::db::parse_chunk_row_turso(raw) {
                 Ok(chunk) => {
                     self.chunk = Some(chunk);
-                    classify_chunk_read(&caller, read_epoch, false, &ReadOutcome::Rows(view))
+                    false
                 }
                 Err(error) => {
                     self.error = Some(error);
-                    classify_chunk_read(&caller, read_epoch, true, &ReadOutcome::Rows(view))
+                    true
                 }
             },
-        }
+        };
+        let view = crate::vault::sql::chunk_row_view(&mut rows);
+        classify_chunk_read(&caller, read_epoch, parse_failed, &ReadOutcome::Rows(view))
     }
 }
 
