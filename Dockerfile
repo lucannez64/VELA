@@ -37,9 +37,9 @@ COPY libVELA/vela-wasm-bridge/ libVELA/vela-wasm-bridge/
 COPY i18n/ i18n/
 COPY webVELA/ webVELA/
 WORKDIR /src/webVELA
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/cargo/git \
-    --mount=type=cache,target=/src/libVELA/vela-wasm-bridge/target \
+RUN --mount=type=cache,id=vela-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=vela-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,id=vela-web-target,target=/src/libVELA/vela-wasm-bridge/target,sharing=locked \
     bun run build:all
 
 # ---- server build stage ----
@@ -68,9 +68,9 @@ ENV CARGO_PROFILE_RELEASE_LTO=${CARGO_PROFILE_RELEASE_LTO} \
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS=${CARGO_PROFILE_RELEASE_CODEGEN_UNITS} \
     CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=clang \
     CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-Clink-arg=-fuse-ld=lld"
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/cargo/git \
-    --mount=type=cache,target=/src/serverVELA/target \
+RUN --mount=type=cache,id=vela-server-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=vela-server-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,id=vela-server-target,target=/src/serverVELA/target,sharing=locked \
     cargo build --release -p vela-server \
  && mkdir -p /out \
  && cp /src/serverVELA/target/release/vela-server /out/vela-server
