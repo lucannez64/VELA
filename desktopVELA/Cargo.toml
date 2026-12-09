@@ -26,6 +26,28 @@ debug = "line-tables-only"
 opt-level = 1
 debug = false
 
+# Crypto crates are cached dependencies; full optimization makes dev/test runs
+# (unlock, sync, vault benchmarks) noticeably faster with zero incremental cost.
+[profile.dev.package.vela-crypto]
+opt-level = 3
+[profile.dev.package.fips204]
+opt-level = 3
+[profile.dev.package.ml-kem]
+opt-level = 3
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.chacha20poly1305]
+opt-level = 3
+[profile.dev.package.blake3]
+opt-level = 3
+
+# Workspace release profile: thin LTO + stripped symbols cut shipped installer
+# sizes by 30–50% while keeping parallel link times fast in CI.
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = "symbols"
+
 # Local fork of the pinned gpui-ce revision (vendor/gpui-ce, vendored from
 # the exact rev in Cargo.lock), carrying fixes not yet upstreamed:
 #

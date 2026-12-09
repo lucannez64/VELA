@@ -87,7 +87,7 @@
   ]);
 
   let pageDetails = null;
-  let mutationObserver = null;
+  let locationWatcherAttached = false;
   let observedShadowRoots = new WeakSet();
   let lastLocationHref = globalThis.location.href;
 
@@ -135,7 +135,7 @@
   }
 
   function init() {
-    setupMutationObserver();
+    setupLocationWatcher();
     setupMessageListeners();
     setupDisconnectAction();
     initInlineAutofill();
@@ -144,18 +144,18 @@
     velaStartTotpAutofillWatch();
   }
 
-  function setupMutationObserver() {
-    if (mutationObserver) return;
-    mutationObserver = new MutationObserver(handleMutations);
-    mutationObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: Object.values(AUTOFILL_ATTRIBUTES),
-      childList: true,
-      subtree: true
-    });
+  function setupLocationWatcher() {
+    if (locationWatcherAttached) return;
+    locationWatcherAttached = true;
+    globalThis.addEventListener("popstate", handleLocationChange);
+    globalThis.addEventListener("hashchange", handleLocationChange);
+    document.addEventListener("focusin", handleLocationChange, true);
+    if (globalThis.navigation && typeof globalThis.navigation.addEventListener === "function") {
+      globalThis.navigation.addEventListener("navigatesuccess", handleLocationChange);
+    }
   }
 
-  function handleMutations(mutations) {
+  function handleLocationChange() {
     if (lastLocationHref !== globalThis.location.href) {
       lastLocationHref = globalThis.location.href;
       pageDetails = null;
@@ -172,6 +172,7 @@
     if (!api) return;
 
     const handleMessage = (message, sender, sendResponse) => {
+      handleLocationChange();
       const { command } = message;
       switch (command) {
         case "triggerAutofill":
@@ -382,9 +383,14 @@
   }
 
   function destroy() {
-    if (mutationObserver) {
-      mutationObserver.disconnect();
-      mutationObserver = null;
+    if (locationWatcherAttached) {
+      globalThis.removeEventListener("popstate", handleLocationChange);
+      globalThis.removeEventListener("hashchange", handleLocationChange);
+      document.removeEventListener("focusin", handleLocationChange, true);
+      if (globalThis.navigation && typeof globalThis.navigation.removeEventListener === "function") {
+        globalThis.navigation.removeEventListener("navigatesuccess", handleLocationChange);
+      }
+      locationWatcherAttached = false;
     }
     observedShadowRoots = new WeakSet();
     pageDetails = null;

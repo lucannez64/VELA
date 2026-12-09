@@ -35,3 +35,23 @@ uuid = { version = "1", features = ["js"] }
 
 [dev-dependencies]
 wasm-bindgen-test = "0.3"
+
+# Shrink the browser .wasm payload (standalone crate, not in a workspace).
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+# rustc enables WebAssembly 2.0 features (bulk-memory, sign-ext, etc.) by default
+# on wasm32-unknown-unknown; pass the matching flags to wasm-pack's wasm-opt.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = [
+    "-Os",
+    "--enable-bulk-memory",
+    "--enable-multivalue",
+    "--enable-mutable-globals",
+    "--enable-nontrapping-float-to-int",
+    "--enable-reference-types",
+    "--enable-sign-ext",
+]

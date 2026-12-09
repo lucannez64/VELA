@@ -21,6 +21,10 @@ RUN apt-get update \
  && rustup target add wasm32-unknown-unknown
 ENV PATH="/root/.bun/bin:${PATH}"
 WORKDIR /src
+# Install JS deps before copying Rust/TS sources so edits don't bust node_modules.
+COPY webVELA/package.json webVELA/bun.lock webVELA/
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    cd /src/webVELA && bun install --frozen-lockfile
 # vela-wasm-bridge depends on vela-crypto, vela-core and vela-sync-policy
 # (the verified download admission, U-27).
 COPY libVELA/vela-crypto/ libVELA/vela-crypto/
@@ -33,11 +37,17 @@ COPY libVELA/vela-wasm-bridge/ libVELA/vela-wasm-bridge/
 COPY i18n/ i18n/
 COPY webVELA/ webVELA/
 WORKDIR /src/webVELA
-RUN bun install --frozen-lockfile && bun run build:all
+RUN --mount=type=cache,id=vela-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=vela-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,id=vela-web-target,target=/src/libVELA/vela-wasm-bridge/target,sharing=locked \
+    bun run build:all
 
 # ---- server build stage ----
 # rust:1-bookworm, manifest-list digest resolved 2026-11-04.
 FROM rust:1-bookworm@sha256:c9155318d07341301a78b45ecdd81af2e43b8b297d64e8fd4c5e80d7735607c3 AS build
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends clang lld \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 # Copy only what the server workspace needs, preserving the relative layout that
 # vela-server's Cargo.toml expects: vela-crypto = { path = "../../libVELA/vela-crypto" }.
@@ -55,8 +65,15 @@ WORKDIR /src/serverVELA
 ARG CARGO_PROFILE_RELEASE_LTO=false
 ARG CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 ENV CARGO_PROFILE_RELEASE_LTO=${CARGO_PROFILE_RELEASE_LTO} \
-    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=${CARGO_PROFILE_RELEASE_CODEGEN_UNITS}
-RUN cargo build --release -p vela-server
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=${CARGO_PROFILE_RELEASE_CODEGEN_UNITS} \
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=clang \
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-Clink-arg=-fuse-ld=lld"
+RUN --mount=type=cache,id=vela-server-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=vela-server-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,id=vela-server-target,target=/src/serverVELA/target,sharing=locked \
+    cargo build --release -p vela-server \
+ && mkdir -p /out \
+ && cp /src/serverVELA/target/release/vela-server /out/vela-server
 
 # ---- runtime stage ----
 # debian:bookworm-slim, manifest-list digest resolved 2026-11-04.
@@ -65,7 +82,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates gosu \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --create-home --shell /usr/sbin/nologin vela
-COPY --from=build /src/serverVELA/target/release/vela-server /usr/local/bin/vela-server
+COPY --from=build /out/vela-server /usr/local/bin/vela-server
 # The built SPA, served same-origin by the server when WEB_DIR is set.
 COPY --from=web /src/webVELA/dist /usr/local/share/vela-web
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

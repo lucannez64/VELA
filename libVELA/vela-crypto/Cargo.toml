@@ -6,7 +6,8 @@ description = "VELA core cryptographic library: Hybrid KEM, AEAD, KDF, Shamir SS
 license = "MIT OR Apache-2.0"
 
 [lib]
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Every consumer (vela-server, desktop, android/apple/wasm bridges) links this as an rlib.
+crate-type = ["rlib"]
 
 [features]
 default = []

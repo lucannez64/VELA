@@ -21,6 +21,10 @@ on:
       - ".github/workflows/verify-server.yml"
   workflow_dispatch:
 
+concurrency:
+  group: verify-server-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,5 +40,5 @@ jobs:
           file: ./Dockerfile
           push: false
           tags: vela-server:verify
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=server-verify
+          cache-to: type=gha,mode=max,scope=server-verify

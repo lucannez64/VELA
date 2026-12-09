@@ -61,10 +61,29 @@ jobs:
           # fails before anything builds. Pin the packages we actually need.
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
 
+      - name: Cache Android NDK
+        id: ndk-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ env.NDK_VERSION }}
+          key: android-ndk-${{ runner.os }}-${{ env.NDK_VERSION }}
+
       - name: Install Android NDK
         run: |
-          sdkmanager "ndk;${NDK_VERSION}"
+          if [ "${{ steps.ndk-cache.outputs.cache-hit }}" != "true" ]; then
+            sdkmanager "ndk;${NDK_VERSION}"
+          fi
           echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Cache Gradle
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('androidVELA/**/*.gradle*', 'androidVELA/gradle/wrapper/gradle-wrapper.properties', 'androidVELA/gradle.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
