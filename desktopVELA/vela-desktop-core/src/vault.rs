@@ -56,17 +56,13 @@ pub struct VaultMeta {
     pub share_recipient: Option<String>,
 }
 
-#[derive(Clone, Serialize, Deserialize, PartialEq)]
-#[serde(tag = "item_type", rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
 pub enum VaultItem {
     Login {
-        #[serde(flatten)]
         meta: VaultMeta,
         url: String,
         username: String,
-        #[serde(rename = "password")]
         pass: String,
-        #[serde(default)]
         totp: Option<String>,
         /// Mobile apps the user linked to this login (`androidapp://<package>`).
         ///
@@ -74,7 +70,6 @@ pub enum VaultItem {
         /// desktop deserializes the synced vault into and re-serializes on the
         /// next write, so a field it does not know about is a field it deletes
         /// from every one of the user's devices (audit A-2).
-        #[serde(default, alias = "appIds")]
         app_ids: Vec<String>,
         /// Does this site make you re-prove the old password before changing
         /// it? The model's `SiteMode` (`security/formal/m9a_in_core_login.spthy`).
@@ -85,8 +80,6 @@ pub enum VaultItem {
         /// to one the holder picked, and the takeover outlives eviction — so
         /// `false` is the default, because a site has to be shown to be careful
         /// rather than assumed to be. See [`crate::login::SiteMode`].
-        #[serde(default, skip_serializing_if = "Option::is_none",
-                alias = "credentialChangeNeedsReauth")]
         credential_change_needs_reauth: Option<bool>,
         /// May VELA answer a second-factor prompt with this item's TOTP code
         /// when the site asked for something stronger?
@@ -97,55 +90,38 @@ pub enum VaultItem {
         /// weaker of the two factors the site offered. That is a real security
         /// decision and it is the account owner's to make, so it is off unless
         /// they turn it on, per item. See `crate::login::perform_login`.
-        #[serde(default, skip_serializing_if = "Option::is_none",
-                alias = "allowSecondFactorDowngrade")]
         allow_second_factor_downgrade: Option<bool>,
     },
     CreditCard {
-        #[serde(flatten)]
         meta: VaultMeta,
         number: String,
         exp: String,
         cvv: String,
-        #[serde(default)]
         pin: Option<String>,
-        #[serde(default, alias = "cardholderName")]
         cardholder_name: Option<String>,
     },
     SecureNote {
-        #[serde(flatten)]
         meta: VaultMeta,
         title: String,
         content: String,
     },
     Identity {
-        #[serde(flatten)]
         meta: VaultMeta,
-        #[serde(alias = "firstName")]
         first_name: String,
-        #[serde(alias = "lastName")]
         last_name: String,
         ssn: String,
     },
     FileBlob {
-        #[serde(flatten)]
         meta: VaultMeta,
-        #[serde(alias = "file_name")]
         filename: String,
-        #[serde(alias = "mime_type")]
         mime: String,
-        #[serde(default)]
         chunks: Vec<Uuid>,
     },
     BreachMonitor {
-        #[serde(flatten)]
         meta: VaultMeta,
         email: String,
-        #[serde(default, alias = "checked_at")]
         checked_at: Option<DateTime<Utc>>,
-        #[serde(default, alias = "breach_count")]
         breach_count: u32,
-        #[serde(default)]
         breaches: Vec<BreachEntry>,
     },
     /// A WebAuthn credential: one ES256 keypair scoped to one relying party.
@@ -158,26 +134,19 @@ pub enum VaultItem {
     /// meant to deliver (`credential_never_leaks`, which holds even for the
     /// credential in active use).
     Passkey {
-        #[serde(flatten)]
         meta: VaultMeta,
         /// The relying party ID this credential is scoped to, e.g.
         /// `example.com`. An assertion is only ever produced for a request
         /// whose RP ID matches this exactly.
-        #[serde(default, alias = "rpId")]
         rp_id: String,
-        #[serde(default, alias = "rpName")]
         rp_name: String,
         /// Opaque credential ID, base64url. The relying party stores this and
         /// echoes it back in `allowCredentials`.
-        #[serde(default, alias = "credentialId")]
         credential_id: String,
         /// The user handle the relying party knows this credential by,
         /// base64url.
-        #[serde(default, alias = "userHandle")]
         user_handle: String,
-        #[serde(default, alias = "userName")]
         user_name: String,
-        #[serde(default, alias = "userDisplayName")]
         user_display_name: String,
         /// The ES256 private scalar, base64url. **The secret.**
         ///
@@ -185,13 +154,435 @@ pub enum VaultItem {
         /// favorite/name edit round-trip) deserializes; `update_item` then
         /// restores the stored key from the existing item — the key is
         /// never carried through the front end and never overwritten.
-        #[serde(default, alias = "privateKey")]
         private_key: String,
         /// WebAuthn signature counter. Incremented on every assertion so a
         /// relying party can spot a cloned authenticator.
-        #[serde(default, alias = "signCount")]
         sign_count: u32,
     },
+}
+
+fn serialize_meta_entries<M: serde::ser::SerializeMap>(
+    map: &mut M,
+    meta: &VaultMeta,
+) -> Result<(), M::Error> {
+    if let Some(ref folder_id) = meta.rich.folder_id {
+        map.serialize_entry("folderId", folder_id)?;
+    }
+    if let Some(ref tag_ids) = meta.rich.tag_ids {
+        map.serialize_entry("tagIds", tag_ids)?;
+    }
+    if let Some(ref custom_fields) = meta.rich.custom_fields {
+        map.serialize_entry("customFields", custom_fields)?;
+    }
+    if let Some(ref additional_urls) = meta.rich.additional_urls {
+        map.serialize_entry("additionalUrls", additional_urls)?;
+    }
+    if let Some(ref identity_details) = meta.rich.identity_details {
+        map.serialize_entry("identityDetails", identity_details)?;
+    }
+    map.serialize_entry("id", &meta.id)?;
+    map.serialize_entry("name", &meta.name)?;
+    map.serialize_entry("notes", &meta.notes)?;
+    map.serialize_entry("createdAt", &meta.created_at)?;
+    map.serialize_entry("updatedAt", &meta.updated_at)?;
+    map.serialize_entry("lastModifiedDevice", &meta.last_modified_device)?;
+    map.serialize_entry("favorite", &meta.favorite)?;
+    map.serialize_entry("shared", &meta.shared)?;
+    map.serialize_entry("shareRecipient", &meta.share_recipient)?;
+    Ok(())
+}
+
+/// Direct flat `Serialize` for `VaultItem`: avoids Serde's triple nested
+/// `Content` buffering from `#[serde(tag = "item_type")]` + `#[serde(flatten)]`
+/// while preserving the exact wire JSON keys.
+impl Serialize for VaultItem {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap as _;
+        let mut map = serializer.serialize_map(None)?;
+        match self {
+            VaultItem::Login {
+                meta,
+                url,
+                username,
+                pass,
+                totp,
+                app_ids,
+                credential_change_needs_reauth,
+                allow_second_factor_downgrade,
+            } => {
+                map.serialize_entry("item_type", "login")?;
+                serialize_meta_entries(&mut map, meta)?;
+                map.serialize_entry("url", url)?;
+                map.serialize_entry("username", username)?;
+                map.serialize_entry("password", pass)?;
+                map.serialize_entry("totp", totp)?;
+                map.serialize_entry("app_ids", app_ids)?;
+                if let Some(v) = credential_change_needs_reauth {
+                    map.serialize_entry("credential_change_needs_reauth", v)?;
+                }
+                if let Some(v) = allow_second_factor_downgrade {
+                    map.serialize_entry("allow_second_factor_downgrade", v)?;
+                }
+            }
+            VaultItem::CreditCard {
+                meta,
+                number,
+                exp,
+                cvv,
+                pin,
+                cardholder_name,
+            } => {
+                map.serialize_entry("item_type", "creditCard")?;
+                serialize_meta_entries(&mut map, meta)?;
+                map.serialize_entry("number", number)?;
+                map.serialize_entry("exp", exp)?;
+                map.serialize_entry("cvv", cvv)?;
+                map.serialize_entry("pin", pin)?;
+                map.serialize_entry("cardholder_name", cardholder_name)?;
+            }
+            VaultItem::SecureNote {
+                meta,
+                title,
+                content,
+            } => {
+                map.serialize_entry("item_type", "secureNote")?;
+                serialize_meta_entries(&mut map, meta)?;
+                map.serialize_entry("title", title)?;
+                map.serialize_entry("content", content)?;
+            }
+            VaultItem::Identity {
+                meta,
+                first_name,
+                last_name,
+                ssn,
+            } => {
+                map.serialize_entry("item_type", "identity")?;
+                serialize_meta_entries(&mut map, meta)?;
+                map.serialize_entry("first_name", first_name)?;
+                map.serialize_entry("last_name", last_name)?;
+                map.serialize_entry("ssn", ssn)?;
+            }
+            VaultItem::FileBlob {
+                meta,
+                filename,
+                mime,
+                chunks,
+            } => {
+                map.serialize_entry("item_type", "fileBlob")?;
+                serialize_meta_entries(&mut map, meta)?;
+                map.serialize_entry("filename", filename)?;
+                map.serialize_entry("mime", mime)?;
+                map.serialize_entry("chunks", chunks)?;
+            }
+            VaultItem::BreachMonitor {
+                meta,
+                email,
+                checked_at,
+                breach_count,
+                breaches,
+            } => {
+                map.serialize_entry("item_type", "breachMonitor")?;
+                serialize_meta_entries(&mut map, meta)?;
+                map.serialize_entry("email", email)?;
+                map.serialize_entry("checked_at", checked_at)?;
+                map.serialize_entry("breach_count", breach_count)?;
+                map.serialize_entry("breaches", breaches)?;
+            }
+            VaultItem::Passkey {
+                meta,
+                rp_id,
+                rp_name,
+                credential_id,
+                user_handle,
+                user_name,
+                user_display_name,
+                private_key,
+                sign_count,
+            } => {
+                map.serialize_entry("item_type", "passkey")?;
+                serialize_meta_entries(&mut map, meta)?;
+                map.serialize_entry("rp_id", rp_id)?;
+                map.serialize_entry("rp_name", rp_name)?;
+                map.serialize_entry("credential_id", credential_id)?;
+                map.serialize_entry("user_handle", user_handle)?;
+                map.serialize_entry("user_name", user_name)?;
+                map.serialize_entry("user_display_name", user_display_name)?;
+                map.serialize_entry("private_key", private_key)?;
+                map.serialize_entry("sign_count", sign_count)?;
+            }
+        }
+        map.end()
+    }
+}
+
+/// Single-pass `Deserialize` for `VaultItem`: parses all `RichItemData`,
+/// `VaultMeta`, and variant fields directly from the map without intermediate
+/// `serde::de::Content` trees.
+impl<'de> Deserialize<'de> for VaultItem {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct VaultItemVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for VaultItemVisitor {
+            type Value = VaultItem;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a VaultItem JSON object with item_type")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Self::Value, A::Error> {
+                use serde::de::Error as _;
+
+                let mut item_type: Option<String> = None;
+
+                // RichItemData
+                let mut folder_id: Option<String> = None;
+                let mut tag_ids: Option<Vec<Uuid>> = None;
+                let mut custom_fields: Option<Vec<vela_core_rich::CustomField>> = None;
+                let mut additional_urls: Option<Vec<vela_core_rich::AdditionalUrl>> = None;
+                let mut identity_details: Option<vela_core_rich::IdentityDetails> = None;
+
+                // VaultMeta
+                let mut id: Option<String> = None;
+                let mut name: Option<String> = None;
+                let mut notes: Option<String> = None;
+                let mut created_at: Option<DateTime<Utc>> = None;
+                let mut updated_at: Option<DateTime<Utc>> = None;
+                let mut last_modified_device: Option<String> = None;
+                let mut favorite: Option<bool> = None;
+                let mut shared: Option<bool> = None;
+                let mut share_recipient: Option<String> = None;
+
+                // Login
+                let mut url: Option<String> = None;
+                let mut username: Option<String> = None;
+                let mut pass: Option<String> = None;
+                let mut totp: Option<String> = None;
+                let mut app_ids: Option<Vec<String>> = None;
+                let mut credential_change_needs_reauth: Option<bool> = None;
+                let mut allow_second_factor_downgrade: Option<bool> = None;
+
+                // CreditCard
+                let mut number: Option<String> = None;
+                let mut exp: Option<String> = None;
+                let mut cvv: Option<String> = None;
+                let mut pin: Option<String> = None;
+                let mut cardholder_name: Option<String> = None;
+
+                // SecureNote
+                let mut title: Option<String> = None;
+                let mut content: Option<String> = None;
+
+                // Identity
+                let mut first_name: Option<String> = None;
+                let mut last_name: Option<String> = None;
+                let mut ssn: Option<String> = None;
+
+                // FileBlob
+                let mut filename: Option<String> = None;
+                let mut mime: Option<String> = None;
+                let mut chunks: Option<Vec<Uuid>> = None;
+
+                // BreachMonitor
+                let mut email: Option<String> = None;
+                let mut checked_at: Option<DateTime<Utc>> = None;
+                let mut breach_count: Option<u32> = None;
+                let mut breaches: Option<Vec<BreachEntry>> = None;
+
+                // Passkey
+                let mut rp_id: Option<String> = None;
+                let mut rp_name: Option<String> = None;
+                let mut credential_id: Option<String> = None;
+                let mut user_handle: Option<String> = None;
+                let mut user_name: Option<String> = None;
+                let mut user_display_name: Option<String> = None;
+                let mut private_key: Option<String> = None;
+                let mut sign_count: Option<u32> = None;
+
+                while let Some(key) = map.next_key::<Cow<'de, str>>()? {
+                    match key.as_ref() {
+                        "item_type" => item_type = Some(map.next_value()?),
+
+                        // RichItemData
+                        "folderId" => folder_id = map.next_value()?,
+                        "tagIds" => tag_ids = map.next_value()?,
+                        "customFields" => custom_fields = map.next_value()?,
+                        "additionalUrls" => additional_urls = map.next_value()?,
+                        "identityDetails" => identity_details = map.next_value()?,
+
+                        // VaultMeta
+                        "id" => id = Some(map.next_value()?),
+                        "name" => name = Some(map.next_value()?),
+                        "notes" => notes = map.next_value()?,
+                        "createdAt" | "created_at" => created_at = Some(map.next_value()?),
+                        "updatedAt" | "updated_at" => updated_at = Some(map.next_value()?),
+                        "lastModifiedDevice" | "last_modified_device" => {
+                            last_modified_device = map.next_value()?
+                        }
+                        "favorite" => favorite = Some(map.next_value()?),
+                        "shared" => shared = Some(map.next_value()?),
+                        "shareRecipient" | "share_recipient" => {
+                            share_recipient = map.next_value()?
+                        }
+
+                        // Login
+                        "url" => url = Some(map.next_value()?),
+                        "username" => username = Some(map.next_value()?),
+                        "password" => pass = Some(map.next_value()?),
+                        "totp" => totp = map.next_value()?,
+                        "app_ids" | "appIds" => app_ids = Some(map.next_value()?),
+                        "credential_change_needs_reauth" | "credentialChangeNeedsReauth" => {
+                            credential_change_needs_reauth = map.next_value()?
+                        }
+                        "allow_second_factor_downgrade" | "allowSecondFactorDowngrade" => {
+                            allow_second_factor_downgrade = map.next_value()?
+                        }
+
+                        // CreditCard
+                        "number" => number = Some(map.next_value()?),
+                        "exp" => exp = Some(map.next_value()?),
+                        "cvv" => cvv = Some(map.next_value()?),
+                        "pin" => pin = map.next_value()?,
+                        "cardholder_name" | "cardholderName" => {
+                            cardholder_name = map.next_value()?
+                        }
+
+                        // SecureNote
+                        "title" => title = Some(map.next_value()?),
+                        "content" => content = Some(map.next_value()?),
+
+                        // Identity
+                        "first_name" | "firstName" => first_name = Some(map.next_value()?),
+                        "last_name" | "lastName" => last_name = Some(map.next_value()?),
+                        "ssn" => ssn = Some(map.next_value()?),
+
+                        // FileBlob
+                        "filename" | "file_name" => filename = Some(map.next_value()?),
+                        "mime" | "mime_type" => mime = Some(map.next_value()?),
+                        "chunks" => chunks = Some(map.next_value()?),
+
+                        // BreachMonitor
+                        "email" => email = Some(map.next_value()?),
+                        "checked_at" => checked_at = map.next_value()?,
+                        "breach_count" => breach_count = Some(map.next_value()?),
+                        "breaches" => breaches = Some(map.next_value()?),
+
+                        // Passkey
+                        "rp_id" | "rpId" => rp_id = Some(map.next_value()?),
+                        "rp_name" | "rpName" => rp_name = Some(map.next_value()?),
+                        "credential_id" | "credentialId" => {
+                            credential_id = Some(map.next_value()?)
+                        }
+                        "user_handle" | "userHandle" => user_handle = Some(map.next_value()?),
+                        "user_name" | "userName" => user_name = Some(map.next_value()?),
+                        "user_display_name" | "userDisplayName" => {
+                            user_display_name = Some(map.next_value()?)
+                        }
+                        "private_key" | "privateKey" => private_key = Some(map.next_value()?),
+                        "sign_count" | "signCount" => sign_count = Some(map.next_value()?),
+
+                        _ => {
+                            let _ = map.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+
+                let item_type = item_type.ok_or_else(|| A::Error::missing_field("item_type"))?;
+                let meta = VaultMeta {
+                    rich: vela_core_rich::RichItemData {
+                        folder_id,
+                        tag_ids,
+                        custom_fields,
+                        additional_urls,
+                        identity_details,
+                    },
+                    id: id.ok_or_else(|| A::Error::missing_field("id"))?,
+                    name: name.ok_or_else(|| A::Error::missing_field("name"))?,
+                    notes,
+                    created_at: created_at.unwrap_or_else(default_created_at),
+                    updated_at: updated_at.unwrap_or_else(default_updated_at),
+                    last_modified_device,
+                    favorite: favorite.unwrap_or(false),
+                    shared: shared.unwrap_or(false),
+                    share_recipient,
+                };
+
+                match item_type.as_str() {
+                    "login" => Ok(VaultItem::Login {
+                        meta,
+                        url: url.ok_or_else(|| A::Error::missing_field("url"))?,
+                        username: username.ok_or_else(|| A::Error::missing_field("username"))?,
+                        pass: pass.ok_or_else(|| A::Error::missing_field("password"))?,
+                        totp,
+                        app_ids: app_ids.unwrap_or_default(),
+                        credential_change_needs_reauth,
+                        allow_second_factor_downgrade,
+                    }),
+                    "creditCard" => Ok(VaultItem::CreditCard {
+                        meta,
+                        number: number.ok_or_else(|| A::Error::missing_field("number"))?,
+                        exp: exp.ok_or_else(|| A::Error::missing_field("exp"))?,
+                        cvv: cvv.ok_or_else(|| A::Error::missing_field("cvv"))?,
+                        pin,
+                        cardholder_name,
+                    }),
+                    "secureNote" => Ok(VaultItem::SecureNote {
+                        meta,
+                        title: title.ok_or_else(|| A::Error::missing_field("title"))?,
+                        content: content.ok_or_else(|| A::Error::missing_field("content"))?,
+                    }),
+                    "identity" => Ok(VaultItem::Identity {
+                        meta,
+                        first_name: first_name
+                            .ok_or_else(|| A::Error::missing_field("first_name"))?,
+                        last_name: last_name
+                            .ok_or_else(|| A::Error::missing_field("last_name"))?,
+                        ssn: ssn.ok_or_else(|| A::Error::missing_field("ssn"))?,
+                    }),
+                    "fileBlob" => Ok(VaultItem::FileBlob {
+                        meta,
+                        filename: filename.ok_or_else(|| A::Error::missing_field("filename"))?,
+                        mime: mime.ok_or_else(|| A::Error::missing_field("mime"))?,
+                        chunks: chunks.unwrap_or_default(),
+                    }),
+                    "breachMonitor" => Ok(VaultItem::BreachMonitor {
+                        meta,
+                        email: email.ok_or_else(|| A::Error::missing_field("email"))?,
+                        checked_at,
+                        breach_count: breach_count.unwrap_or(0),
+                        breaches: breaches.unwrap_or_default(),
+                    }),
+                    "passkey" => Ok(VaultItem::Passkey {
+                        meta,
+                        rp_id: rp_id.unwrap_or_default(),
+                        rp_name: rp_name.unwrap_or_default(),
+                        credential_id: credential_id.unwrap_or_default(),
+                        user_handle: user_handle.unwrap_or_default(),
+                        user_name: user_name.unwrap_or_default(),
+                        user_display_name: user_display_name.unwrap_or_default(),
+                        private_key: private_key.unwrap_or_default(),
+                        sign_count: sign_count.unwrap_or(0),
+                    }),
+                    other => Err(A::Error::unknown_variant(
+                        other,
+                        &[
+                            "login",
+                            "creditCard",
+                            "secureNote",
+                            "identity",
+                            "fileBlob",
+                            "breachMonitor",
+                            "passkey",
+                        ],
+                    )),
+                }
+            }
+        }
+
+        deserializer.deserialize_map(VaultItemVisitor)
+    }
 }
 
 /// Redacted `Debug`, because the derived one printed the secrets.
@@ -2059,5 +2450,126 @@ mod tests {
         assert_eq!(opts.length, 20);
         assert!(opts.uppercase && opts.lowercase && opts.numbers && opts.symbols);
         assert!(!opts.easy_to_type && !opts.pronounceable);
+    }
+
+    #[test]
+    fn flat_vault_item_serde_roundtrips_all_variants_and_aliases() {
+        let now = Utc::now();
+        let make_meta = |id: &str| VaultMeta {
+            rich: vela_core_rich::RichItemData {
+                folder_id: Some("folder-1".into()),
+                tag_ids: Some(vec![Uuid::nil()]),
+                ..Default::default()
+            },
+            id: id.into(),
+            name: format!("Item {id}"),
+            notes: Some("note".into()),
+            created_at: now,
+            updated_at: now,
+            last_modified_device: Some("dev-1".into()),
+            favorite: true,
+            shared: false,
+            share_recipient: None,
+        };
+        let items = vec![
+            VaultItem::Login {
+                meta: make_meta("1"),
+                url: "https://example.com".into(),
+                username: "alice".into(),
+                pass: "secret".into(),
+                totp: Some("JBSWY3DPEHPK3PXP".into()),
+                app_ids: vec!["androidapp://com.example".into()],
+                credential_change_needs_reauth: Some(true),
+                allow_second_factor_downgrade: None,
+            },
+            VaultItem::CreditCard {
+                meta: make_meta("2"),
+                number: "4111".into(),
+                exp: "12/30".into(),
+                cvv: "123".into(),
+                pin: Some("0000".into()),
+                cardholder_name: Some("Alice".into()),
+            },
+            VaultItem::SecureNote {
+                meta: make_meta("3"),
+                title: "T".into(),
+                content: "C".into(),
+            },
+            VaultItem::Identity {
+                meta: make_meta("4"),
+                first_name: "A".into(),
+                last_name: "B".into(),
+                ssn: "000".into(),
+            },
+            VaultItem::FileBlob {
+                meta: make_meta("5"),
+                filename: "doc.pdf".into(),
+                mime: "application/pdf".into(),
+                chunks: vec![Uuid::nil()],
+            },
+            VaultItem::BreachMonitor {
+                meta: make_meta("6"),
+                email: "a@b.c".into(),
+                checked_at: Some(now),
+                breach_count: 2,
+                breaches: vec![],
+            },
+            VaultItem::Passkey {
+                meta: make_meta("7"),
+                rp_id: "example.com".into(),
+                rp_name: "Example".into(),
+                credential_id: "cid".into(),
+                user_handle: "uh".into(),
+                user_name: "alice".into(),
+                user_display_name: "Alice".into(),
+                private_key: "priv".into(),
+                sign_count: 5,
+            },
+        ];
+
+        for item in &items {
+            let json = serde_json::to_string(item).unwrap();
+            let decoded: VaultItem = serde_json::from_str(&json).unwrap();
+            assert_eq!(&decoded, item);
+        }
+
+        // Verify optional skip_serializing_if on Login flags.
+        let login_val: serde_json::Value = serde_json::to_value(&items[0]).unwrap();
+        assert_eq!(login_val["item_type"], "login");
+        assert_eq!(login_val["credential_change_needs_reauth"], true);
+        assert!(login_val.get("allow_second_factor_downgrade").is_none());
+
+        // Verify aliases and item_type appearing at the end of the JSON object.
+        let alias_json = r#"{
+            "id": "x",
+            "name": "Alias Login",
+            "url": "https://a.test",
+            "username": "u",
+            "password": "p",
+            "appIds": ["androidapp://pkg"],
+            "credentialChangeNeedsReauth": true,
+            "allowSecondFactorDowngrade": false,
+            "last_modified_device": "d1",
+            "share_recipient": "bob",
+            "unknownFutureField": {"nested": [1, 2, 3]},
+            "item_type": "login"
+        }"#;
+        let parsed: VaultItem = serde_json::from_str(alias_json).unwrap();
+        match &parsed {
+            VaultItem::Login {
+                meta,
+                app_ids,
+                credential_change_needs_reauth,
+                allow_second_factor_downgrade,
+                ..
+            } => {
+                assert_eq!(meta.last_modified_device.as_deref(), Some("d1"));
+                assert_eq!(meta.share_recipient.as_deref(), Some("bob"));
+                assert_eq!(app_ids, &vec!["androidapp://pkg".to_string()]);
+                assert_eq!(*credential_change_needs_reauth, Some(true));
+                assert_eq!(*allow_second_factor_downgrade, Some(false));
+            }
+            _ => panic!("expected Login"),
+        }
     }
 }

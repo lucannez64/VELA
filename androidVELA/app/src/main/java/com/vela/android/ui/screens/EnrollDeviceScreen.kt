@@ -15,15 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DevicesOther
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.Lock
+import com.vela.android.ui.components.InstrumentIcons
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -128,7 +120,7 @@ fun EnrollDeviceScreen(
             Spacer(Modifier.weight(1f))
 
             Icon(
-                Icons.Filled.DevicesOther, null,
+                InstrumentIcons.Device, null,
                 modifier = Modifier.size(48.dp),
                 tint = VelaColors.Violet
             )
@@ -227,7 +219,7 @@ fun EnrollDeviceScreen(
                         text = stringResource(R.string.enroll_secure_biometric),
                         onClick = onProtectBiometric,
                         style = VelaButtonStyle.Gradient,
-                        icon = Icons.Filled.Fingerprint
+                        icon = InstrumentIcons.Fingerprint
                     )
 
                     Spacer(Modifier.height(16.dp))
@@ -236,7 +228,7 @@ fun EnrollDeviceScreen(
                         text = stringResource(R.string.enroll_secure_password),
                         onClick = { showPasswordSetup = true },
                         style = VelaButtonStyle.Surface,
-                        icon = Icons.Filled.Key
+                        icon = InstrumentIcons.Key
                     )
 
                     Spacer(Modifier.height(16.dp))
@@ -264,7 +256,7 @@ fun EnrollDeviceScreen(
                         },
                         style = VelaButtonStyle.Gradient,
                         enabled = password.length >= 8,
-                        icon = Icons.Filled.Lock
+                        icon = InstrumentIcons.Lock
                     )
 
                     Spacer(Modifier.height(12.dp))
@@ -336,7 +328,7 @@ fun EnrollDeviceScreen(
                     },
                     style = VelaButtonStyle.Surface,
                     enabled = !isEnrolling,
-                    icon = Icons.Filled.QrCodeScanner
+                    icon = InstrumentIcons.Qr
                 )
 
                 if (!isV3Code && enrollmentCode.isNotBlank()) {
@@ -350,7 +342,7 @@ fun EnrollDeviceScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                Icons.Filled.Warning, null,
+                                InstrumentIcons.Warn, null,
                                 modifier = Modifier.size(16.dp),
                                 tint = VelaColors.ErrorRed
                             )
@@ -383,7 +375,7 @@ fun EnrollDeviceScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                Icons.Filled.VerifiedUser, null,
+                                InstrumentIcons.Shield, null,
                                 modifier = Modifier.size(16.dp),
                                 tint = VelaColors.WarningAmber
                             )
@@ -438,7 +430,7 @@ fun EnrollDeviceScreen(
                     },
                     style = VelaButtonStyle.Gradient,
                     enabled = enrollmentCode.isNotBlank() && !isEnrolling && (codeConfirmed || isV3Code),
-                    icon = Icons.Filled.DevicesOther
+                    icon = InstrumentIcons.Device
                 )
 
                 Spacer(Modifier.height(12.dp))
@@ -457,7 +449,7 @@ fun EnrollDeviceScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Outlined.Lock, null, modifier = Modifier.size(12.dp), tint = VelaColors.TextMuted)
+                Icon(InstrumentIcons.Lock, null, modifier = Modifier.size(12.dp), tint = VelaColors.TextMuted)
                 Spacer(Modifier.width(6.dp))
                 Text(
                     stringResource(R.string.enroll_footer),

@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -117,7 +115,7 @@ fun VelaListItem(
         }
         Spacer(Modifier.width(8.dp))
         Icon(
-            Icons.Filled.ChevronRight, null,
+            InstrumentIcons.Chev, null,
             modifier = Modifier.size(18.dp),
             tint = VelaColors.TextMuted
         )

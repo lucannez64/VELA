@@ -26,21 +26,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.ManageSearch
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Smartphone
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -243,7 +228,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Person, null, tint = VelaColors.TextSecondary, modifier = Modifier.size(20.dp))
+                            Icon(InstrumentIcons.User, null, tint = VelaColors.TextSecondary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(stringResource(R.string.settings_user_id), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = VelaColors.TextPrimary)
@@ -251,18 +236,18 @@ fun SettingsScreen(
                             }
                         }
                         IconButton(onClick = { clipboard.setText(AnnotatedString(userId)) }) {
-                            Icon(Icons.Filled.ContentCopy, stringResource(R.string.settings_copy_user_id), tint = VelaColors.TextSecondary, modifier = Modifier.size(18.dp))
+                            Icon(InstrumentIcons.Copy, stringResource(R.string.settings_copy_user_id), tint = VelaColors.TextSecondary, modifier = Modifier.size(18.dp))
                         }
                     }
                     Spacer(Modifier.height(12.dp))
                 }
-                VelaListItem(title = stringResource(R.string.settings_devices_title), subtitle = stringResource(R.string.settings_devices_subtitle), icon = Icons.Filled.Devices, onClick = onOpenDevices)
+                VelaListItem(title = stringResource(R.string.settings_devices_title), subtitle = stringResource(R.string.settings_devices_subtitle), icon = InstrumentIcons.Device, onClick = onOpenDevices)
                 Spacer(Modifier.height(12.dp))
-                VelaListItem(title = stringResource(R.string.settings_activity_log_title), subtitle = stringResource(R.string.settings_activity_log_subtitle), icon = Icons.Filled.ManageSearch, onClick = onOpenAuditLog)
+                VelaListItem(title = stringResource(R.string.settings_activity_log_title), subtitle = stringResource(R.string.settings_activity_log_subtitle), icon = InstrumentIcons.Search, onClick = onOpenAuditLog)
                 Spacer(Modifier.height(12.dp))
-                VelaListItem(title = stringResource(R.string.settings_breach_monitor_title), subtitle = stringResource(R.string.settings_breach_monitor_subtitle), icon = Icons.Filled.Warning, onClick = onOpenBreachMonitor)
+                VelaListItem(title = stringResource(R.string.settings_breach_monitor_title), subtitle = stringResource(R.string.settings_breach_monitor_subtitle), icon = InstrumentIcons.Warn, onClick = onOpenBreachMonitor)
                 Spacer(Modifier.height(12.dp))
-                VelaListItem(title = stringResource(R.string.settings_recovery_setup_title), subtitle = stringResource(R.string.settings_recovery_setup_subtitle), icon = Icons.Filled.Key, onClick = onOpenRecoverySetup)
+                VelaListItem(title = stringResource(R.string.settings_recovery_setup_title), subtitle = stringResource(R.string.settings_recovery_setup_subtitle), icon = InstrumentIcons.Key, onClick = onOpenRecoverySetup)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -272,7 +257,7 @@ fun SettingsScreen(
             SectionHeader(stringResource(R.string.settings_section_autofill))
             Spacer(Modifier.height(12.dp))
             VelaCard {
-                VelaListItem(title = stringResource(R.string.settings_enable_autofill), subtitle = stringResource(R.string.settings_enable_autofill_subtitle), icon = Icons.Filled.Fingerprint, onClick = onOpenAutofillSettings)
+                VelaListItem(title = stringResource(R.string.settings_enable_autofill), subtitle = stringResource(R.string.settings_enable_autofill_subtitle), icon = InstrumentIcons.Fingerprint, onClick = onOpenAutofillSettings)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -285,7 +270,7 @@ fun SettingsScreen(
                 VelaListItem(
                     title = stringResource(R.string.settings_passkeys_title),
                     subtitle = stringResource(R.string.settings_passkeys_subtitle),
-                    icon = Icons.Filled.Fingerprint,
+                    icon = InstrumentIcons.Fingerprint,
                     onClick = onOpenPasskeyProviderSettings,
                 )
             }
@@ -316,7 +301,7 @@ fun SettingsScreen(
                         onClick = onSyncNow,
                         style = VelaButtonStyle.Surface,
                         fullWidth = false,
-                        icon = if (syncState.syncing) Icons.Outlined.Sync else Icons.Filled.Sync,
+                        icon = InstrumentIcons.Refresh,
                         enabled = serverUrl.isNotBlank() && !syncState.syncing,
                         modifier = Modifier.weight(1f)
                     )
@@ -386,7 +371,7 @@ fun SettingsScreen(
             VelaListItem(
                 title = stringResource(R.string.settings_import_vault),
                 subtitle = stringResource(R.string.settings_import_vault_subtitle),
-                icon = Icons.Filled.FileDownload,
+                icon = InstrumentIcons.Download,
                 onClick = {
                     if (!importing) {
                         importPicker.launch(arrayOf(

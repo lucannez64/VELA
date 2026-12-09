@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,7 +129,7 @@ private fun BrowserRow(
             // would invite someone to turn off a verified browser, or teach them
             // to flip switches they do not need to read.
             Icon(
-                Icons.Filled.Lock,
+                InstrumentIcons.Lock,
                 stringResource(R.string.trusted_browsers_verified),
                 tint = VelaColors.Green,
                 modifier = Modifier.size(16.dp),

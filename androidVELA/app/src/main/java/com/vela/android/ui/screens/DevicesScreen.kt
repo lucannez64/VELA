@@ -13,11 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Computer
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Refresh
+import com.vela.android.ui.components.InstrumentIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -116,10 +112,10 @@ fun DevicesScreen(onBack: () -> Unit, onWebAccess: () -> Unit = {}) {
             onBack = onBack,
             actions = {
                 IconButton(onClick = onWebAccess) {
-                    Icon(Icons.Filled.Public, stringResource(R.string.devices_web_access), tint = VelaColors.TextSecondary)
+                    Icon(InstrumentIcons.Globe, stringResource(R.string.devices_web_access), tint = VelaColors.TextSecondary)
                 }
                 IconButton(onClick = { load() }, enabled = !loading) {
-                    Icon(Icons.Filled.Refresh, stringResource(R.string.devices_refresh), tint = VelaColors.TextSecondary)
+                    Icon(InstrumentIcons.Refresh, stringResource(R.string.devices_refresh), tint = VelaColors.TextSecondary)
                 }
             }
         )
@@ -159,7 +155,7 @@ fun DevicesScreen(onBack: () -> Unit, onWebAccess: () -> Unit = {}) {
                     VelaCard {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (device.deviceType.contains("android", true) || device.deviceType.contains("mobile", true)) Icons.Filled.PhoneAndroid else Icons.Filled.Computer,
+                                if (device.deviceType.contains("android", true) || device.deviceType.contains("mobile", true)) InstrumentIcons.Phone else InstrumentIcons.Device,
                                 null,
                                 tint = VelaColors.Green,
                                 modifier = Modifier.size(22.dp)
@@ -230,7 +226,7 @@ fun DevicesScreen(onBack: () -> Unit, onWebAccess: () -> Unit = {}) {
                         VelaCard {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    Icons.Filled.Public, null,
+                                    InstrumentIcons.Globe, null,
                                     tint = if (ws.mode == "rw") VelaColors.Violet else VelaColors.Green,
                                     modifier = Modifier.size(22.dp)
                                 )

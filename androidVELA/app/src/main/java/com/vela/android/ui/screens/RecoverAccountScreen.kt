@@ -13,13 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.outlined.Lock
+import com.vela.android.ui.components.InstrumentIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -106,7 +100,7 @@ fun RecoverAccountScreen(
             Spacer(Modifier.weight(1f))
 
             Icon(
-                Icons.Filled.Restore, null,
+                InstrumentIcons.Refresh, null,
                 modifier = Modifier.size(48.dp),
                 tint = VelaColors.Teal
             )
@@ -150,7 +144,7 @@ fun RecoverAccountScreen(
                         text = stringResource(R.string.recover_secure_biometric),
                         onClick = onProtectBiometric,
                         style = VelaButtonStyle.Gradient,
-                        icon = Icons.Filled.Fingerprint
+                        icon = InstrumentIcons.Fingerprint
                     )
 
                     Spacer(Modifier.height(16.dp))
@@ -159,7 +153,7 @@ fun RecoverAccountScreen(
                         text = stringResource(R.string.recover_secure_password),
                         onClick = { showPasswordSetup = true },
                         style = VelaButtonStyle.Surface,
-                        icon = Icons.Filled.Key
+                        icon = InstrumentIcons.Key
                     )
                 } else {
                     VelaTextField(
@@ -177,7 +171,7 @@ fun RecoverAccountScreen(
                         onClick = { if (password.length >= 8) onProtectPassword(password) },
                         style = VelaButtonStyle.Gradient,
                         enabled = password.length >= 8,
-                        icon = Icons.Filled.Lock
+                        icon = InstrumentIcons.Lock
                     )
 
                     Spacer(Modifier.height(12.dp))
@@ -238,7 +232,7 @@ fun RecoverAccountScreen(
                     },
                     style = VelaButtonStyle.Surface,
                     enabled = !isRecovering && !isFetchingFromDrive,
-                    icon = Icons.Filled.CloudDownload
+                    icon = InstrumentIcons.Download
                 )
 
                 if (driveError != null) {
@@ -332,7 +326,7 @@ fun RecoverAccountScreen(
                     style = VelaButtonStyle.Gradient,
                     enabled = userId.isNotBlank() && share1.isNotBlank() &&
                         (share1Epoch.toLongOrNull() ?: 0) >= 1 && !isRecovering,
-                    icon = Icons.Filled.Restore
+                    icon = InstrumentIcons.Refresh
                 )
 
                 Spacer(Modifier.height(12.dp))
@@ -352,7 +346,7 @@ fun RecoverAccountScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Outlined.Lock, null, modifier = Modifier.size(12.dp), tint = VelaColors.TextMuted)
+                Icon(InstrumentIcons.Lock, null, modifier = Modifier.size(12.dp), tint = VelaColors.TextMuted)
                 Spacer(Modifier.width(6.dp))
                 Text(
                     stringResource(R.string.recover_footer),
