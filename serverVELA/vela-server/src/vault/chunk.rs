@@ -175,7 +175,7 @@ struct PutChunkIo<'a> {
     user_id: String,
     if_match: i64,
     lamport_clock: i64,
-    ciphertext: Vec<u8>,
+    ciphertext: Bytes,
     now: String,
     declared_epoch: Option<i64>,
     rotation_id: Option<String>,
@@ -258,12 +258,15 @@ impl PutChunkIo<'_> {
 
     async fn enforce_quota(&mut self) -> vault_upload_driver::QuotaObservation {
         let quota_result = if self.shadow {
+            // Standard padded base64 length is deterministic in O(1); avoid
+            // encoding the full payload twice (once for quota, once for SQL).
+            let encoded_len = ((self.ciphertext.len() as u64).saturating_add(2) / 3) * 4;
             crate::vault::enforce_rekey_shadow_quota(
                 self.state,
                 &self.user_id,
                 self.write_epoch,
                 &self.id,
-                crate::db::encode_b64(&self.ciphertext).len() as u64,
+                encoded_len,
             )
             .await
         } else {
@@ -505,7 +508,7 @@ pub async fn put_chunk(
         .and_then(|s| s.parse().ok())
         .ok_or_else(|| AppError::BadRequest("X-Lamport-Clock header is required".into()))?;
 
-    let ciphertext = body.to_vec();
+    let ciphertext = body;
     let now = Utc::now().to_rfc3339();
 
     // Which epoch this ciphertext claims to belong to. Absent header = the

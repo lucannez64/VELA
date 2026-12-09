@@ -108,6 +108,9 @@ pub struct InstrumentShell {
     pub(super) sort: Sort,
     /// Indexes into `analysis.facts`, filtered and sorted.
     pub(super) rows: Arc<Vec<usize>>,
+    /// Precomputed display snapshot matching `rows` so `render_list` stays
+    /// O(visible_rows) instead of cloning every vault item on every frame.
+    pub(super) row_data: Arc<Vec<super::vault::RowData>>,
     pub(super) selected: Option<String>,
     pub(super) reveal: bool,
     pub(super) confirm_delete: bool,
@@ -138,8 +141,11 @@ impl InstrumentShell {
     pub fn new(app_state: Arc<AppState>, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<ActiveTheme>(|_, cx| cx.notify())
             .detach();
-        cx.observe_global::<crate::i18n::ActiveLanguage>(|_, cx| cx.notify())
-            .detach();
+        cx.observe_global::<crate::i18n::ActiveLanguage>(|this: &mut Self, cx| {
+            this.refresh_rows(cx);
+            cx.notify();
+        })
+        .detach();
         cx.observe_global::<crate::host::VaultItemsVersion>(|this: &mut Self, cx| this.reload(cx))
             .detach();
         let search = cx.new(|cx| EditableTextState::new(StringStorage::default(), cx));
@@ -196,6 +202,7 @@ impl InstrumentShell {
             risk_only: false,
             sort: Sort::Recent,
             rows: Arc::new(Vec::new()),
+            row_data: Arc::new(Vec::new()),
             selected: None,
             reveal: false,
             confirm_delete: false,

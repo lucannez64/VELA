@@ -63,6 +63,10 @@ pub struct Facts {
     pub old: bool,
     pub has_totp: bool,
     pub favorite: bool,
+    /// Pre-lowercased fields for zero-allocation search and alphabetical sort.
+    pub name_lower: String,
+    pub username_lower: Option<String>,
+    pub url_lower: Option<String>,
 }
 
 impl Facts {
@@ -148,6 +152,9 @@ pub fn analyze(items: &[VaultItem], now: DateTime<Utc>) -> Analysis {
             old: is_login && age_days > OLD_AFTER_DAYS,
             has_totp,
             favorite: item.favorite(),
+            name_lower: item.name().to_lowercase(),
+            username_lower: item.username().map(str::to_lowercase),
+            url_lower: item.url().map(str::to_lowercase),
         };
         let slot = a.facts.len();
         if is_login {

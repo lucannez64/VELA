@@ -25,7 +25,6 @@ use crate::{
         keep_error, run_read, run_sql, run_store, run_take, DbSql, PasetoTokens, SessionSql,
         SessionStore, SessionTokens, SledStore,
     },
-    auth::token::TokenService,
     device::enroll::{unify_device_auth_error, verify_auth_signature, DEVICE_AUTH_FAILED},
     error::{AppError, Result},
     net,
@@ -169,12 +168,14 @@ impl<S: SessionSql, K: SessionStore, T: SessionTokens> VerifyIo<S, K, T> {
             ));
             return VerifierObservation::RejectedInternal;
         };
-        let signature = verify_auth_signature(
-            &device.hybrid_vk,
-            &challenge_bytes,
-            &self.device_id_str,
-            &self.signature,
-        );
+        let hybrid_vk = device.hybrid_vk.clone();
+        let device_id_str = self.device_id_str.clone();
+        let sig = self.signature.clone();
+        let signature = tokio::task::spawn_blocking(move || {
+            verify_auth_signature(&hybrid_vk, &challenge_bytes, &device_id_str, &sig)
+        })
+        .await
+        .unwrap_or_else(|e| Err(AppError::Internal(format!("signature verifier join error: {e}"))));
         match signature {
             Ok(()) => VerifierObservation::Valid,
             Err(error) => {
@@ -355,10 +356,7 @@ pub async fn post_verify(
     let mut io = VerifyIo {
         sql: DbSql { pool: &state.sqldb, tx: None },
         store: SledStore(&state.store),
-        tokens: PasetoTokens(TokenService::new(
-            state.paseto_sk.clone(),
-            state.paseto_pk.clone(),
-        )),
+        tokens: PasetoTokens(state.token_service.clone()),
         ip,
         device_id_str,
         challenge: body.challenge,

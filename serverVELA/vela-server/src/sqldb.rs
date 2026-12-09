@@ -343,10 +343,13 @@ CREATE TABLE IF NOT EXISTS share_inbox (
     id TEXT UNIQUE NOT NULL, sender_user_id TEXT NOT NULL, recipient_user_id TEXT NOT NULL,
     capsule TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_share_inbox_recipient ON share_inbox(recipient_user_id);
+CREATE INDEX IF NOT EXISTS idx_share_inbox_created_at ON share_inbox(created_at);
 CREATE TABLE IF NOT EXISTS shared_items (
     id TEXT UNIQUE NOT NULL, sender_user_id TEXT NOT NULL, recipient_user_id TEXT NOT NULL,
     capsule TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
     revoked INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_shared_items_sender ON shared_items(sender_user_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_shared_items_recipient ON shared_items(recipient_user_id, updated_at);
 CREATE TABLE IF NOT EXISTS web_sessions (
     id TEXT UNIQUE NOT NULL, user_id TEXT, approver_user_id TEXT, poll_secret_hash TEXT,
     ephemeral_pk TEXT NOT NULL, web_vk TEXT, link_nonce TEXT NOT NULL, mode TEXT,

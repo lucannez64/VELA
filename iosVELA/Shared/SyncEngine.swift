@@ -296,36 +296,70 @@ struct SyncEngine {
         }
         try rejectRollback(manifest: manifest)
 
-        var remoteJSON = ""
+        // Decode chunk baselines once for the entire download batch instead of
+        // re-reading and JSON-decoding UserDefaults on every chunk.
+        let recordedBaselines = try Self.decodeChunkBaselines()[baselineContext] ?? [:]
+        let maxConcurrency = 4
+        let manifestEpoch = manifest.epoch
+        let localEpoch = keyEpoch
+        let apiClient = client
+
+        var downloadedPieces = Array(repeating: "", count: readIDs.count)
         var admitted: [(id: String, clock: Int)] = []
-        for id in readIDs {
-            let fetched = try await client.getChunk(id)
-            let serverClock = Int64(byID[id]?.lamport_clock ?? 0)
-            let piece: VelaCoreFFI.AdmittedChunk
-            do {
-                piece = try VelaCoreFFI.decryptVaultChunkAdmittedOrThrow(
-                    rms: rms,
-                    chunkID: id,
-                    ciphertextBase64: fetched.ciphertextBase64,
-                    lamportClock: serverClock,
-                    keyEpoch: manifest.epoch,
-                    localKeyEpoch: keyEpoch,
-                    lastSeenLamport: try recordedSeenClock(for: id))
-            } catch VelaCoreFFI.AdmissionError.refused(let reason) where reason.contains("legacy unsealed chunk ciphertext cannot be admitted") {
-                // The bridge still refuses admission (the gate is unchanged);
-                // only the caller's error becomes actionable: this needs the
-                // explicit migration path, not a sync retry.
-                throw SyncError.legacyChunkNeedsMigration(chunkID: id)
-            } catch {
-                // A failed decrypt or a refused rollback used to be skipped
-                // silently; the truncated merge was then pushed back, making
-                // the loss durable. Fail the sync instead — the local vault
-                // stays intact and usable.
-                throw SyncError.unreadableChunk(chunkID: id)
+        admitted.reserveCapacity(readIDs.count)
+
+        if !readIDs.isEmpty {
+            let results: [(Int, String, String, Int)] = try await withThrowingTaskGroup(
+                of: (Int, String, String, Int).self
+            ) { group in
+                var nextIndex = 0
+                let initial = min(maxConcurrency, readIDs.count)
+                func enqueue(_ idx: Int) {
+                    let id = readIDs[idx]
+                    let serverClock = Int64(byID[id]?.lamport_clock ?? 0)
+                    let lastSeen = recordedBaselines[id].map { Int64($0) }
+                    group.addTask {
+                        let fetched = try await apiClient.getChunk(id)
+                        let piece: VelaCoreFFI.AdmittedChunk
+                        do {
+                            piece = try VelaCoreFFI.decryptVaultChunkAdmittedOrThrow(
+                                rms: rms,
+                                chunkID: id,
+                                ciphertextBase64: fetched.ciphertextBase64,
+                                lamportClock: serverClock,
+                                keyEpoch: manifestEpoch,
+                                localKeyEpoch: localEpoch,
+                                lastSeenLamport: lastSeen)
+                        } catch VelaCoreFFI.AdmissionError.refused(let reason)
+                            where reason.contains("legacy unsealed chunk ciphertext cannot be admitted") {
+                            throw SyncError.legacyChunkNeedsMigration(chunkID: id)
+                        } catch {
+                            throw SyncError.unreadableChunk(chunkID: id)
+                        }
+                        return (idx, id, piece.vaultJSON, Int(piece.lamportClock))
+                    }
+                }
+                while nextIndex < initial {
+                    enqueue(nextIndex)
+                    nextIndex += 1
+                }
+                var collected: [(Int, String, String, Int)] = []
+                collected.reserveCapacity(readIDs.count)
+                while let item = try await group.next() {
+                    collected.append(item)
+                    if nextIndex < readIDs.count {
+                        enqueue(nextIndex)
+                        nextIndex += 1
+                    }
+                }
+                return collected
             }
-            remoteJSON += piece.vaultJSON
-            admitted.append((id: id, clock: Int(piece.lamportClock)))
+            for (idx, id, jsonPiece, clock) in results.sorted(by: { $0.0 < $1.0 }) {
+                downloadedPieces[idx] = jsonPiece
+                admitted.append((id: id, clock: clock))
+            }
         }
+        let remoteJSON = downloadedPieces.joined()
         var remoteStore = VaultStore(items: [])
         if !remoteJSON.isEmpty {
             remoteStore = try JSONDecoder().decode(VaultStore.self, from: Data(remoteJSON.utf8))
@@ -349,24 +383,51 @@ struct SyncEngine {
             let full = String(decoding: try JSONEncoder().encode(merged), as: UTF8.self)
             let pieces = Self.splitUtf8(full, Self.chunkPlaintextSize)
             var lamport = manifest.chunks.map { $0.lamport_clock }.max() ?? 0
-            var written: [(id: String, clock: Int)] = []
 
+            // Settle each chunk's monotonic Lamport clock sequentially before
+            // sealing and uploading in parallel.
+            var uploadPlan: [(id: String, piece: String, ifMatch: Int, lamport: Int)] = []
+            uploadPlan.reserveCapacity(pieces.count)
             for (index, piece) in pieces.enumerated() {
                 let id = Self.dataChunkID(index)
-                // The clock has to be settled *before* sealing: it is bound into
-                // the ciphertext, so encrypting first and numbering afterwards
-                // would produce a chunk nothing can read (audit C-2).
                 let existing = byID[id]
                 lamport = max(lamport, existing?.lamport_clock ?? 0) + 1
-                guard let cipherB64 = VelaCoreFFI.encryptVaultChunk(
-                    rms: rms, chunkID: id, vaultJSON: piece, lamportClock: lamport,
-                    keyEpoch: keyEpoch) else {
-                    throw SyncError.crypto
+                uploadPlan.append((id: id, piece: piece, ifMatch: existing?.version ?? 0, lamport: lamport))
+            }
+
+            let written: [(id: String, clock: Int)] = try await withThrowingTaskGroup(
+                of: (String, Int).self
+            ) { group in
+                var nextIndex = 0
+                let initial = min(maxConcurrency, uploadPlan.count)
+                func enqueue(_ idx: Int) {
+                    let job = uploadPlan[idx]
+                    group.addTask {
+                        guard let cipherB64 = VelaCoreFFI.encryptVaultChunk(
+                            rms: rms, chunkID: job.id, vaultJSON: job.piece,
+                            lamportClock: job.lamport, keyEpoch: localEpoch) else {
+                            throw SyncError.crypto
+                        }
+                        _ = try await apiClient.putChunk(
+                            job.id, ciphertextBase64: cipherB64, ifMatch: job.ifMatch,
+                            lamportClock: job.lamport, keyEpoch: localEpoch)
+                        return (job.id, job.lamport)
+                    }
                 }
-                _ = try await client.putChunk(
-                    id, ciphertextBase64: cipherB64, ifMatch: existing?.version ?? 0,
-                    lamportClock: lamport, keyEpoch: keyEpoch)
-                written.append((id: id, clock: lamport))
+                while nextIndex < initial {
+                    enqueue(nextIndex)
+                    nextIndex += 1
+                }
+                var out: [(id: String, clock: Int)] = []
+                out.reserveCapacity(uploadPlan.count)
+                while let done = try await group.next() {
+                    out.append((id: done.0, clock: done.1))
+                    if nextIndex < uploadPlan.count {
+                        enqueue(nextIndex)
+                        nextIndex += 1
+                    }
+                }
+                return out
             }
             // Baseline what we wrote per chunk too — otherwise a rollback to
             // this push's *predecessor* would pass the recorded baseline.

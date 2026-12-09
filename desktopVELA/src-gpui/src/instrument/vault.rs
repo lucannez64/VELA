@@ -42,25 +42,51 @@ impl InstrumentShell {
                 if query.is_empty() {
                     return true;
                 }
-                let item = &items[f.index];
-                item.name().to_lowercase().contains(query)
-                    || item
-                        .username()
-                        .is_some_and(|u| u.to_lowercase().contains(query))
-                    || item.url().is_some_and(|u| u.to_lowercase().contains(query))
+                f.name_lower.contains(query)
+                    || f.username_lower.as_deref().is_some_and(|u| u.contains(query))
+                    || f.url_lower.as_deref().is_some_and(|u| u.contains(query))
             })
             .map(|(slot, _)| slot)
             .collect();
         match self.sort {
             Sort::Recent => rows.sort_by_key(|s| a.facts[*s].age_days),
-            Sort::Name => rows.sort_by_key(|s| items[a.facts[*s].index].name().to_lowercase()),
+            Sort::Name => rows.sort_by(|lhs, rhs| a.facts[*lhs].name_lower.cmp(&a.facts[*rhs].name_lower)),
             Sort::Weakest => rows.sort_by_key(|s| {
                 let f = &a.facts[*s];
                 let risk = f.weak as u8 + (f.reused_with > 0) as u8 + f.old as u8;
                 (std::cmp::Reverse(risk), f.strength.unwrap_or(9))
             }),
         }
+        let row_data: Vec<RowData> = rows
+            .iter()
+            .map(|slot| {
+                let f = &a.facts[*slot];
+                let item = &items[f.index];
+                RowData {
+                    id: item.id().to_string(),
+                    name: item.name().to_string(),
+                    sub: subtitle(item),
+                    kind: f.kind.label(),
+                    strength: f.strength,
+                    age: ago(f.age_days),
+                    old: f.old,
+                    risk: f.at_risk(),
+                    copy: match item {
+                        VaultItem::Login { pass, .. } if !pass.is_empty() => {
+                            Some(tr(Key::LabelPassword))
+                        }
+                        VaultItem::CreditCard { .. } => Some(tr(Key::LabelCardNumber)),
+                        _ => None,
+                    },
+                    url: match item {
+                        VaultItem::Login { url, .. } if !url.is_empty() => Some(url.clone()),
+                        _ => None,
+                    },
+                }
+            })
+            .collect();
         self.rows = Arc::new(rows);
+        self.row_data = Arc::new(row_data);
     }
 
     pub(super) fn render_vault(
@@ -409,42 +435,10 @@ impl InstrumentShell {
                 }))
                 .into_any_element()
         } else {
-            let rows = self.rows.clone();
             let entity = cx.entity().downgrade();
             let tk = *t;
             let gen = self.anim_gen;
-            // Snapshot what each row shows; secrets are looked up on click.
-            let data: Arc<Vec<RowData>> = Arc::new(
-                rows.iter()
-                    .map(|slot| {
-                        let f = &self.analysis.facts[*slot];
-                        let item = &self.items[f.index];
-                        RowData {
-                            id: item.id().to_string(),
-                            name: item.name().to_string(),
-                            sub: subtitle(item),
-                            kind: f.kind.label(),
-                            strength: f.strength,
-                            age: ago(f.age_days),
-                            old: f.old,
-                            risk: f.at_risk(),
-                            copy: match item {
-                                VaultItem::Login { pass, .. } if !pass.is_empty() => {
-                                    Some(tr(Key::LabelPassword))
-                                }
-                                VaultItem::CreditCard { .. } => Some(tr(Key::LabelCardNumber)),
-                                _ => None,
-                            },
-                            url: match item {
-                                VaultItem::Login { url, .. } if !url.is_empty() => {
-                                    Some(url.clone())
-                                }
-                                _ => None,
-                            },
-                        }
-                    })
-                    .collect(),
-            );
+            let data = self.row_data.clone();
             let selected = self.selected.clone();
             let favicon_cache = self.favicon_cache.clone();
             uniform_list("vault-rows", count, move |range, _window, cx| {
@@ -984,7 +978,7 @@ impl InstrumentShell {
     }
 }
 
-struct RowData {
+pub(super) struct RowData {
     id: String,
     name: String,
     sub: String,

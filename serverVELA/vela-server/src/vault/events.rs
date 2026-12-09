@@ -68,12 +68,21 @@ pub struct VaultChangeEvent {
     pub kind: VaultChangeKind,
 }
 
-/// Fan-out point for vault change notifications, one per server process.
-pub struct VaultEventBus {
+struct UserChannel {
     tx: broadcast::Sender<VaultChangeEvent>,
+    active: usize,
+}
+
+/// Fan-out point for vault change notifications, one per server process.
+///
+/// Each account with at least one open stream gets its own broadcast channel so
+/// a write on account A never wakes streams belonging to account B (and cannot
+/// push another account into `Lagged`).
+pub struct VaultEventBus {
     revision: AtomicU64,
-    /// Live streams per account, so one token cannot open unbounded streams.
-    active: Mutex<HashMap<Uuid, usize>>,
+    /// Per-account channel and live stream count, so one token cannot open
+    /// unbounded streams and idle accounts retain zero channel state.
+    users: Mutex<HashMap<Uuid, UserChannel>>,
 }
 
 impl Default for VaultEventBus {
@@ -84,11 +93,9 @@ impl Default for VaultEventBus {
 
 impl VaultEventBus {
     pub fn new() -> Self {
-        let (tx, _) = broadcast::channel(EVENT_BUFFER);
         Self {
-            tx,
             revision: AtomicU64::new(0),
-            active: Mutex::new(HashMap::new()),
+            users: Mutex::new(HashMap::new()),
         }
     }
 
@@ -102,18 +109,30 @@ impl VaultEventBus {
         kind: VaultChangeKind,
     ) -> u64 {
         let revision = self.revision.fetch_add(1, Ordering::SeqCst) + 1;
-        let _ = self.tx.send(VaultChangeEvent {
-            revision,
-            user_id,
-            writer,
-            epoch,
-            kind,
-        });
+        let tx = {
+            let users = self.users.lock().expect("event bus mutex poisoned");
+            users.get(&user_id).map(|u| u.tx.clone())
+        };
+        if let Some(tx) = tx {
+            let _ = tx.send(VaultChangeEvent {
+                revision,
+                user_id,
+                writer,
+                epoch,
+                kind,
+            });
+        }
         revision
     }
 
-    pub fn subscribe(&self) -> broadcast::Receiver<VaultChangeEvent> {
-        self.tx.subscribe()
+    /// Subscribe to a single account's event channel.
+    pub fn subscribe_user(&self, user: Uuid) -> broadcast::Receiver<VaultChangeEvent> {
+        let mut users = self.users.lock().expect("event bus mutex poisoned");
+        let entry = users.entry(user).or_insert_with(|| UserChannel {
+            tx: broadcast::channel(EVENT_BUFFER).0,
+            active: 0,
+        });
+        entry.tx.subscribe()
     }
 
     /// Latest revision any stream has been told about. Sent in the opening
@@ -122,24 +141,28 @@ impl VaultEventBus {
         self.revision.load(Ordering::SeqCst)
     }
 
-    /// Reserve one of this account's stream slots. `false` means the cap is
-    /// reached; the caller refuses the connection instead of piling up state.
-    pub fn try_acquire_stream(&self, user: Uuid) -> bool {
-        let mut active = self.active.lock().expect("event bus mutex poisoned");
-        let count = active.entry(user).or_insert(0);
-        if *count >= MAX_STREAMS_PER_USER {
-            return false;
+    /// Reserve one of this account's stream slots and return a receiver for its
+    /// channel. `None` means the cap is reached; the caller refuses the
+    /// connection instead of piling up state.
+    pub fn try_acquire_stream(&self, user: Uuid) -> Option<broadcast::Receiver<VaultChangeEvent>> {
+        let mut users = self.users.lock().expect("event bus mutex poisoned");
+        let entry = users.entry(user).or_insert_with(|| UserChannel {
+            tx: broadcast::channel(EVENT_BUFFER).0,
+            active: 0,
+        });
+        if entry.active >= MAX_STREAMS_PER_USER {
+            return None;
         }
-        *count += 1;
-        true
+        entry.active += 1;
+        Some(entry.tx.subscribe())
     }
 
     fn release_stream(&self, user: Uuid) {
-        let mut active = self.active.lock().expect("event bus mutex poisoned");
-        if let Some(count) = active.get_mut(&user) {
-            *count = count.saturating_sub(1);
-            if *count == 0 {
-                active.remove(&user);
+        let mut users = self.users.lock().expect("event bus mutex poisoned");
+        if let Some(entry) = users.get_mut(&user) {
+            entry.active = entry.active.saturating_sub(1);
+            if entry.active == 0 {
+                users.remove(&user);
             }
         }
     }
@@ -178,17 +201,16 @@ pub async fn get_events(
         serde_json::json!({ "revision": revision, "epoch": read_epoch }).to_string(),
     );
 
-    if !state.vault_events.try_acquire_stream(user_id) {
+    let Some(rx) = state.vault_events.try_acquire_stream(user_id) else {
         return Err(AppError::RateLimited(
             "too many open vault event streams for this account".into(),
         ));
-    }
+    };
     let lease = StreamLease {
         state: state.clone(),
         user_id,
     };
 
-    let rx = state.vault_events.subscribe();
     let live = stream::unfold((rx, lease), move |(mut rx, lease)| async move {
         loop {
             match rx.recv().await {
@@ -273,17 +295,14 @@ mod tests {
         let other = Uuid::new_v4();
         let device = Uuid::new_v4();
 
-        let mut rx = bus.subscribe();
+        let mut rx = bus.subscribe_user(user);
         bus.publish(other, device, 1, VaultChangeKind::Chunk);
         let mine = bus.publish(user, device, 7, VaultChangeKind::Chunk);
 
-        // The bus delivers every account's events; `get_events` filters to the
-        // authenticated user. Both arrive in publish order.
-        let first = rx.recv().await.expect("event");
-        assert_eq!(first.user_id, other);
+        // Per-user channel: `other`'s publish never wakes `user`'s receiver.
         let event = rx.recv().await.expect("event");
-        assert_eq!(event.revision, mine);
         assert_eq!(event.user_id, user);
+        assert_eq!(event.revision, mine);
         assert_eq!(event.epoch, 7);
         assert_eq!(event.kind, VaultChangeKind::Chunk);
     }
@@ -310,13 +329,13 @@ mod tests {
         let bus = VaultEventBus::new();
         let user = Uuid::new_v4();
         for _ in 0..MAX_STREAMS_PER_USER {
-            assert!(bus.try_acquire_stream(user));
+            assert!(bus.try_acquire_stream(user).is_some());
         }
-        assert!(!bus.try_acquire_stream(user), "cap must be enforced");
+        assert!(bus.try_acquire_stream(user).is_none(), "cap must be enforced");
         // Other accounts are unaffected by this account's streams.
-        assert!(bus.try_acquire_stream(Uuid::new_v4()));
+        assert!(bus.try_acquire_stream(Uuid::new_v4()).is_some());
         // Releasing one frees exactly one slot.
         bus.release_stream(user);
-        assert!(bus.try_acquire_stream(user));
+        assert!(bus.try_acquire_stream(user).is_some());
     }
 }

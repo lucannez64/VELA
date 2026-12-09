@@ -14,6 +14,7 @@ import java.net.URI
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -160,14 +161,37 @@ class AndroidVelaApiClient(
     private val injectedTransport: VelaHttpTransport? = null,
     private val deviceLabel: String? = null,
 ) {
-    private val fallbackTransport = UrlConnectionTransport()
-    private val h3Transport = if (baseUrl.startsWith("https://") && context != null) {
-        runCatching { CronetHttp3Transport(context.applicationContext, baseUrl) }.getOrNull()
+    private val pooledTransport = if (baseUrl.startsWith("https://") && context != null) {
+        getOrCreateTransport(context.applicationContext, baseUrl)
     } else {
         null
     }
-    @Volatile private var selectedTransport: VelaHttpTransport? = null
+    private val h3Transport: CronetHttp3Transport? = pooledTransport?.h3
+    private val selectedTransportRef: AtomicReference<VelaHttpTransport?> =
+        pooledTransport?.selected ?: AtomicReference(null)
     @Volatile private var latestNewToken: String? = null
+
+    private companion object {
+        private const val MAX_POOLED_TRANSPORTS = 8
+        private val fallbackTransport = UrlConnectionTransport()
+        private val transportPool = ConcurrentHashMap<String, PooledTransport>()
+
+        private data class PooledTransport(
+            val h3: CronetHttp3Transport,
+            val selected: AtomicReference<VelaHttpTransport?> = AtomicReference(null),
+        )
+
+        private fun getOrCreateTransport(appContext: Context, baseUrl: String): PooledTransport? {
+            transportPool[baseUrl]?.let { return it }
+            val created = runCatching { CronetHttp3Transport(appContext, baseUrl) }.getOrNull()
+                ?: return null
+            if (transportPool.size >= MAX_POOLED_TRANSPORTS) {
+                transportPool.clear()
+            }
+            val candidate = PooledTransport(created)
+            return transportPool.putIfAbsent(baseUrl, candidate) ?: candidate
+        }
+    }
 
     fun latestSessionToken(): String? = latestNewToken
 
@@ -721,7 +745,7 @@ class AndroidVelaApiClient(
             transport.request(method, url, token, body, extraHeaders, contentType)
         } catch (e: IOException) {
             if (transport === h3Transport) {
-                selectedTransport = fallbackTransport
+                selectedTransportRef.set(fallbackTransport)
                 if (method == "GET" || method == "HEAD") {
                     fallbackTransport.request(method, url, token, body, extraHeaders, contentType)
                 } else {
@@ -741,7 +765,7 @@ class AndroidVelaApiClient(
 
     private fun selectTransport(): VelaHttpTransport {
         injectedTransport?.let { return it }
-        selectedTransport?.let { return it }
+        selectedTransportRef.get()?.let { return it }
         val candidate = h3Transport
         if (candidate != null) {
             val healthy = runCatching {
@@ -757,11 +781,11 @@ class AndroidVelaApiClient(
                     .contains("h3", ignoreCase = true)
             }.getOrDefault(false)
             if (healthy) {
-                selectedTransport = candidate
+                selectedTransportRef.set(candidate)
                 return candidate
             }
         }
-        selectedTransport = fallbackTransport
+        selectedTransportRef.set(fallbackTransport)
         return fallbackTransport
     }
 }
@@ -837,7 +861,7 @@ class UrlConnectionTransport : VelaHttpTransport {
 }
 
 class CronetHttp3Transport(context: Context, baseUrl: String) : VelaHttpTransport {
-    private val executor: ExecutorService = Executors.newCachedThreadPool()
+    private val executor: ExecutorService = Executors.newFixedThreadPool(4)
     private val engine: CronetEngine
 
     init {

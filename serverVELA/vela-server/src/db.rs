@@ -678,7 +678,10 @@ pub fn parse_shared_item_row_turso(row: &crate::sqldb::VelaRow) -> Result<Shared
         sender_user_id: uuid(1)?,
         recipient_user_id: uuid(2)?,
         capsule: B64
-            .decode(text(3)?)
+            .decode(
+                row.text(3)
+                    .ok_or_else(|| AppError::Internal("missing cell".into()))?,
+            )
             .map_err(|e| AppError::Internal(format!("capsule decode: {e}")))?,
         created_at: ts(4)?,
         updated_at: ts(5)?,
@@ -697,13 +700,13 @@ pub fn parse_device_row_turso(row: &crate::sqldb::VelaRow) -> Result<DeviceRow, 
         device_type: turso_text(cell(row, 3)?).unwrap_or_default(),
         last_active: turso_ts(cell(row, 4)?),
         hybrid_ek: B64
-            .decode(turso_text(cell(row, 5)?).unwrap_or_default())
+            .decode(tv_as_str(cell(row, 5)?).unwrap_or_default())
             .map_err(|e| AppError::Internal(format!("hybrid_ek decode: {e}")))?,
         hybrid_vk: B64
-            .decode(turso_text(cell(row, 6)?).unwrap_or_default())
+            .decode(tv_as_str(cell(row, 6)?).unwrap_or_default())
             .map_err(|e| AppError::Internal(format!("hybrid_vk decode: {e}")))?,
         enrolled_by: turso_uuid(cell(row, 7)?),
-        rms_capsule: turso_text(cell(row, 8)?)
+        rms_capsule: tv_as_str(cell(row, 8)?)
             .map(|s| B64.decode(s))
             .transpose()
             .map_err(|e| AppError::Internal(format!("rms_capsule decode: {e}")))?,
@@ -737,7 +740,10 @@ pub fn parse_chunk_row_turso(row: &crate::sqldb::VelaRow) -> Result<ChunkRow, Ap
             .ok_or_else(|| AppError::Internal("missing lamport_clock".into()))?,
         last_writer: row.uuid(4),
         ciphertext: B64
-            .decode(text(5)?)
+            .decode(
+                row.text(5)
+                    .ok_or_else(|| AppError::Internal("missing cell".into()))?,
+            )
             .map_err(|e| AppError::Internal(format!("ciphertext decode: {e}")))?,
     })
 }
