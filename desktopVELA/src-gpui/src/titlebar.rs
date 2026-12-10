@@ -113,16 +113,23 @@ impl TitleBar {
                                 );
                                 cx.emit(TitleBarEvent::Locked);
                             }
+                            let changed = this.session.as_ref().is_none_or(|prev| {
+                                prev.active != status.active
+                                    || (status.active
+                                        && prev.session_time_remaining_secs
+                                            != status.session_time_remaining_secs)
+                            });
                             this.session = Some(status);
+                            if changed {
+                                cx.notify();
+                            }
                         }
-                        cx.notify();
                     })
                     .is_ok();
                 if !alive {
                     break;
                 }
-                cx.background_spawn(async { std::thread::sleep(Duration::from_secs(1)) })
-                    .await;
+                cx.background_executor().timer(Duration::from_secs(1)).await;
             }
         });
 
@@ -131,7 +138,19 @@ impl TitleBar {
             session: None,
             always_on_top: false,
             _poll_task: poll_task,
-            _pulse_task: animation::spawn_pulse_ticker(cx),
+            _pulse_task: animation::spawn_pulse_ticker_when(cx, |this, cx| {
+                let Some(session) = this.session.as_ref() else {
+                    return false;
+                };
+                if !session.active {
+                    return false;
+                }
+                if crate::instrument::is_instrument(cx) {
+                    session.session_time_remaining_secs <= 60
+                } else {
+                    true
+                }
+            }),
         }
     }
 

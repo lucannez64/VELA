@@ -211,7 +211,8 @@ impl BiometricGate {
     fn start_lockout(&mut self, cx: &mut Context<Self>) {
         self.lockout_seconds_left = LOCKOUT_SECS;
         self._lockout_task = Some(cx.spawn(async move |this, cx| loop {
-            cx.background_spawn(async { std::thread::sleep(Duration::from_secs(1)) })
+            cx.background_executor()
+                .timer(Duration::from_secs(1))
                 .await;
             let should_continue = this
                 .update(cx, |this, cx| {
@@ -529,14 +530,15 @@ fn secure_session_badge(palette: &Palette, ping: f32) -> impl IntoElement {
 fn obsidian_gradient_overlay(palette: &Palette) -> impl IntoElement {
     let image = cached_obsidian_gradient_image(palette);
     div().absolute().inset_0().child(
-        img(ImageSource::Image(image))
+        img(ImageSource::Render(image))
             .size_full()
             .object_fit(ObjectFit::Fill),
     )
 }
 
-fn cached_obsidian_gradient_image(palette: &Palette) -> Arc<gpui::Image> {
-    static CACHE: OnceLock<Mutex<HashMap<(u32, u32, u32), Arc<gpui::Image>>>> = OnceLock::new();
+fn cached_obsidian_gradient_image(palette: &Palette) -> Arc<gpui::RenderImage> {
+    static CACHE: OnceLock<Mutex<HashMap<(u32, u32, u32), Arc<gpui::RenderImage>>>> =
+        OnceLock::new();
     let key = (
         hsla_bits(palette.surface),
         hsla_bits(palette.accent_violet),
@@ -559,12 +561,12 @@ fn hsla_bits(color: gpui::Hsla) -> u32 {
     color.h.to_bits() ^ color.s.to_bits() ^ color.l.to_bits() ^ color.a.to_bits()
 }
 
-fn render_obsidian_gradient_image(palette: &Palette) -> gpui::Image {
-    // High enough that the smooth gradient shows no banding once stretched
-    // to a real window size, low enough to compute + encode in well under
-    // a millisecond.
-    const WIDTH: u32 = 512;
-    const HEIGHT: u32 = 360;
+fn render_obsidian_gradient_image(palette: &Palette) -> gpui::RenderImage {
+    // Soft radial wash stretched by the GPU's bilinear sampler: 160×112 is
+    // smooth with zero banding and constructs a BGRA RenderImage directly,
+    // skipping CPU PNG encode + GPUI PNG decode on first paint.
+    const WIDTH: u32 = 160;
+    const HEIGHT: u32 = 112;
 
     let base = hsla_to_rgb_f32(palette.surface);
     let violet = hsla_to_rgb_f32(palette.accent_violet);
@@ -580,27 +582,21 @@ fn render_obsidian_gradient_image(palette: &Palette) -> gpui::Image {
             let mut rgb = base;
             rgb = composite_radial_wash(rgb, primary, u, v, 0.15, 1.10, 0.70, 0.55, 0.09);
             rgb = composite_radial_wash(rgb, violet, u, v, 0.75, -0.10, 0.90, 0.60, 0.14);
+            // gpui::RenderImage expects BGRA pixels.
             buffer.put_pixel(
                 x,
                 y,
                 image::Rgba([
-                    (rgb.0 * 255.0).round() as u8,
-                    (rgb.1 * 255.0).round() as u8,
                     (rgb.2 * 255.0).round() as u8,
+                    (rgb.1 * 255.0).round() as u8,
+                    (rgb.0 * 255.0).round() as u8,
                     255,
                 ]),
             );
         }
     }
 
-    let mut png_bytes = Vec::new();
-    buffer
-        .write_to(
-            &mut std::io::Cursor::new(&mut png_bytes),
-            image::ImageFormat::Png,
-        )
-        .expect("encoding a freshly-built in-memory RgbaImage to PNG cannot fail");
-    gpui::Image::from_bytes(gpui::ImageFormat::Png, png_bytes)
+    gpui::RenderImage::new([image::Frame::new(buffer)])
 }
 
 /// One CSS `radial-gradient(ellipse rx% ry% at cx% cy%, color/max_alpha, transparent)`

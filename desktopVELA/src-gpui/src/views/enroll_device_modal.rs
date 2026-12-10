@@ -155,8 +155,7 @@ impl EnrollDeviceModal {
         let app_state = self.app_state.clone();
 
         self._poll_task = Some(cx.spawn(async move |this, cx| loop {
-            cx.background_spawn(async { std::thread::sleep(POLL_INTERVAL) })
-                .await;
+            cx.background_executor().timer(POLL_INTERVAL).await;
 
             let app_state = app_state.clone();
             let grant_id_inner = grant_id.clone();

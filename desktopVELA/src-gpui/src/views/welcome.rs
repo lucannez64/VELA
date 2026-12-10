@@ -531,10 +531,9 @@ impl WelcomeScreen {
 
         self._join_v3_task = Some(cx.spawn(async move |this, cx| {
             loop {
-                cx.background_spawn(async {
-                    std::thread::sleep(std::time::Duration::from_secs(2))
-                })
-                .await;
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(2))
+                    .await;
 
                 let app_state = app_state.clone();
                 let gid = grant_id.clone();

@@ -79,19 +79,40 @@ pub fn lerp_hsla(from: Hsla, to: Hsla, t: f32) -> Hsla {
 /// job is to keep asking for repaints while something is actually animating
 /// and a window is focused.
 pub fn spawn_pulse_ticker<T: 'static>(cx: &mut Context<T>) -> Task<()> {
+    spawn_pulse_ticker_when(cx, |_, _| true)
+}
+
+/// Like [`spawn_pulse_ticker`], but only calls `cx.notify()` when `should_tick`
+/// returns `true`. When nothing in the view is currently pulsing (e.g. an idle
+/// titlebar or settled screen), the loop stays quiet on a non-blocking timer
+/// instead of forcing 10fps repaints forever.
+pub fn spawn_pulse_ticker_when<T: 'static>(
+    cx: &mut Context<T>,
+    mut should_tick: impl FnMut(&T, &App) -> bool + 'static,
+) -> Task<()> {
     cx.spawn(async move |this, cx| loop {
         let active = cx.update(|cx| cx.active_window().is_some());
         if !active {
-            cx.background_spawn(async { std::thread::sleep(IDLE_POLL_INTERVAL) })
-                .await;
+            cx.background_executor().timer(IDLE_POLL_INTERVAL).await;
             continue;
         }
-        let alive = this.update(cx, |_, cx| cx.notify()).is_ok();
-        if !alive {
-            break;
-        }
-        cx.background_spawn(async { std::thread::sleep(TICK_INTERVAL) })
-            .await;
+        let ticked = match this.update(cx, |this, cx| {
+            if should_tick(this, cx) {
+                cx.notify();
+                true
+            } else {
+                false
+            }
+        }) {
+            Ok(ticked) => ticked,
+            Err(_) => break,
+        };
+        let delay = if ticked {
+            TICK_INTERVAL
+        } else {
+            IDLE_POLL_INTERVAL
+        };
+        cx.background_executor().timer(delay).await;
     })
 }
 

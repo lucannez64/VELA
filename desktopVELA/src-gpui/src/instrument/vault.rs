@@ -459,7 +459,7 @@ impl InstrumentShell {
                         if ix < 14 {
                             row.with_animation(
                                 anim_id("vault-row", gen * 1000 + ix as u64),
-                                stagger(ix, 28, 320),
+                                stagger(ix, 10, 140),
                                 |el, d| el.opacity(d).left(px(10. * (1. - d))),
                             )
                             .into_any_element()
@@ -970,7 +970,7 @@ impl InstrumentShell {
                     .children(totp)
                     .children(notes)
                     .child(meta)
-                    .with_animation(anim_id("detail", gen), stagger(0, 0, 300), |el, d| {
+                    .with_animation(anim_id("detail", gen), stagger(0, 0, 140), |el, d| {
                         el.opacity(d).left(px(14. * (1. - d)))
                     }),
             )
