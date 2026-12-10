@@ -186,7 +186,10 @@ jobs:
         run: cargo build --locked --release -p vela-desktop-gpui -p vela-nm-host
       - name: Test GPUI and shared core on macOS
         working-directory: desktopVELA
-        run: cargo test --locked --release -p vela-desktop-gpui -p vela-desktop-core
+        # gpui 0.3.0 makes debug_selector a no-op without debug_assertions, so
+        # UI bounds tests must run in dev profile (the preview binary above is
+        # still built with --release).
+        run: cargo test --locked -p vela-desktop-gpui -p vela-desktop-core
       - name: Launch Instrument demo and capture screenshot
         run: bash .github/scripts/smoke_gpui_macos.sh "$GITHUB_WORKSPACE/target/release/vela-desktop" "$RUNNER_TEMP/vela-gpui-preview"
       - name: Upload GPUI preview and diagnostics
