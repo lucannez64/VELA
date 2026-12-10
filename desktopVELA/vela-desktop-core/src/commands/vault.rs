@@ -1869,6 +1869,7 @@ mod tests {
             user_handle: "aGFuZGxl".into(),
             user_name: "alice".into(),
             user_display_name: "Alice".into(),
+            algorithm: crate::credential_key::COSE_ALG_ES256,
             private_key: stored_key.into(),
             sign_count: 7,
         })
@@ -1895,6 +1896,7 @@ mod tests {
                     user_handle,
                     user_name,
                     user_display_name,
+                    algorithm,
                     sign_count,
                     ..
                 } => VaultItem::Passkey {
@@ -1905,6 +1907,7 @@ mod tests {
                     user_handle: user_handle.clone(),
                     user_name: user_name.clone(),
                     user_display_name: user_display_name.clone(),
+                    algorithm: *algorithm,
                     private_key: String::new(), // the UI has no key
                     sign_count: *sign_count,
                 },
@@ -2202,6 +2205,7 @@ mod tests {
                 user_handle: "aGFuZGxl".into(),
                 user_name: "alice".into(),
                 user_display_name: "Alice".into(),
+                algorithm: crate::credential_key::COSE_ALG_ES256,
                 private_key: "c2VjcmV0LXNjYWxhcg".into(),
                 sign_count: 7,
             });

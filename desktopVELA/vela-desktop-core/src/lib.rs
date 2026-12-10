@@ -13,6 +13,7 @@ pub mod clipboard;
 pub mod commands;
 pub mod core_messages;
 pub mod credential_key;
+pub mod credential_key_mldsa;
 pub mod crypto;
 pub mod crypto_provider;
 pub mod device;

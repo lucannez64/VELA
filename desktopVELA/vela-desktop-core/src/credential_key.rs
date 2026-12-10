@@ -37,6 +37,15 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 /// to see it in `pubKeyCredParams` and in the credential public key.
 pub const COSE_ALG_ES256: i32 = -7;
 
+/// COSE algorithm identifier for ML-DSA-87, registered by RFC 9964.
+///
+/// Offered only when a relying party lists it in `pubKeyCredParams`; ES256
+/// stays the universal fallback (no production relying party verifies ML-DSA
+/// yet). ML-DSA-87 matches the level VELA already uses for its device identity
+/// key (`vela-crypto::signing`), so a VELA-controlled verifier gets the same
+/// post-quantum guarantee end to end. See `src/credential_key_mldsa.rs`.
+pub const COSE_ALG_ML_DSA_87: i32 = -50;
+
 /// Length of a raw P-256 private scalar, which is how the key is stored.
 pub const CREDENTIAL_KEY_LEN: usize = 32;
 
