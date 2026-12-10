@@ -16,7 +16,7 @@ use chrono::{DateTime, Local, Utc};
 use gpui::{
     div, prelude::*, px, Context, IntoElement, MouseButton, Render, SharedString, Task, Window,
 };
-use gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
 
 use vela_desktop_core::commands::vault::get_items;
 use vela_desktop_core::vault::VaultItem;
@@ -112,7 +112,7 @@ impl BreachMonitorScreen {
 
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::breach::check_all_vault_emails(&app_state).await
             })
             .await;
@@ -143,7 +143,7 @@ impl BreachMonitorScreen {
 
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::breach::check_all_vault_passwords(&app_state).await
             })
             .await;
@@ -190,7 +190,7 @@ impl BreachMonitorScreen {
         let app_state = self.app_state.clone();
         let email_for_item = email.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::breach::check_email_breach(&email).await
             })
             .await;
@@ -243,7 +243,7 @@ impl BreachMonitorScreen {
                 breach_count,
                 breaches,
             };
-            let add_result = gpui_tokio::Tokio::spawn(cx, {
+            let add_result = crate::gpui_tokio::Tokio::spawn(cx, {
                 let app_state = app_state.clone();
                 async move { vela_desktop_core::commands::vault::add_item(&app_state, item).await }
             })

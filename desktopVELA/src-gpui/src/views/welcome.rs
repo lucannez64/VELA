@@ -18,7 +18,7 @@ use gpui::{
     div, prelude::*, px, App, Context, EventEmitter, IntoElement, MouseButton, MouseDownEvent,
     Render, SharedString, Task, Window,
 };
-use gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
 
 use vela_desktop_core::AppState;
 
@@ -332,7 +332,7 @@ impl WelcomeScreen {
             // Real network I/O *and* blocking USB HID access to the security
             // key — must run on the real tokio runtime via gpui_tokio, not
             // `background_spawn`.
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::webauthn::recover_account_with_security_key(
                     &app_state,
                     &share.user_id,
@@ -403,7 +403,7 @@ impl WelcomeScreen {
 
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::recovery::complete_account_recovery(
                     &app_state,
                     share.user_id.clone(),
@@ -490,7 +490,7 @@ impl WelcomeScreen {
 
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::enrollment_v3::begin_enrollment_join(&app_state, &code)
                     .await
             })
@@ -537,7 +537,7 @@ impl WelcomeScreen {
 
                 let app_state = app_state.clone();
                 let gid = grant_id.clone();
-                let result = gpui_tokio::Tokio::spawn(cx, async move {
+                let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                     vela_desktop_core::commands::enrollment_v3::poll_enrollment_join(
                         &app_state, &gid,
                     )
@@ -593,7 +593,7 @@ impl WelcomeScreen {
 
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::enrollment_v3::finish_enrollment_join(
                     &app_state, &grant_id, password,
                 )
@@ -675,7 +675,7 @@ impl WelcomeScreen {
             // Real network I/O (server challenge, capsule + vault download)
             // plus a `spawn_blocking` signature — must go through gpui_tokio's
             // bridge onto the actual tokio runtime, not `background_spawn`.
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::devices::import_enrollment_code(
                     &app_state, code, password,
                 )
@@ -742,7 +742,7 @@ impl WelcomeScreen {
             // bridge onto the actual tokio runtime, not `cx.background_spawn`
             // (a separate thread pool that never entered that runtime and
             // panics on real reactor I/O).
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::session::reset_vault(
                     &app_state,
                     Some(confirm_text),
@@ -1661,7 +1661,7 @@ fn import_code_modal(
                 )
                 .child(field_label(palette, tr(Key::ClipboardEnrollmentCode)))
                 .child(
-                    gpui_elements::editable_text::text_area("welcome-import-code")
+                    crate::gpui_elements::editable_text::text_area("welcome-import-code")
                         .state(screen.import_code_state.downgrade())
                         .placeholder(tr(Key::PasteEnrollmentCodeHere))
                         .caret_blink_interval_500ms()

@@ -1409,6 +1409,9 @@ mod column_tests {
         for width in [945., 1440.] {
             cx.simulate_resize(size(px(width), px(1025.)));
             cx.run_until_parked();
+            cx.executor().advance_clock(std::time::Duration::from_millis(500));
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
             let header = ui::bounds(cx, "vault-heading-type");
             for index in 0..8 {
                 let selector: &'static str =

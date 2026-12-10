@@ -110,7 +110,7 @@ impl EnrollDeviceModal {
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
             let result =
-                gpui_tokio::Tokio::spawn(
+                crate::gpui_tokio::Tokio::spawn(
                     cx,
                     async move { open_enrollment_invite(&app_state).await },
                 )
@@ -159,7 +159,7 @@ impl EnrollDeviceModal {
 
             let app_state = app_state.clone();
             let grant_id_inner = grant_id.clone();
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 poll_enrollment_claim(&app_state, &grant_id_inner).await
             })
             .await;
@@ -197,7 +197,7 @@ impl EnrollDeviceModal {
 
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 confirm_enrollment(&app_state, &grant_id, &choice).await
             })
             .await;

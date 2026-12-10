@@ -24,7 +24,7 @@ use gpui::{
     div, prelude::*, px, App, Context, EventEmitter, IntoElement, MouseButton, MouseDownEvent,
     Render, SharedString, Window,
 };
-use gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
 
 use vela_desktop_core::biometric::BiometricProvider;
 use vela_desktop_core::commands::session;
@@ -167,7 +167,7 @@ impl SetupScreen {
         cx.spawn(async move |this, cx| {
             // Real network I/O plus blocking USB HID access to the key —
             // gpui_tokio's bridge, not `background_spawn`.
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::webauthn::register_security_key(&app_state, pin).await
             })
             .await;
@@ -459,7 +459,7 @@ impl SetupScreen {
             // Vault creation touches the keyring/TPM and, when a server is
             // configured, registers the device — real I/O, off the main
             // thread.
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 session::create_vault_with_password(&app_state, password).await
             })
             .await;

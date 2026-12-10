@@ -21,7 +21,7 @@ use gpui::{
     div, prelude::*, px, Context, Focusable, IntoElement, MouseButton, Render, SharedString, Task,
     Window,
 };
-use gpui_elements::editable_text::{EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{EditableTextState, StringStorage};
 
 use vela_desktop_core::commands::vault::get_items;
 use vela_desktop_core::share_link::{
@@ -136,7 +136,7 @@ impl SharingScreen {
             // `cx.background_spawn` (a separate thread pool that never
             // entered that runtime and panics on real reactor I/O).
             let result =
-                gpui_tokio::Tokio::spawn(cx, async move { get_shares(&app_state).await }).await;
+                crate::gpui_tokio::Tokio::spawn(cx, async move { get_shares(&app_state).await }).await;
             this.update(cx, |this, cx| {
                 match result {
                     Ok(Ok(shares)) => this.shares = Some(shares),
@@ -221,7 +221,7 @@ impl SharingScreen {
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
             let result =
-                gpui_tokio::Tokio::spawn(
+                crate::gpui_tokio::Tokio::spawn(
                     cx,
                     async move { create_share_link(&app_state, req).await },
                 )
@@ -257,7 +257,7 @@ impl SharingScreen {
     fn revoke_link(&mut self, link_id: String, cx: &mut Context<Self>) {
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 revoke_share_link(&app_state, &link_id).await
             })
             .await;
@@ -288,7 +288,7 @@ impl SharingScreen {
     fn accept_share(&mut self, share_id: String, cx: &mut Context<Self>) {
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::sharing::accept_share(&app_state, &share_id).await
             })
             .await;
@@ -322,7 +322,7 @@ impl SharingScreen {
     fn decline_share(&mut self, share_id: String, cx: &mut Context<Self>) {
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::sharing::decline_share(&app_state, &share_id).await
             })
             .await;
@@ -356,7 +356,7 @@ impl SharingScreen {
     fn delete_share(&mut self, share_id: String, cx: &mut Context<Self>) {
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::sharing::delete_share(&app_state, &share_id).await
             })
             .await;
@@ -407,7 +407,7 @@ impl SharingScreen {
 
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::sharing::send_share(&app_state, &item_id, &recipient, false)
                     .await
             })

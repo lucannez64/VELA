@@ -12,7 +12,7 @@ use gpui::{
     div, prelude::*, px, Context, Div, Entity, EventEmitter, IntoElement, MouseButton, Render,
     Window,
 };
-use gpui_elements::editable_text::{EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{EditableTextState, StringStorage};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -164,7 +164,7 @@ impl OrganizationPanel {
         self.error = None;
         let state = self.state.clone();
         // Activation performs HTTP. GPUI's background executor has no Tokio reactor.
-        let task = gpui_tokio::Tokio::spawn(cx, async move {
+        let task = crate::gpui_tokio::Tokio::spawn(cx, async move {
             organization::activate_rich_items(&state).await
         });
         cx.spawn(async move |this, cx| {
@@ -1217,7 +1217,7 @@ mod tests {
             .enable_all()
             .build()
             .unwrap();
-        cx.update(|cx| gpui_tokio::init_from_handle(cx, runtime.handle().clone()));
+        cx.update(|cx| crate::gpui_tokio::init_from_handle(cx, runtime.handle().clone()));
         for success in [false, true] {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             listener.set_nonblocking(true).unwrap();

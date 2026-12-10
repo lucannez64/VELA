@@ -6,7 +6,7 @@ use gpui::{div, prelude::*, px, Context, IntoElement};
 
 impl InstrumentShell {
     pub(super) fn render_mobile_top(&self, t: &Tok, cx: &mut Context<Self>) -> impl IntoElement {
-        use gpui_elements::editable_text::text_input;
+        use crate::gpui_elements::editable_text::text_input;
         div()
             .h(px(48.))
             .flex_shrink_0()

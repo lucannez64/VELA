@@ -3,7 +3,7 @@
 //! come from Settings; navigation styling comes from Sidebar.
 use crate::{fonts, icon::icon, theme::Palette};
 use gpui::{div, prelude::*, px, Div, Entity, IntoElement, SharedString, Stateful};
-use gpui_elements::editable_text::{text_input, EditableTextElement, EditableTextState};
+use crate::gpui_elements::editable_text::{text_input, EditableTextElement, EditableTextState};
 
 #[derive(Clone, Copy)]
 pub enum ButtonKind {

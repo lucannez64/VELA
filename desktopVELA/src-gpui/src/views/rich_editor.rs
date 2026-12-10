@@ -4,7 +4,7 @@ use crate::{theme::Palette, ui};
 use gpui::{
     div, prelude::*, Context, Entity, IntoElement, MouseButton, Render, SharedString, Window,
 };
-use gpui_elements::editable_text::{EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{EditableTextState, StringStorage};
 use std::{collections::BTreeMap, sync::Arc};
 use vela_desktop_core::{rich_items::*, AppState, Uuid};
 
