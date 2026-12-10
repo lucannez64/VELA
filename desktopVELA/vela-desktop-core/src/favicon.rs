@@ -31,6 +31,7 @@ fn normalize_login_domain(url: &str) -> Option<String> {
 static FAVICON_CACHE: Lazy<Mutex<HashMap<String, (String, Instant)>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 static FAVICON_HTTP_CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
+    crate::crypto_provider::ensure_crypto_provider();
     reqwest::Client::builder()
         .user_agent("VELA Desktop/1.0")
         .timeout(Duration::from_secs(6))

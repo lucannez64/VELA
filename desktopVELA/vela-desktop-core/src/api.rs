@@ -143,6 +143,7 @@ pub struct EnrollmentClaim {
 
 impl ApiClient {
     pub fn new(base_url: &str) -> Self {
+        crate::crypto_provider::ensure_crypto_provider();
         if !base_url.is_empty() {
             if let Some(cached) = API_CLIENT_POOL.read().get(base_url).cloned() {
                 return cached;

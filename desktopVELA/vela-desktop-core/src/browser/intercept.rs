@@ -509,6 +509,7 @@ pub(crate) async fn core_send_credential(
     let url = url::Url::parse(&request.url)
         .map_err(|e| InterceptError::Transport(format!("bad request URL: {e}")))?;
 
+    crate::crypto_provider::ensure_crypto_provider();
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(super::LOGIN_TIMEOUT)

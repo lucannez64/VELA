@@ -949,6 +949,7 @@ struct Fetched {
 /// site named, and it would swallow the `Set-Cookie` headers on the hops we
 /// need. Following them by hand is a few lines and makes both decisions ours.
 fn build_client() -> Result<reqwest::Client, LoginError> {
+    crate::crypto_provider::ensure_crypto_provider();
     reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(REQUEST_TIMEOUT)

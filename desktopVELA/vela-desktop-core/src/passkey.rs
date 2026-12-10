@@ -35,9 +35,101 @@ use ciborium::value::Value as Cbor;
 use sha2::{Digest, Sha256};
 use tracing::warn;
 
-use crate::credential_key::{generate_credential_id, CredentialKey, COSE_ALG_ES256};
+use crate::credential_key::{
+    generate_credential_id, CredentialKey, COSE_ALG_ES256, COSE_ALG_ML_DSA_87,
+};
+use crate::credential_key_mldsa::MlDsaCredentialKey;
 use crate::vault::{VaultItem, VaultMeta};
 use crate::AppState;
+
+/// One credential's signer, over whichever COSE algorithm it was minted for.
+///
+/// Lets both ceremonies stay single-path: the algorithm is decided once (at
+/// registration, by [`choose_algorithm`]) and thereafter the stored
+/// `algorithm` field says which arm to take. ES256 is the universal fallback;
+/// ML-DSA-87 is used only when a relying party advertises it.
+enum PasskeySigner {
+    Es256(CredentialKey),
+    MlDsa87(MlDsaCredentialKey),
+}
+
+impl PasskeySigner {
+    /// Generate a fresh keypair for `algorithm`.
+    fn generate(algorithm: i32) -> Result<Self, PasskeyError> {
+        match algorithm {
+            COSE_ALG_ES256 => CredentialKey::generate()
+                .map(Self::Es256)
+                .map_err(|e| PasskeyError::Malformed(format!("key generation failed: {e}"))),
+            COSE_ALG_ML_DSA_87 => MlDsaCredentialKey::generate()
+                .map(Self::MlDsa87)
+                .map_err(|e| PasskeyError::Malformed(format!("key generation failed: {e}"))),
+            _ => Err(PasskeyError::UnsupportedAlgorithm),
+        }
+    }
+
+    /// Reconstruct a stored credential: the base64url-decoded secret is a
+    /// P-256 scalar for ES256 or a FIPS 204 seed for ML-DSA-87.
+    fn from_stored(algorithm: i32, secret: &[u8]) -> Result<Self, PasskeyError> {
+        match algorithm {
+            COSE_ALG_ES256 => CredentialKey::from_scalar(secret)
+                .map(Self::Es256)
+                .map_err(|e| PasskeyError::Malformed(format!("private key rejected: {e}"))),
+            COSE_ALG_ML_DSA_87 => MlDsaCredentialKey::from_seed(secret)
+                .map(Self::MlDsa87)
+                .map_err(|e| PasskeyError::Malformed(format!("private key rejected: {e}"))),
+            _ => Err(PasskeyError::UnsupportedAlgorithm),
+        }
+    }
+
+    /// The `credentialPublicKey` COSE_Key a relying party stores.
+    fn public_key_cose(&self) -> Vec<u8> {
+        match self {
+            Self::Es256(k) => k.public_key_cose(),
+            Self::MlDsa87(k) => k.public_key_cose(),
+        }
+    }
+
+    /// Sign `message`: ASN.1 DER for ES256, a raw byte string for ML-DSA-87,
+    /// as each algorithm's relying party verifier expects.
+    fn sign(&self, message: &[u8]) -> Result<Vec<u8>, PasskeyError> {
+        match self {
+            Self::Es256(k) => Ok(k.sign_der(message)),
+            Self::MlDsa87(k) => k
+                .sign(message)
+                .map_err(|e| PasskeyError::Malformed(format!("signing failed: {e}"))),
+        }
+    }
+
+    /// The secret to seal into the vault (32 bytes either way).
+    fn secret_bytes(&self) -> Vec<u8> {
+        match self {
+            Self::Es256(k) => k.to_scalar_bytes().to_vec(),
+            Self::MlDsa87(k) => k.to_seed_bytes().to_vec(),
+        }
+    }
+}
+
+/// Pick the credential algorithm for a registration.
+///
+/// Prefers ML-DSA-87 when the relying party advertises it (post-quantum where
+/// available), falls back to ES256 — the one every WebAuthn verifier
+/// implements — and treats an empty list as "the relying party named none", in
+/// which case ES256 is the safe universal choice. Rejects only when the party
+/// named algorithms and none is one we hold.
+fn choose_algorithm(requested: &[i32]) -> Result<i32, PasskeyError> {
+    // The relying party named no algorithms: ES256 is the safe universal pick.
+    if requested.is_empty() {
+        return Ok(COSE_ALG_ES256);
+    }
+    // Prefer post-quantum where the relying party offers it.
+    if requested.contains(&COSE_ALG_ML_DSA_87) {
+        return Ok(COSE_ALG_ML_DSA_87);
+    }
+    if requested.contains(&COSE_ALG_ES256) {
+        return Ok(COSE_ALG_ES256);
+    }
+    Err(PasskeyError::UnsupportedAlgorithm)
+}
 
 /// Authenticator data flags (WebAuthn §6.1).
 mod flags {
@@ -162,7 +254,9 @@ impl std::fmt::Display for PasskeyError {
                 write!(f, "This site requires biometric or PIN verification, which this machine cannot provide")
             }
             Self::CredentialExcluded => write!(f, "A passkey for this account already exists"),
-            Self::UnsupportedAlgorithm => write!(f, "This site does not accept ES256"),
+            Self::UnsupportedAlgorithm => {
+                write!(f, "This site accepts no signature algorithm this authenticator can provide")
+            }
             Self::Malformed(what) => write!(f, "Stored passkey is unusable: {what}"),
         }
     }
@@ -178,9 +272,10 @@ pub fn make_credential(
     request: &MakeCredentialRequest,
     token: PresenceToken,
 ) -> Result<MakeCredentialResponse, PasskeyError> {
-    if !request.algorithms.is_empty() && !request.algorithms.contains(&COSE_ALG_ES256) {
-        return Err(PasskeyError::UnsupportedAlgorithm);
-    }
+    // Pick the credential algorithm up front: this both rejects a relying
+    // party that offers nothing we hold and decides whether we mint an ML-DSA
+    // or an ES256 keypair below.
+    let algorithm = choose_algorithm(&request.algorithms)?;
     if request.require_user_verification && !token.is_verified() {
         return Err(PasskeyError::UserVerificationUnavailable);
     }
@@ -208,12 +303,11 @@ pub fn make_credential(
         }
     }
 
-    let key = CredentialKey::generate()
-        .map_err(|e| PasskeyError::Malformed(format!("key generation failed: {e}")))?;
+    let signer = PasskeySigner::generate(algorithm)?;
     let credential_id = generate_credential_id()
         .map_err(|e| PasskeyError::Malformed(format!("credential id generation failed: {e}")))?;
     let credential_id_b64 = B64URL.encode(credential_id);
-    let public_key_cose = key.public_key_cose();
+    let public_key_cose = signer.public_key_cose();
 
     let attested = AttestedCredentialData {
         credential_id: &credential_id,
@@ -252,7 +346,8 @@ pub fn make_credential(
         user_handle: B64URL.encode(&request.user_handle),
         user_name: request.user_name.clone(),
         user_display_name: request.user_display_name.clone(),
-        private_key: B64URL.encode(key.to_scalar_bytes()),
+        algorithm,
+        private_key: B64URL.encode(signer.secret_bytes()),
         sign_count: 1,
     };
 
@@ -298,7 +393,7 @@ pub fn get_assertion(
 
     // Pull everything needed out under the read lock, then drop it: the
     // signature is computed without holding the vault.
-    let (item_id, credential_id, user_handle_b64, scalar_b64, next_count) = {
+    let (item_id, credential_id, user_handle_b64, algorithm, secret_b64, next_count) = {
         let vault = state.vault.read();
         // Exact RP ID match, and only among credentials the relying party
         // offered when it named any. Both narrowings matter: the first is what
@@ -319,6 +414,7 @@ pub fn get_assertion(
             meta,
             credential_id,
             user_handle,
+            algorithm,
             private_key,
             sign_count,
             ..
@@ -332,16 +428,16 @@ pub fn get_assertion(
             meta.id.clone(),
             credential_id.clone(),
             user_handle.clone(),
+            *algorithm,
             private_key.clone(),
             sign_count.saturating_add(1),
         )
     };
 
-    let scalar = B64URL
-        .decode(&scalar_b64)
+    let secret = B64URL
+        .decode(&secret_b64)
         .map_err(|e| PasskeyError::Malformed(format!("private key is not base64url: {e}")))?;
-    let key = CredentialKey::from_scalar(&scalar)
-        .map_err(|e| PasskeyError::Malformed(format!("private key rejected: {e}")))?;
+    let signer = PasskeySigner::from_stored(algorithm, &secret)?;
 
     let authenticator_data =
         build_authenticator_data(&request.rp_id, ceremony_flags(&token, false), next_count, None);
@@ -352,7 +448,7 @@ pub fn get_assertion(
     let mut signed = Vec::with_capacity(authenticator_data.len() + 32);
     signed.extend_from_slice(&authenticator_data);
     signed.extend_from_slice(&request.client_data_hash);
-    let signature = key.sign_der(&signed);
+    let signature = signer.sign(&signed)?;
 
     bump_sign_count(state, &item_id, next_count);
 

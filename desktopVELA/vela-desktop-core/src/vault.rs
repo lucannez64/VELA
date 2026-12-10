@@ -148,7 +148,15 @@ pub enum VaultItem {
         user_handle: String,
         user_name: String,
         user_display_name: String,
-        /// The ES256 private scalar, base64url. **The secret.**
+        /// COSE algorithm identifier for this credential: `-7` (ES256) or
+        /// `-50` (ML-DSA-87). Absent in vaults written before ML-DSA support,
+        /// so deserialization defaults it to ES256 — every pre-existing passkey
+        /// is ES256. It selects how `private_key` is interpreted (a P-256
+        /// scalar vs an ML-DSA seed) and how an assertion is signed.
+        algorithm: i32,
+        /// The private key, base64url. **The secret.** Its meaning depends on
+        /// `algorithm`: a 32-byte P-256 scalar for ES256, or a 32-byte FIPS 204
+        /// seed for ML-DSA-87.
         ///
         /// Defaults to empty so a metadata-only passkey (the UI's
         /// favorite/name edit round-trip) deserializes; `update_item` then
@@ -296,6 +304,7 @@ impl Serialize for VaultItem {
                 user_handle,
                 user_name,
                 user_display_name,
+                algorithm,
                 private_key,
                 sign_count,
             } => {
@@ -307,6 +316,7 @@ impl Serialize for VaultItem {
                 map.serialize_entry("user_handle", user_handle)?;
                 map.serialize_entry("user_name", user_name)?;
                 map.serialize_entry("user_display_name", user_display_name)?;
+                map.serialize_entry("algorithm", algorithm)?;
                 map.serialize_entry("private_key", private_key)?;
                 map.serialize_entry("sign_count", sign_count)?;
             }
@@ -398,6 +408,7 @@ impl<'de> Deserialize<'de> for VaultItem {
                 let mut user_handle: Option<String> = None;
                 let mut user_name: Option<String> = None;
                 let mut user_display_name: Option<String> = None;
+                let mut algorithm: Option<i32> = None;
                 let mut private_key: Option<String> = None;
                 let mut sign_count: Option<u32> = None;
 
@@ -480,6 +491,7 @@ impl<'de> Deserialize<'de> for VaultItem {
                         "user_display_name" | "userDisplayName" => {
                             user_display_name = Some(map.next_value()?)
                         }
+                        "algorithm" | "alg" => algorithm = Some(map.next_value()?),
                         "private_key" | "privateKey" => private_key = Some(map.next_value()?),
                         "sign_count" | "signCount" => sign_count = Some(map.next_value()?),
 
@@ -562,6 +574,10 @@ impl<'de> Deserialize<'de> for VaultItem {
                         user_handle: user_handle.unwrap_or_default(),
                         user_name: user_name.unwrap_or_default(),
                         user_display_name: user_display_name.unwrap_or_default(),
+                        // Pre-ML-DSA vaults have no `algorithm` key; every such
+                        // passkey is ES256.
+                        algorithm: algorithm
+                            .unwrap_or(crate::credential_key::COSE_ALG_ES256),
                         private_key: private_key.unwrap_or_default(),
                         sign_count: sign_count.unwrap_or(0),
                     }),
@@ -2101,6 +2117,7 @@ mod tests {
             user_handle: "aGFuZGxl".to_string(),
             user_name: user.to_string(),
             user_display_name: user.to_string(),
+            algorithm: crate::credential_key::COSE_ALG_ES256,
             private_key: "c2VjcmV0LXNjYWxhcg".to_string(),
             sign_count: 0,
         }
@@ -2522,6 +2539,7 @@ mod tests {
                 user_handle: "uh".into(),
                 user_name: "alice".into(),
                 user_display_name: "Alice".into(),
+                algorithm: crate::credential_key::COSE_ALG_ES256,
                 private_key: "priv".into(),
                 sign_count: 5,
             },
