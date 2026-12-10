@@ -14,6 +14,7 @@ pub mod commands;
 pub mod core_messages;
 pub mod credential_key;
 pub mod crypto;
+pub mod crypto_provider;
 pub mod device;
 pub mod favicon;
 pub mod host;

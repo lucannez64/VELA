@@ -1804,6 +1804,7 @@ async fn real_site_login() {
                     .map(|c| format!("{}={}", c.name, c.value))
                     .collect::<Vec<_>>()
                     .join("; ");
+                crate::crypto_provider::ensure_crypto_provider();
                 let client = reqwest::Client::builder()
                     .redirect(reqwest::redirect::Policy::none())
                     .user_agent(super::USER_AGENT)
@@ -1890,6 +1891,7 @@ async fn real_login_pages_are_read_correctly_or_refused_clearly() {
         ("Reddit", "https://www.reddit.com/login/"),
     ];
 
+    crate::crypto_provider::ensure_crypto_provider();
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
         .user_agent(super::USER_AGENT)

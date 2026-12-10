@@ -59,6 +59,7 @@ impl From<HibpBreach> for BreachEntry {
 pub async fn check_email_breach(email: &str) -> Result<Vec<BreachEntry>, String> {
     tracing::info!("Checking breaches for one account");
 
+    crate::crypto_provider::ensure_crypto_provider();
     let client = reqwest::Client::new();
     let api_key = std::env::var("HIBP_API_KEY").unwrap_or_default();
     if api_key.is_empty() {
@@ -120,6 +121,7 @@ pub async fn check_all_vault_emails(state: &AppState) -> Result<u32, String> {
 
     tracing::info!("Unique emails to check: {}", emails.len());
 
+    crate::crypto_provider::ensure_crypto_provider();
     let client = reqwest::Client::new();
     let api_key = std::env::var("HIBP_API_KEY").unwrap_or_default();
     let mut total_breaches = 0u32;
@@ -190,6 +192,7 @@ pub async fn check_password_breach(password: &str) -> Result<PasswordBreachResul
     let (prefix, suffix) = pwned_hash_parts(password);
     let url = format!("https://api.pwnedpasswords.com/range/{prefix}");
 
+    crate::crypto_provider::ensure_crypto_provider();
     let response = reqwest::Client::new()
         .get(&url)
         .header("User-Agent", "VELA-Desktop-App")
@@ -242,6 +245,7 @@ pub async fn check_all_vault_passwords(state: &AppState) -> Result<Vec<PasswordB
             .collect()
     };
 
+    crate::crypto_provider::ensure_crypto_provider();
     let client = reqwest::Client::new();
     let mut results: Vec<PasswordBreachResult> = Vec::new();
 

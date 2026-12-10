@@ -57,7 +57,16 @@ jiff = { version = "1", default-features = false, features = ["std"] }
 parking_lot = "0.12"
 anyhow = "1.0"
 getrandom = "0.2"
-reqwest = { version = "0.12", features = ["json", "rustls-tls", "stream"], default-features = false }
+# `rustls-tls-webpki-roots-no-provider` builds reqwest's rustls stack WITHOUT a
+# bundled `ring` provider, so it uses the process-wide CryptoProvider installed
+# by `crypto_provider::ensure_crypto_provider()` (aws-lc-rs). That is what lets
+# the desktop client negotiate the post-quantum-hybrid X25519MLKEM768 key
+# exchange; `ring` has no ML-KEM and would silently stay classical.
+reqwest = { version = "0.12", features = ["json", "rustls-tls-webpki-roots-no-provider", "stream"], default-features = false }
+# Direct dep so `rustls::crypto::aws_lc_rs` is importable and so the
+# `prefer-post-quantum` feature is unified into the single rustls build, which
+# orders X25519MLKEM768 ahead of classical X25519 in the default provider.
+rustls = { version = "0.23", features = ["aws-lc-rs", "prefer-post-quantum"] }
 sha2 = "0.10"
 sha1 = "0.10"
 hmac = "0.12"
