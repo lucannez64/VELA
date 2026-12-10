@@ -194,7 +194,7 @@ impl InstrumentShell {
         let enter = move |el: gpui::Div, i: usize| {
             el.with_animation(
                 anim_id("ov-tile", gen * 100 + i as u64),
-                stagger(i, 70, 460),
+                stagger(i, 20, 180),
                 |el, d| el.opacity(d).top(px(16. * (1. - d))),
             )
         };
@@ -287,7 +287,7 @@ impl InstrumentShell {
                 .gap(px(9.))
                 .child(div().with_animation(
                     anim_id(id, gen),
-                    stagger(i, 120, 900),
+                    stagger(i, 30, 260),
                     move |el, d| {
                         let shown = ((n as f32) * d).round() as usize;
                         el.child(dot_text(shown.to_string(), DotStyle::new(7., fg).off(off)))
@@ -462,7 +462,7 @@ impl InstrumentShell {
                             .flex_shrink_0()
                             .child(div().absolute().inset_0().with_animation(
                                 anim_id("ov-gauge", gen),
-                                stagger(1, 120, 1200),
+                                stagger(1, 30, 320),
                                 move |el, d| el.child(paint::gauge(tk, score as f32 / 100. * d)),
                             ))
                             .child(
@@ -477,7 +477,7 @@ impl InstrumentShell {
                                     .gap(px(7.))
                                     .child(div().with_animation(
                                         anim_id("ov-score", gen),
-                                        stagger(1, 120, 1200),
+                                        stagger(1, 30, 320),
                                         move |el, d| {
                                             let shown = ((score as f32) * d).round() as u32;
                                             el.child(dot_text(
@@ -635,7 +635,7 @@ impl InstrumentShell {
                 .gap(px(8.))
                 .child(div().with_animation(
                     anim_id("ov-age", gen * 10 + b as u64),
-                    stagger(b + 3, 60, 700),
+                    stagger(b + 3, 20, 220),
                     move |el, d| {
                         let shown = ((lit as f32) * d).round() as usize;
                         el.flex()
@@ -715,7 +715,7 @@ impl InstrumentShell {
             )
             .child(div().with_animation(
                 anim_id("ov-heat", gen),
-                stagger(4, 70, 900),
+                stagger(4, 20, 240),
                 move |el, d| {
                     let reach = (d * WEEKS as f32).ceil() as usize;
                     let counts = counts.clone();

@@ -614,11 +614,13 @@ fn main() {
             )),
         );
 
-        for (font_file, font_bytes) in fonts::FONT_FILES {
-            cx.text_system()
-                .add_fonts(vec![std::borrow::Cow::Borrowed(*font_bytes)])
-                .unwrap_or_else(|e| panic!("failed to load font {font_file}: {e}"));
-        }
+        let font_data: Vec<std::borrow::Cow<'static, [u8]>> = fonts::FONT_FILES
+            .iter()
+            .map(|(_, font_bytes)| std::borrow::Cow::Borrowed(*font_bytes))
+            .collect();
+        cx.text_system()
+            .add_fonts(font_data)
+            .unwrap_or_else(|e| panic!("failed to load embedded fonts: {e}"));
 
         if cfg!(target_os = "macos") && demo_mode {
             // A launch alone can succeed with GPUI's no-op text backend.

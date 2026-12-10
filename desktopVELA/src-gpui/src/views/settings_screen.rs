@@ -232,8 +232,7 @@ impl SettingsScreen {
         let extension_status_task = cx.spawn({
             let app_state = app_state.clone();
             async move |this, cx| loop {
-                cx.background_spawn(async { std::thread::sleep(Duration::from_secs(2)) })
-                    .await;
+                cx.background_executor().timer(Duration::from_secs(2)).await;
                 let connected = app_state.is_extension_connected();
                 let alive = this.update(cx, |this, cx| {
                     if let Some(settings) = this.settings.as_mut() {
@@ -302,7 +301,13 @@ impl SettingsScreen {
                 .new(|cx| EditableTextState::new(StringStorage::default(), cx)),
             archive_busy: false,
             archive_error: None,
-            _pulse_task: animation::spawn_pulse_ticker(cx),
+            _pulse_task: if crate::instrument::is_instrument(cx) {
+                Task::ready(())
+            } else {
+                animation::spawn_pulse_ticker_when(cx, |this, _| {
+                    this.settings.is_none() || this.syncing || this.rotating
+                })
+            },
             _extension_status_task: extension_status_task,
         }
     }

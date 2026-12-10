@@ -170,10 +170,9 @@ impl ItemDetail {
                     // Paused behind the edit modal: no generation, no repaints.
                     // Sleep briefly and re-check so unpausing resumes in time.
                     Tick::Idle => {
-                        cx.background_spawn(async {
-                            std::thread::sleep(Duration::from_millis(250))
-                        })
-                        .await;
+                        cx.background_executor()
+                            .timer(Duration::from_millis(250))
+                            .await;
                     }
                     Tick::Generate => {
                         let result = cx
@@ -219,10 +218,9 @@ impl ItemDetail {
                         // Wake again when the displayed second changes (or
                         // earlier, at rollover).
                         let sleep_ms = remaining_ms.min(1000);
-                        cx.background_spawn(async move {
-                            std::thread::sleep(Duration::from_millis(sleep_ms))
-                        })
-                        .await;
+                        cx.background_executor()
+                            .timer(Duration::from_millis(sleep_ms))
+                            .await;
                     }
                 }
             })

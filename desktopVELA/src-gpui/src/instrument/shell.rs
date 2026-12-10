@@ -77,12 +77,13 @@ impl Sort {
     }
 }
 
-enum Embedded {
-    Sharing(Entity<SharingScreen>),
-    Devices(Entity<DevicesScreen>),
-    Activity(Entity<AuditLogScreen>),
-    Breach(Entity<BreachMonitorScreen>),
-    Settings(Entity<SettingsScreen>),
+#[derive(Default)]
+struct EmbeddedCache {
+    sharing: Option<Entity<SharingScreen>>,
+    devices: Option<Entity<DevicesScreen>>,
+    activity: Option<Entity<AuditLogScreen>>,
+    breach: Option<Entity<BreachMonitorScreen>>,
+    settings: Option<Entity<SettingsScreen>>,
 }
 
 pub(super) struct Totp {
@@ -116,7 +117,7 @@ pub struct InstrumentShell {
     pub(super) confirm_delete: bool,
     pub(super) totp: Option<Totp>,
     _totp_task: Option<Task<()>>,
-    embedded: Option<Embedded>,
+    embedded: EmbeddedCache,
     modal: Option<Entity<AddItemModal>>,
     _modal_subscription: Option<Subscription>,
     pub(super) generator: Option<GenState>,
@@ -208,7 +209,7 @@ impl InstrumentShell {
             confirm_delete: false,
             totp: None,
             _totp_task: None,
-            embedded: None,
+            embedded: EmbeddedCache::default(),
             modal: None,
             _modal_subscription: None,
             generator: None,
@@ -276,6 +277,30 @@ impl InstrumentShell {
         .detach();
     }
 
+    fn reload_audit(&mut self, cx: &mut Context<Self>) {
+        let app_state = self.app_state.clone();
+        cx.spawn(async move |this, cx| {
+            let audit = cx
+                .background_spawn_guarded("instrument audit load", async move {
+                    let mut audit = vela_desktop_core::audit::load_audit_log(&app_state)
+                        .map(|log| log.entries)
+                        .unwrap_or_default();
+                    audit.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+                    audit.truncate(600);
+                    audit
+                })
+                .await;
+            if let Some(audit) = audit {
+                this.update(cx, |this, cx| {
+                    this.audit = audit;
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
     pub(super) fn query(&self, cx: &App) -> String {
         self.search.read(cx).as_str().trim().to_lowercase()
     }
@@ -311,46 +336,57 @@ impl InstrumentShell {
             // Stop the code timer and conceal secrets when leaving details.
             self.select(None, cx);
         }
-        self.embedded = match view {
-            View::Overview | View::Vault | View::Profile => None,
-            View::Sharing => Some(Embedded::Sharing(cx.new({
-                let s = self.app_state.clone();
-                move |cx| SharingScreen::new(s, cx)
-            }))),
-            View::Devices => Some(Embedded::Devices(cx.new({
-                let s = self.app_state.clone();
-                move |cx| DevicesScreen::new(s, cx)
-            }))),
-            View::Activity => Some(Embedded::Activity(cx.new({
-                let s = self.app_state.clone();
-                move |cx| AuditLogScreen::new(s, cx)
-            }))),
-            View::Breach => Some(Embedded::Breach(cx.new({
-                let s = self.app_state.clone();
-                move |cx| BreachMonitorScreen::new(s, cx)
-            }))),
-            View::Settings => {
-                let settings = cx.new({
+        match view {
+            View::Overview | View::Vault | View::Profile => {}
+            View::Sharing => {
+                if self.embedded.sharing.is_none() {
                     let s = self.app_state.clone();
-                    move |cx| SettingsScreen::new(s, cx)
-                });
-                let sub = cx.subscribe(&settings, |_, _, event, cx| match event {
-                    SettingsScreenEvent::ThemeChanged(id) => {
-                        cx.emit(AppShellEvent::ThemeChanged(*id))
-                    }
-                    SettingsScreenEvent::LanguageChanged(language) => {
-                        cx.emit(AppShellEvent::LanguageChanged(*language))
-                    }
-                    SettingsScreenEvent::SignedOut => cx.emit(AppShellEvent::Locked),
-                    SettingsScreenEvent::VaultDeleted => cx.emit(AppShellEvent::VaultDeleted),
-                });
-                self._subscriptions.push(sub);
-                Some(Embedded::Settings(settings))
+                    self.embedded.sharing = Some(cx.new(move |cx| SharingScreen::new(s, cx)));
+                }
+            }
+            View::Devices => {
+                if self.embedded.devices.is_none() {
+                    let s = self.app_state.clone();
+                    self.embedded.devices = Some(cx.new(move |cx| DevicesScreen::new(s, cx)));
+                }
+            }
+            View::Activity => {
+                let s = self.app_state.clone();
+                self.embedded.activity = Some(cx.new(move |cx| AuditLogScreen::new(s, cx)));
+            }
+            View::Breach => {
+                if self.embedded.breach.is_none() {
+                    let s = self.app_state.clone();
+                    self.embedded.breach = Some(cx.new(move |cx| BreachMonitorScreen::new(s, cx)));
+                }
+            }
+            View::Settings => {
+                if self.embedded.settings.is_none() {
+                    let s = self.app_state.clone();
+                    let settings = cx.new(move |cx| SettingsScreen::new(s, cx));
+                    let sub = cx.subscribe(&settings, |_, _, event, cx| match event {
+                        SettingsScreenEvent::ThemeChanged(id) => {
+                            cx.emit(AppShellEvent::ThemeChanged(*id))
+                        }
+                        SettingsScreenEvent::LanguageChanged(language) => {
+                            cx.emit(AppShellEvent::LanguageChanged(*language))
+                        }
+                        SettingsScreenEvent::SignedOut => cx.emit(AppShellEvent::Locked),
+                        SettingsScreenEvent::VaultDeleted => cx.emit(AppShellEvent::VaultDeleted),
+                    });
+                    self._subscriptions.push(sub);
+                    self.embedded.settings = Some(settings);
+                }
             }
         };
         if matches!(view, View::Overview) {
-            // The overview reads the audit log; keep it current.
-            self.reload(cx);
+            // The overview reads the audit log; refresh it without re-analyzing
+            // the entire vault if items are already loaded.
+            if self.loaded {
+                self.reload_audit(cx);
+            } else {
+                self.reload(cx);
+            }
         }
         cx.notify();
     }
@@ -569,7 +605,7 @@ impl InstrumentShell {
         }
         let id = item.id().to_string();
         self.set_view(View::Sharing, cx);
-        if let Some(Embedded::Sharing(sharing)) = &self.embedded {
+        if let Some(sharing) = &self.embedded.sharing {
             sharing.update(cx, |s, cx| s.open_share_modal_for_item(id, cx));
         }
     }
@@ -1208,7 +1244,7 @@ impl InstrumentShell {
                     pill("recovery-setup", tr(Key::RecoverySetUp), true, t).on_click(cx.listener(
                         |this, _, _, cx| {
                             this.set_view(View::Settings, cx);
-                            if let Some(Embedded::Settings(s)) = &this.embedded {
+                            if let Some(s) = &this.embedded.settings {
                                 s.update(cx, |s, cx| s.show_recovery(cx));
                             }
                         },
@@ -1218,13 +1254,38 @@ impl InstrumentShell {
     }
 
     fn render_embedded(&self, _t: &Tok) -> gpui::AnyElement {
-        let view: gpui::AnyElement = match &self.embedded {
-            Some(Embedded::Sharing(v)) => v.clone().into_any_element(),
-            Some(Embedded::Devices(v)) => v.clone().into_any_element(),
-            Some(Embedded::Activity(v)) => v.clone().into_any_element(),
-            Some(Embedded::Breach(v)) => v.clone().into_any_element(),
-            Some(Embedded::Settings(v)) => v.clone().into_any_element(),
-            None => div().into_any_element(),
+        let view: gpui::AnyElement = match self.view {
+            View::Sharing => self
+                .embedded
+                .sharing
+                .as_ref()
+                .map(|v| v.clone().into_any_element())
+                .unwrap_or_else(|| div().into_any_element()),
+            View::Devices => self
+                .embedded
+                .devices
+                .as_ref()
+                .map(|v| v.clone().into_any_element())
+                .unwrap_or_else(|| div().into_any_element()),
+            View::Activity => self
+                .embedded
+                .activity
+                .as_ref()
+                .map(|v| v.clone().into_any_element())
+                .unwrap_or_else(|| div().into_any_element()),
+            View::Breach => self
+                .embedded
+                .breach
+                .as_ref()
+                .map(|v| v.clone().into_any_element())
+                .unwrap_or_else(|| div().into_any_element()),
+            View::Settings => self
+                .embedded
+                .settings
+                .as_ref()
+                .map(|v| v.clone().into_any_element())
+                .unwrap_or_else(|| div().into_any_element()),
+            _ => div().into_any_element(),
         };
         div()
             .size_full()
@@ -1232,7 +1293,7 @@ impl InstrumentShell {
             .child(view)
             .with_animation(
                 anim_id("embedded", self.anim_gen),
-                stagger(0, 0, 260),
+                stagger(0, 0, 120),
                 |el, d| el.opacity(d).top(px(10. * (1. - d))),
             )
             .into_any_element()
