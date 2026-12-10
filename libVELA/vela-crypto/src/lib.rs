@@ -21,6 +21,7 @@ pub mod identity;
 pub mod kdf;
 pub mod kem;
 pub mod link;
+pub mod ml_dsa;
 pub mod oram;
 pub mod password_kdf;
 pub mod recovery;

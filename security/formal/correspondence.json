@@ -9,9 +9,9 @@
         "desktopVELA/vela-desktop-core/src/sharing.rs": "f9abad7b79de948bdfbdc3453636c3d2162d08880eaf34a132fe753834d3c3ba",
         "security/formal/m19c_share_sender_authentication.spthy": "7cb3e243ec013165a20fa9988ef65f5697cb71e564eb8853e8d6d0113f291935",
         "security/formal/m19c_share_v1_baseline.spthy": "5e42bb07a3c6bfddeb4467736edbab9c8d89d12f8795907dbdefdcf82fed9b57",
-        "desktopVELA/vela-desktop-core/src/lib.rs": "4305f0c38ec54ab9ac6ac88dc3afc047a0dc1af01401c7ff918cb3cba065cf2f",
+        "desktopVELA/vela-desktop-core/src/lib.rs": "94394163020f0484a22f5823797f48e05a67d900adad372dcadcca75f842009d",
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
-        "desktopVELA/Cargo.lock": "b150e3bfe73d8ba5caa184ae94eb6a4344bc6c504b1df8272285eebf1a9482c3"
+        "desktopVELA/Cargo.lock": "a20551e70a76098cf469f6c8b98ddefbe611335affb350f40d62b1107a7b7005"
       }
     },
     {
@@ -51,9 +51,9 @@
         "libVELA/vela-crypto/proofs/fstar/models/Alloc.String.fst": "ebb0c20ed7755594351ea238964573d1c0987427570839bf5a4cf11d5bc3864d",
         "desktopVELA/vela-desktop-core/src/sharing.rs": "f9abad7b79de948bdfbdc3453636c3d2162d08880eaf34a132fe753834d3c3ba",
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
-        "desktopVELA/vela-desktop-core/src/lib.rs": "4305f0c38ec54ab9ac6ac88dc3afc047a0dc1af01401c7ff918cb3cba065cf2f",
-        "desktopVELA/vela-desktop-core/Cargo.toml": "039c8926dee4dbdfc1669f03b3d864476e83f25d87a9b3fd211d4ef44e081c47",
-        "desktopVELA/Cargo.lock": "b150e3bfe73d8ba5caa184ae94eb6a4344bc6c504b1df8272285eebf1a9482c3",
+        "desktopVELA/vela-desktop-core/src/lib.rs": "94394163020f0484a22f5823797f48e05a67d900adad372dcadcca75f842009d",
+        "desktopVELA/vela-desktop-core/Cargo.toml": "ba5873c79ca09402f1f84b4594cb88b176f5d17d329f8c90049f6c5e0162c982",
+        "desktopVELA/Cargo.lock": "a20551e70a76098cf469f6c8b98ddefbe611335affb350f40d62b1107a7b7005",
         "security/formal/m28-trace-equivalence/M28TraceEquivalence.fst": "2e049ca0404d910891e88f33a144b3367204cb4b4130214123d01e197ca7b7a1",
         "security/formal/m28-trace-equivalence/README.md": "82efbc8111e9b22088f08f41266e82cb04ca5e45c26294c568d517cac0cfe8cd",
         "security/formal/m28-trace-equivalence/verify.sh": "7a9ab7652daf691fa3fc7220f7da6f0f47b308620e3a56fc885f8df13b10e958",

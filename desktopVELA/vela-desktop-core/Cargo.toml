@@ -75,10 +75,6 @@ zeroize = { version = "1", features = ["derive"] }
 # server, which depends on that crate and has no passkeys, does not carry an
 # ECDSA stack. See src/credential_key.rs.
 p256 = { version = "0.14", features = ["ecdsa", "getrandom"] }
-# ML-DSA-87 WebAuthn credential keys (COSE alg -50, RFC 9964). Same crate the
-# device-identity key uses in vela-crypto; offered only when a relying party
-# advertises it, with ES256 the universal fallback. See src/credential_key.rs.
-fips204 = "0.4"
 vela-crypto = { path = "../../libVELA/vela-crypto" }
 vela-import = { path = "../../libVELA/vela-import" }
 vela-core = { path = "../../libVELA/vela-core" }

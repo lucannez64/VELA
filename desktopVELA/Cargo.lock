@@ -10351,7 +10351,6 @@ dependencies = [
  "ctap-hid-fido2",
  "data-encoding",
  "directories",
- "fips204",
  "futures-util",
  "getrandom 0.2.17",
  "hex",

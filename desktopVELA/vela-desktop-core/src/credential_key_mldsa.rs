@@ -6,41 +6,36 @@
 //! credential is minted here **only** when a relying party advertises `-50` in
 //! `pubKeyCredParams`; otherwise [`crate::passkey`] falls back to ES256.
 //!
-//! Why ML-DSA-87 specifically: it is the level VELA already uses for its device
-//! identity key ([`vela_crypto::signing`]), so a VELA-controlled verifier gets
-//! the same post-quantum guarantee end to end. The primitive (`fips204`) is the
-//! same crate.
+//! The ML-DSA-87 primitive itself lives in [`vela_crypto::ml_dsa`] — vault
+//! signature primitives belong in `vela-crypto`, not a product crate
+//! (`security/formal/check-crate-boundaries.py`). This module holds only the
+//! WebAuthn-specific part: the seed-backed key handle and the COSE/CBOR
+//! encoding, neither of which is a cryptographic primitive.
 //!
-//! Storage mirrors the ES256 design: we persist a compact 32-byte seed (not the
-//! 4896-byte expanded private key). FIPS 204 `KeyGen(ξ)` is deterministic, so
-//! the seed regenerates the exact keypair on load.
+//! Storage mirrors the ES256 design: a compact 32-byte seed (FIPS 204 `KeyGen`
+//! is deterministic), not the expanded private key.
 //!
 //! Spec status: RFC 9964 pins the COSE algorithm id, the `AKP` key type and the
-//! `COSE_Key` encoding used below. The WebAuthn *binding* (how a `-50`
-//! credential appears in `pubKeyCredParams`, and the assertion signature
-//! wrapping) is still an early IETF draft (`draft-vitap-ml-dsa-webauthn`); we
-//! emit a bare ML-DSA signature over `authenticatorData ‖ clientDataHash` with
-//! an empty context, which is what a generic ML-DSA (FIPS 204) verifier
-//! expects. Revisit if the WebAuthn binding finalizes a context or wrapper.
+//! `COSE_Key` encoding below. The WebAuthn *binding* (how a `-50` credential
+//! appears in `pubKeyCredParams`, and any assertion-signature wrapping) is
+//! still an early IETF draft (`draft-vitap-ml-dsa-webauthn`); we emit a bare
+//! ML-DSA signature over `authenticatorData ‖ clientDataHash` with an empty
+//! context, which is what a generic FIPS 204 verifier expects. Revisit if the
+//! WebAuthn binding finalizes a context or wrapper.
 
-use fips204::ml_dsa_87;
-use fips204::traits::{KeyGen, SerDes, Signer, Verifier};
+use vela_crypto::ml_dsa;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::credential_key::COSE_ALG_ML_DSA_87;
 
 /// Length of the stored seed. FIPS 204 `KeyGen` takes a 32-byte ξ.
-pub const ML_DSA_SEED_LEN: usize = 32;
+pub const ML_DSA_SEED_LEN: usize = ml_dsa::ML_DSA_87_SEED_LEN;
 
-/// ML-DSA-87 public key length (FIPS 204). Matches `ml_dsa_87::PK_LEN`.
-pub const ML_DSA_PK_LEN: usize = ml_dsa_87::PK_LEN; // 2592
+/// ML-DSA-87 public key length (FIPS 204).
+pub const ML_DSA_PK_LEN: usize = ml_dsa::ML_DSA_87_PK_LEN; // 2592
 
-/// ML-DSA-87 signature length (FIPS 204). Matches `ml_dsa_87::SIG_LEN`.
-pub const ML_DSA_SIG_LEN: usize = ml_dsa_87::SIG_LEN; // 4627
-
-/// Empty signing context: a generic FIPS 204 verifier expects no context, and
-/// the WebAuthn binding has not (yet) defined one.
-const ML_DSA_CTX: &[u8] = b"";
+/// ML-DSA-87 signature length (FIPS 204).
+pub const ML_DSA_SIG_LEN: usize = ml_dsa::ML_DSA_87_SIG_LEN; // 4627
 
 /// A single credential's ML-DSA-87 private key, held as its 32-byte seed.
 ///
@@ -80,26 +75,19 @@ impl MlDsaCredentialKey {
         self.seed
     }
 
-    fn keypair(&self) -> (ml_dsa_87::PublicKey, ml_dsa_87::PrivateKey) {
-        ml_dsa_87::KG::keygen_from_seed(&self.seed)
-    }
-
     /// Sign `message` and return the raw ML-DSA-87 signature.
     ///
     /// Unlike ES256 (ASN.1 DER), ML-DSA signatures are a fixed-length byte
     /// string carried verbatim.
     pub fn sign(&self, message: &[u8]) -> Result<Vec<u8>, String> {
-        let (_pk, sk) = self.keypair();
-        let sig: [u8; ML_DSA_SIG_LEN] = sk
-            .try_sign(message, ML_DSA_CTX)
-            .map_err(|e| format!("ML-DSA signing failed: {e}"))?;
-        Ok(sig.to_vec())
+        ml_dsa::sign_from_seed(&self.seed, message)
+            .map(|sig| sig.to_vec())
+            .map_err(|e| format!("ML-DSA signing failed: {e}"))
     }
 
     /// This credential's public key, CBOR-encoded as a COSE_Key (AKP).
     pub fn public_key_cose(&self) -> Vec<u8> {
-        let (pk, _sk) = self.keypair();
-        cose_key_ml_dsa_87(&pk.into_bytes())
+        cose_key_ml_dsa_87(&ml_dsa::public_key_from_seed(&self.seed))
     }
 }
 
@@ -136,19 +124,18 @@ pub fn verify(cose_public_key: &[u8], message: &[u8], signature: &[u8]) -> Resul
     let sig_arr: [u8; ML_DSA_SIG_LEN] = signature
         .try_into()
         .map_err(|_| format!("ML-DSA signature must be {ML_DSA_SIG_LEN} bytes"))?;
-    Ok(pk.verify(message, &sig_arr, ML_DSA_CTX))
+    ml_dsa::verify(&pk, message, &sig_arr).map_err(|e| format!("ML-DSA verify: {e}"))
 }
 
 /// Pull the public key back out of the fixed AKP COSE_Key layout written above.
-fn parse_cose_key_ml_dsa_87(cose: &[u8]) -> Result<ml_dsa_87::PublicKey, String> {
+fn parse_cose_key_ml_dsa_87(cose: &[u8]) -> Result<[u8; ML_DSA_PK_LEN], String> {
     let header = [0xA3u8, 0x01, 0x07, 0x03, 0x38, 0x31, 0x20, 0x59, 0x0A, 0x20];
     if cose.len() != header.len() + ML_DSA_PK_LEN || cose[..header.len()] != header {
         return Err("not an ML-DSA-87 AKP COSE_Key in the layout this module writes".to_string());
     }
-    let mut pk_arr = [0u8; ML_DSA_PK_LEN];
-    pk_arr.copy_from_slice(&cose[header.len()..]);
-    ml_dsa_87::PublicKey::try_from_bytes(pk_arr)
-        .map_err(|e| format!("ML-DSA public key decode: {e}"))
+    let mut pk = [0u8; ML_DSA_PK_LEN];
+    pk.copy_from_slice(&cose[header.len()..]);
+    Ok(pk)
 }
 
 impl Zeroize for MlDsaCredentialKey {
