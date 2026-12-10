@@ -33,7 +33,16 @@ codesign --verify --deep --strict "$app"
 RUST_LOG=info "$app/Contents/MacOS/vela-desktop" --demo >"$output/startup.log" 2>&1 &
 app_pid=$!
 trap 'kill "$app_pid" 2>/dev/null || true' EXIT
-sleep 15
+for _ in $(seq 1 30); do
+  if ! kill -0 "$app_pid" 2>/dev/null; then
+    break
+  fi
+  if grep -q 'GPUI main window opened' "$output/startup.log" 2>/dev/null; then
+    sleep 1
+    break
+  fi
+  sleep 0.5
+done
 if ! kill -0 "$app_pid" 2>/dev/null; then
   cat "$output/startup.log"
   echo 'GPUI exited before the smoke check.' >&2
