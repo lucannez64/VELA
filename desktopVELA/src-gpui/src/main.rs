@@ -27,6 +27,8 @@ mod i18n;
 mod clipboard;
 mod favicon_ui;
 mod fonts;
+mod gpui_elements;
+mod gpui_tokio;
 mod host;
 mod layout;
 mod modal;
@@ -644,23 +646,21 @@ fn main() {
         let app_state_for_ipc = app_state.clone();
         let app_state_for_quick_search = app_state.clone();
         let app_state = app_state.clone();
-        let window_handle = cx
-            .open_window(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    window_min_size: Some(size(px(360.), px(480.))),
-                    titlebar: Some(TitlebarOptions {
-                        title: Some(if demo_mode {t(Key::DemoWindowTitle)} else {"VELA"}.into()),
-                        appears_transparent: true,
-                        traffic_light_position: None,
-                    }),
-                    window_decorations: Some(WindowDecorations::Client),
-                    is_movable: true,
-                    ..Default::default()
-                },
-                move |_, cx| cx.new(|cx| RootView::new(app_state, demo_mode, cx)),
-            )
-            .expect("failed to open main window");
+        let open_main_window = cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_min_size: Some(size(px(360.), px(480.))),
+                titlebar: Some(TitlebarOptions {
+                    title: Some(if demo_mode {t(Key::DemoWindowTitle)} else {"VELA"}.into()),
+                    appears_transparent: true,
+                    traffic_light_position: None,
+                }),
+                window_decorations: Some(WindowDecorations::Client),
+                is_movable: true,
+                ..Default::default()
+            },
+            move |_, cx| cx.new(|cx| RootView::new(app_state, demo_mode, cx)),
+        );
 
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
@@ -669,10 +669,17 @@ fn main() {
         })
         .detach();
 
-        tracing::info!("GPUI main window opened");
-
         // Demo profiles never register IPC, shortcuts, a tray or account watchdog.
-        if demo_mode { return; }
+        if demo_mode {
+            cx.spawn(async move |_cx| {
+                open_main_window
+                    .await
+                    .expect("failed to open main window");
+                tracing::info!("GPUI main window opened");
+            })
+            .detach();
+            return;
+        }
 
         // System tray: registers a real StatusNotifierItem over D-Bus (see
         // tray.rs's module doc for why the async-io-backed `.spawn().await`
@@ -785,65 +792,74 @@ fn main() {
         // old 200 ms poll added up to 200 ms to the quick-search shortcut and
         // every tray action.
         cx.spawn(async move |cx| {
-            while let Some(cmd) = tray_rx.next().await {
-                match cmd {
-                    tray::TrayCommand::Activate => {
-                        window_handle
-                            .update(cx, |_, window, _| window.activate_window())
-                            .ok();
-                    }
-                    tray::TrayCommand::SyncFinished { message, kind } => {
-                        cx.update(|cx| toast::show(cx, message, kind));
-                    }
-                    tray::TrayCommand::Locked => {
-                        cx.update(|cx| {
-                            clipboard::clear(cx);
-                            toast::show(cx, t(Key::SessionLocked), toast::ToastKind::Info);
-                        });
-                    }
-                    tray::TrayCommand::Quit => {
-                        cx.update(|cx| cx.quit());
-                    }
-                }
-            }
-        })
-        .detach();
-        cx.spawn(async move |cx| {
-            while let Some(cmd) = host_rx.next().await {
-                match cmd {
-                    host::HostCommand::FocusMainWindow => {
-                        window_handle
-                            .update(cx, |_, window, _| window.activate_window())
-                            .ok();
-                    }
-                    host::HostCommand::OpenQuickSearch => {
-                        cx.update(|cx| {
-                            quick_search::toggle(cx, app_state_for_quick_search.clone())
-                        });
-                    }
-                    host::HostCommand::VaultItemsChanged => {
-                        cx.update(host::notify_vault_items_changed);
-                    }
-                    host::HostCommand::ShowToast(message) => {
-                        cx.update(|cx| {
-                            toast::show(cx, message, toast::ToastKind::Info);
-                        });
-                    }
-                    host::HostCommand::ConfirmPresence {
-                        title,
-                        prompt,
-                        reply,
-                    } => {
-                        cx.update(|cx| {
-                            cx.set_global(host::PresencePromptGlobal(Some(host::PresencePrompt {
-                                title,
-                                prompt,
-                                reply,
-                            })));
-                        });
+            let window_handle = open_main_window
+                .await
+                .expect("failed to open main window");
+            tracing::info!("GPUI main window opened");
+            cx.spawn(async move |cx| {
+                while let Some(cmd) = tray_rx.next().await {
+                    match cmd {
+                        tray::TrayCommand::Activate => {
+                            window_handle
+                                .update(cx, |_, window, _| window.activate_window())
+                                .ok();
+                        }
+                        tray::TrayCommand::SyncFinished { message, kind } => {
+                            cx.update(|cx| toast::show(cx, message, kind));
+                        }
+                        tray::TrayCommand::Locked => {
+                            cx.update(|cx| {
+                                clipboard::clear(cx);
+                                toast::show(cx, t(Key::SessionLocked), toast::ToastKind::Info);
+                            });
+                        }
+                        tray::TrayCommand::Quit => {
+                            cx.update(|cx| cx.quit());
+                        }
                     }
                 }
-            }
+            })
+            .detach();
+            cx.spawn(async move |cx| {
+                while let Some(cmd) = host_rx.next().await {
+                    match cmd {
+                        host::HostCommand::FocusMainWindow => {
+                            window_handle
+                                .update(cx, |_, window, _| window.activate_window())
+                                .ok();
+                        }
+                        host::HostCommand::OpenQuickSearch => {
+                            cx.update(|cx| {
+                                quick_search::toggle(cx, app_state_for_quick_search.clone())
+                            });
+                        }
+                        host::HostCommand::VaultItemsChanged => {
+                            cx.update(host::notify_vault_items_changed);
+                        }
+                        host::HostCommand::ShowToast(message) => {
+                            cx.update(|cx| {
+                                toast::show(cx, message, toast::ToastKind::Info);
+                            });
+                        }
+                        host::HostCommand::ConfirmPresence {
+                            title,
+                            prompt,
+                            reply,
+                        } => {
+                            cx.update(|cx| {
+                                cx.set_global(host::PresencePromptGlobal(Some(
+                                    host::PresencePrompt {
+                                        title,
+                                        prompt,
+                                        reply,
+                                    },
+                                )));
+                            });
+                        }
+                    }
+                }
+            })
+            .detach();
         })
         .detach();
     });

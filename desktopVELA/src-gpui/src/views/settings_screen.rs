@@ -35,7 +35,7 @@ use gpui::{
     div, prelude::*, px, Context, EventEmitter, IntoElement, MouseButton, Render, SharedString,
     Task, Window,
 };
-use gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
 
 use vela_desktop_core::commands::settings::{get_settings, update_settings};
 use vela_desktop_core::settings::Settings;
@@ -364,7 +364,7 @@ impl SettingsScreen {
             // run via gpui_tokio's bridge onto the actual tokio runtime, not
             // `cx.background_spawn` (a separate thread pool that never
             // entered that runtime and panics on real reactor I/O).
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::webauthn::register_security_key(&app_state, pin).await
             })
             .await;
@@ -624,7 +624,7 @@ impl SettingsScreen {
     /// Real, but purely local — reads `sync_meta.json`'s mtime and decrypts
     /// the local conflicts store. No network I/O, so plain `background_spawn`
     /// is fine here (unlike `sync_now`, which must go through
-    /// `gpui_tokio::Tokio::spawn`).
+    /// `crate::gpui_tokio::Tokio::spawn`).
     fn load_sync_status(app_state: &Arc<AppState>, cx: &mut Context<Self>) {
         let app_state = app_state.clone();
         cx.spawn(async move |this, cx| {
@@ -656,7 +656,7 @@ impl SettingsScreen {
             // run via gpui_tokio's bridge onto the actual tokio runtime, not
             // `cx.background_spawn` (a separate thread pool that never
             // entered that runtime and panics on real reactor I/O).
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::sync::trigger_sync(&app_state).await
             })
             .await;
@@ -757,7 +757,7 @@ impl SettingsScreen {
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
             let item_id = conflict.item_id.clone();
-            let result: Result<(), String> = gpui_tokio::Tokio::spawn(cx, async move {
+            let result: Result<(), String> = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 match action {
                     ConflictAction::KeepLocal => {
                         vela_desktop_core::commands::vault::update_item(
@@ -1345,7 +1345,7 @@ impl SettingsScreen {
         cx.spawn(async move |this, cx| {
             // Network-bound rotation — must run on the real tokio runtime via
             // gpui_tokio's bridge (same reason as `delete_vault` above).
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::rekey::rotate_vault_keys(&app_state).await
             })
             .await;
@@ -1405,7 +1405,7 @@ impl SettingsScreen {
             // gpui_tokio's bridge onto the actual tokio runtime, not
             // `cx.background_spawn` (a separate thread pool that never
             // entered that runtime and panics on real reactor I/O).
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::session::reset_vault(
                     &app_state,
                     Some("DELETE".to_string()),

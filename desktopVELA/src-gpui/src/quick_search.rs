@@ -22,7 +22,7 @@ use gpui::{
     Global, IntoElement, KeyDownEvent, MouseButton, Render, SharedString, TitlebarOptions, Window,
     WindowBounds, WindowDecorations, WindowHandle, WindowOptions,
 };
-use gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
 
 use vela_desktop_core::commands::vault::search_items;
 use vela_desktop_core::vault::{ItemType, VaultItem};
@@ -63,30 +63,35 @@ pub fn toggle(cx: &mut App, app_state: Arc<AppState>) {
     }
 
     let bounds = Bounds::centered(None, size(px(640.), px(440.)), cx);
-    let handle = cx.open_window(
-        WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some(t(Key::QuickSearchTitle).into()),
-                appears_transparent: true,
-                traffic_light_position: None,
-            }),
-            window_decorations: Some(WindowDecorations::Client),
-            is_movable: true,
-            ..Default::default()
-        },
-        |window, cx| cx.new(|cx| QuickSearch::new(app_state, window, cx)),
-    );
+    cx.spawn(async move |cx| {
+        let handle = cx
+            .open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some(t(Key::QuickSearchTitle).into()),
+                        appears_transparent: true,
+                        traffic_light_position: None,
+                    }),
+                    window_decorations: Some(WindowDecorations::Client),
+                    is_movable: true,
+                    ..Default::default()
+                },
+                |window, cx| cx.new(|cx| QuickSearch::new(app_state, window, cx)),
+            )
+            .await;
 
-    match handle {
-        Ok(handle) => {
-            handle
-                .update(cx, |_, window, _| window.activate_window())
-                .ok();
-            cx.set_global(QuickSearchWindowHandle(Some(handle)));
+        match handle {
+            Ok(handle) => {
+                handle
+                    .update(cx, |_, window, _| window.activate_window())
+                    .ok();
+                let _ = cx.update(|cx| cx.set_global(QuickSearchWindowHandle(Some(handle))));
+            }
+            Err(e) => tracing::warn!("Failed to open quick-search window: {e}"),
         }
-        Err(e) => tracing::warn!("Failed to open quick-search window: {e}"),
-    }
+    })
+    .detach();
 }
 
 pub struct QuickSearch {

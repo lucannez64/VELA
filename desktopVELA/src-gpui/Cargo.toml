@@ -9,11 +9,12 @@ license = "MIT"
 description = "Passwordless, zero-knowledge password vault."
 
 [dependencies]
-gpui = { path = "../vendor/gpui-ce/crates/gpui" }
-# macOS otherwise selects NoopTextSystem and opens a window without text.
-gpui_platform = { path = "../vendor/gpui-ce/crates/gpui_platform", features = ["font-kit"] }
-gpui_tokio = { path = "../vendor/gpui-ce/crates/gpui_tokio" }
-gpui_elements = { path = "../vendor/gpui-ce/crates/gpui_elements" }
+gpui = "0.3.0"
+# macOS otherwise selects NoopTextSystem and opens a window without text;
+# Linux needs wayland/x11 features enabled on gpui_platform.
+gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
+unicode-segmentation = "1"
+smallvec = "1"
 vela-desktop-core = { path = "../vela-desktop-core", features = ["browser-login", "http3"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread"] }
@@ -134,5 +135,5 @@ resources = [
 installMode = "perMachine"
 
 [dev-dependencies]
-gpui = { path = "../vendor/gpui-ce/crates/gpui", features = ["test-support"] }
+gpui = { version = "0.3.0", features = ["test-support"] }
 tempfile = "3"

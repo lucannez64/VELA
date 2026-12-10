@@ -11,7 +11,7 @@ use gpui::{
     Hsla, IntoElement, MouseButton, Render, SharedString, Subscription, Task,
     UniformListScrollHandle, Window,
 };
-use gpui_elements::editable_text::{text_input, EditableTextState, StringStorage, TextChanged};
+use crate::gpui_elements::editable_text::{text_input, EditableTextState, StringStorage, TextChanged};
 use vela_desktop_core::audit::AuditEntry;
 use vela_desktop_core::recovery::RecoveryStatus;
 use vela_desktop_core::vault::VaultItem;
@@ -544,7 +544,7 @@ impl InstrumentShell {
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
             // On tokio for the share push — see `ItemDetail::toggle_favorite`.
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::vault::update_item(&app_state, updated).await
             })
             .await

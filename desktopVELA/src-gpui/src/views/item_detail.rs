@@ -270,7 +270,7 @@ impl ItemDetail {
             // On tokio, not `background_spawn`: an edit of a shared item hands
             // the share push to `tokio::spawn`, which needs the runtime. A
             // panic still comes back as an error (`JoinError`), not a crash.
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::vault::update_item(&app_state, updated).await
             })
             .await

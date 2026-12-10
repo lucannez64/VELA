@@ -45,7 +45,7 @@ pub fn start<T: 'static>(app_state: Arc<AppState>, cx: &mut Context<'_, T>) -> T
         // vault event stream pulls other devices' writes. Runs on Tokio via
         // the gpui bridge; the returned Task aborts it when this scheduler
         // task is dropped (i.e. when the app locks).
-        let _live_sync = gpui_tokio::Tokio::spawn(cx, {
+        let _live_sync = crate::gpui_tokio::Tokio::spawn(cx, {
             let app_state = app_state.clone();
             async move {
                 vela_desktop_core::sync::run_live_sync(app_state).await;
@@ -89,7 +89,7 @@ async fn run_sync(app_state: &Arc<AppState>, cx: &AsyncApp, why: &'static str) {
     // Real network I/O (chunk upload/download, server auth) — must run on
     // the tokio runtime via gpui_tokio's bridge, exactly like
     // `SettingsScreen::sync_now`, never on `cx.background_spawn`'s pool.
-    let result = gpui_tokio::Tokio::spawn(cx, {
+    let result = crate::gpui_tokio::Tokio::spawn(cx, {
         let app_state = app_state.clone();
         async move { vela_desktop_core::sync::trigger_sync(&app_state).await }
     })

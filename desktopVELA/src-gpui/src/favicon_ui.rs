@@ -2,7 +2,7 @@
 //! and `ItemDetail`'s header icon. Calls the real
 //! `vela_desktop_core::favicon::fetch_favicon` (same DuckDuckGo-then-direct-
 //! site-then-HTML-discovery chain, SSRF-guarded, the shipped app uses) via
-//! `gpui_tokio::Tokio::spawn` — real network I/O must run on tokio's own
+//! `crate::gpui_tokio::Tokio::spawn` — real network I/O must run on tokio's own
 //! worker threads (entered into our tokio runtime), not gpui's
 //! `background_executor()`, which is a separate thread pool that never
 //! entered that runtime and panics the instant it tries real reactor I/O.
@@ -112,7 +112,7 @@ pub fn cached_or_fetch(
             let url = url.to_string();
             let cache = favicon_cache.clone();
             app.spawn(async move |cx| {
-                let result = gpui_tokio::Tokio::spawn(
+                let result = crate::gpui_tokio::Tokio::spawn(
                     cx,
                     vela_desktop_core::favicon::fetch_favicon(url.clone()),
                 )

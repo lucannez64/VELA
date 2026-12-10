@@ -18,7 +18,7 @@ use gpui::{
     div, img, prelude::*, px, Context, Image, ImageSource, IntoElement, MouseButton, Render,
     SharedString, Task, Window,
 };
-use gpui_elements::editable_text::{text_area, EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{text_area, EditableTextState, StringStorage};
 
 use vela_desktop_core::api::WebSessionInfo;
 use vela_desktop_core::commands::devices::{get_devices, Device, DeviceType};
@@ -179,7 +179,7 @@ impl DevicesScreen {
         let mode = self.web_access_mode;
         let ttl_secs = self.web_access_ttl_secs;
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::web_session::grant_web_session(
                     &app_state,
                     &code,
@@ -273,7 +273,7 @@ impl DevicesScreen {
 
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::devices::generate_enrollment_code(&app_state).await
             })
             .await;
@@ -328,7 +328,7 @@ impl DevicesScreen {
 
         let app_state = self.app_state.clone();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::devices::revoke_device(&app_state, &device_id).await
             })
             .await;
@@ -363,7 +363,7 @@ impl DevicesScreen {
             // `cx.background_spawn` (a separate thread pool that never
             // entered that runtime and panics on real reactor I/O).
             let result =
-                gpui_tokio::Tokio::spawn(cx, async move { get_devices(&app_state).await }).await;
+                crate::gpui_tokio::Tokio::spawn(cx, async move { get_devices(&app_state).await }).await;
             this.update(cx, |this, cx| {
                 match result {
                     Ok(Ok(devices)) => this.devices = Some(devices),
@@ -383,7 +383,7 @@ impl DevicesScreen {
         let app_state = app_state.clone();
         cx.spawn(async move |this, cx| {
             let result =
-                gpui_tokio::Tokio::spawn(cx, async move { list_web_sessions(&app_state).await })
+                crate::gpui_tokio::Tokio::spawn(cx, async move { list_web_sessions(&app_state).await })
                     .await;
             this.update(cx, |this, cx| {
                 if let Ok(Ok(sessions)) = result {
@@ -1226,7 +1226,7 @@ fn web_session_row(
                     let app_state = this.app_state.clone();
                     let session_id = id.clone();
                     cx.spawn(async move |this, cx| {
-                        let result = gpui_tokio::Tokio::spawn(cx, async move {
+                        let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                             vela_desktop_core::commands::web_session::revoke_web_session(
                                 &app_state,
                                 &session_id,

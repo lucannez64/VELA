@@ -11,7 +11,7 @@ use gpui::{
     div, prelude::*, px, Context, Entity, EventEmitter, IntoElement, MouseButton, Render,
     SharedString, Window,
 };
-use gpui_elements::editable_text::{text_area, EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{text_area, EditableTextState, StringStorage};
 
 use vela_desktop_core::commands::vault::add_item;
 use vela_desktop_core::vault::{VaultItem, VaultMeta};
@@ -345,7 +345,7 @@ impl AddItemModal {
         let app_state = self.app_state.clone();
         let is_edit = self.editing.is_some();
         cx.spawn(async move |this, cx| {
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 if is_edit {
                     vela_desktop_core::commands::vault::update_item(&app_state, item)
                         .await
@@ -1003,9 +1003,9 @@ mod modal_tests {
         for (width, height) in [(1440., 900.), (945., 1025.), (390., 620.)] {
             cx.simulate_resize(size(px(width), px(height)));
             cx.run_until_parked();
-            // GPUI element animations use wall time, unlike executor timers.
-            // Let the 220 ms entrance finish before checking settled geometry.
-            std::thread::sleep(std::time::Duration::from_millis(250));
+            // Advance the deterministic test clock so the 220 ms drawer entrance
+            // finishes before checking settled geometry.
+            cx.executor().advance_clock(std::time::Duration::from_millis(500));
             cx.update(|window, _| window.refresh());
             cx.run_until_parked();
             let card = ui::bounds(cx, "add-item-card");

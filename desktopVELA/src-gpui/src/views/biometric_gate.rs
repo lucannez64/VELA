@@ -23,7 +23,7 @@ use gpui::{
     div, img, prelude::*, px, Context, EventEmitter, Focusable, ImageSource, IntoElement,
     MouseButton, ObjectFit, Render, SharedString, Task, Window,
 };
-use gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
 
 use vela_desktop_core::biometric::BiometricProvider;
 use vela_desktop_core::commands::session;
@@ -157,7 +157,7 @@ impl BiometricGate {
             // bridge onto the actual tokio runtime, not `cx.background_spawn`
             // (a separate thread pool that never entered that runtime and
             // panics on real reactor I/O).
-            let result = gpui_tokio::Tokio::spawn(cx, async move {
+            let result = crate::gpui_tokio::Tokio::spawn(cx, async move {
                 vela_desktop_core::commands::session::reset_vault(
                     &app_state,
                     Some(confirm_text),

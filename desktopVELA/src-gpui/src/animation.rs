@@ -25,9 +25,10 @@
 //! needed, gpui's own GPU-composited paint pipeline already handles the
 //! actual drawing efficiently).
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::ops::Deref;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use gpui::{ease_in_out, App, AppContext, Context, Hsla, Lerp, Rgba, Task, Window};
+use gpui::{ease_in_out, App, Context, Entity, Hsla, Rgba, Task, Window};
 
 /// Tick interval for continuous pulse/ping animations. 10fps is smooth
 /// enough for a slow decorative breathing/ping effect and far cheaper than
@@ -70,7 +71,14 @@ pub fn ping_progress(period_secs: f32) -> f32 {
 pub fn lerp_hsla(from: Hsla, to: Hsla, t: f32) -> Hsla {
     let from: Rgba = from.into();
     let to: Rgba = to.into();
-    from.lerp(&to, t).into()
+    let t = t.clamp(0.0, 1.0);
+    Rgba {
+        r: from.r + (to.r - from.r) * t,
+        g: from.g + (to.g - from.g) * t,
+        b: from.b + (to.b - from.b) * t,
+        a: from.a + (to.a - from.a) * t,
+    }
+    .into()
 }
 
 /// Spawns the perf-conscious notify-loop described above. Callers store the
@@ -116,33 +124,85 @@ pub fn spawn_pulse_ticker_when<T: 'static>(
     })
 }
 
-/// Smooth hover color transition — the real gpui `Transition` primitive
-/// (ease-in-out, 150ms), not a manual lerp loop. Returns the transition
-/// handle; callers `.evaluate(window, cx)` it for this frame's value and
-/// clone it into an `.on_hover(...)` callback to drive the next one:
-///
-/// ```ignore
-/// let hover_t = animation::hover_transition("my-button", window, cx);
-/// let t = *hover_t.evaluate(window, cx);
-/// let bg = base.lerp(&hover_bg, t);
-/// div().bg(bg).on_hover({
-///     let hover_t = hover_t.clone();
-///     move |is_hovered, _window, cx| {
-///         hover_t.update(cx, |v, cx| { *v = *is_hovered as u8 as f32; cx.notify(); });
-///     }
-/// })
-/// ```
-///
-/// Takes `cx: &mut App` directly (not `Context<T>`) so it also works inside
-/// `uniform_list`'s per-row callback, which only hands out `&mut Window` +
-/// `&mut App` — a plain `&mut Context<T>` coerces to this via `DerefMut`
-/// at every other call site, so nothing else needs to change.
+/// Evaluated scalar returned by [`HoverTransition::evaluate`], dereferencing to `f32`.
+#[derive(Clone, Copy)]
+pub struct EvaluatedFloat(f32);
+
+impl Deref for EvaluatedFloat {
+    type Target = f32;
+    fn deref(&self) -> &f32 {
+        &self.0
+    }
+}
+
+pub struct HoverTransitionState {
+    start: f32,
+    goal: f32,
+    current: f32,
+    changed_at: Instant,
+    duration: Duration,
+}
+
+/// Smooth hover transition handle backed by `window.use_keyed_state` and
+/// `window.request_animation_frame()` (only requests frames while actively
+/// interpolating, settling to 0 repaints once complete).
+#[derive(Clone)]
+pub struct HoverTransition {
+    state: Entity<HoverTransitionState>,
+}
+
+impl HoverTransition {
+    pub fn evaluate(&self, window: &mut Window, cx: &mut App) -> EvaluatedFloat {
+        let value = self.state.update(cx, |s, _| {
+            let elapsed = s.changed_at.elapsed();
+            if elapsed >= s.duration || (s.goal - s.start).abs() < f32::EPSILON {
+                s.current = s.goal;
+                s.start = s.goal;
+                s.goal
+            } else {
+                let raw = (elapsed.as_secs_f32() / s.duration.as_secs_f32()).clamp(0.0, 1.0);
+                let eased = ease_in_out(raw);
+                s.current = s.start + (s.goal - s.start) * eased;
+                window.request_animation_frame();
+                s.current
+            }
+        });
+        EvaluatedFloat(value)
+    }
+
+    pub fn update<R>(
+        &self,
+        cx: &mut App,
+        f: impl FnOnce(&mut f32, &mut Context<HoverTransitionState>) -> R,
+    ) -> R {
+        self.state.update(cx, |s, cx| {
+            let prev_goal = s.goal;
+            let mut next_goal = prev_goal;
+            let res = f(&mut next_goal, cx);
+            if (next_goal - prev_goal).abs() >= f32::EPSILON {
+                s.start = s.current;
+                s.goal = next_goal;
+                s.changed_at = Instant::now();
+            }
+            res
+        })
+    }
+}
+
+/// Smooth hover color transition (ease-in-out, 150ms). Returns a handle whose
+/// `.evaluate(window, cx)` yields the current `0..=1` progress and whose
+/// `.update(cx, |v, cx| ...)` drives goal changes from `.on_hover(...)`.
 pub fn hover_transition(
     id: impl Into<gpui::ElementId>,
     window: &mut Window,
     cx: &mut App,
-) -> gpui::Transition<f32> {
-    window
-        .use_keyed_transition(id, cx, std::time::Duration::from_millis(150), |_, _| 0_f32)
-        .with_easing(ease_in_out)
+) -> HoverTransition {
+    let state = window.use_keyed_state(id, cx, |_, _| HoverTransitionState {
+        start: 0.0,
+        goal: 0.0,
+        current: 0.0,
+        changed_at: Instant::now(),
+        duration: Duration::from_millis(150),
+    });
+    HoverTransition { state }
 }

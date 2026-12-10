@@ -27,7 +27,7 @@ use gpui::{
     div, list, prelude::*, px, Context, EventEmitter, IntoElement, ListAlignment, ListState,
     MouseButton, Render, SharedString, Window,
 };
-use gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
+use crate::gpui_elements::editable_text::{text_input, EditableTextState, StringStorage};
 
 use vela_desktop_core::commands::vault::{get_items_arc, get_vault_health, VaultHealth};
 use vela_desktop_core::vault::{ItemType, VaultItem};
