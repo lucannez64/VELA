@@ -132,7 +132,7 @@ export const en = {
   'richEditor.removeField': 'Remove field',
   'richEditor.addCustomField': 'Add custom field',
   'richEditor.additionalSites': 'Additional sites',
-  'richEditor.additionalSitesHint': 'Stored with this login. Autofill continues to use the primary URL until alternate-site approval is supported.',
+  'richEditor.additionalSitesHint': 'Matched by autofill using each site’s rule (origin or exact URL).',
   'richEditor.additionalUrlAria': 'Additional URL {index}',
   'richEditor.urlMatchAria': 'URL {index} match rule',
   'richEditor.match.origin': 'Origin',

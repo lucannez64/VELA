@@ -132,7 +132,7 @@ export const fr: Record<TranslationKey, string> = {
   'richEditor.removeField': 'Supprimer le champ',
   'richEditor.addCustomField': 'Ajouter un champ personnalisé',
   'richEditor.additionalSites': 'Sites supplémentaires',
-  'richEditor.additionalSitesHint': 'Stocké avec cet identifiant. Le remplissage automatique continue d’utiliser l’URL principale jusqu’à ce que l’approbation des sites alternatifs soit prise en charge.',
+  'richEditor.additionalSitesHint': 'Utilisés par le remplissage automatique selon la règle de chaque site (origine ou URL exacte).',
   'richEditor.additionalUrlAria': 'URL supplémentaire {index}',
   'richEditor.urlMatchAria': 'Règle de correspondance de l’URL {index}',
   'richEditor.match.origin': 'Origine',
