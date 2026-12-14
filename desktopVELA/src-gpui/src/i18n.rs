@@ -649,7 +649,7 @@ keys! {
     RemoveField => ("Remove field", "Supprimer le champ"),
     AddCustomField => ("Add custom field", "Ajouter un champ personnalisé"),
     AdditionalSites => ("Additional sites", "Sites supplémentaires"),
-    AdditionalSitesHint => ("Stored with this login. Autofill currently uses the primary URL.", "Stocké avec cet identifiant. Le remplissage automatique utilise actuellement l’URL principale."),
+    AdditionalSitesHint => ("Matched by autofill using each site’s rule (origin or exact URL).", "Utilisés par le remplissage automatique selon la règle de chaque site (origine ou URL exacte)."),
     UnsupportedUrlPreserved => ("Unsupported URL rule preserved", "Règle d’URL non prise en charge conservée"),
     HttpsUrl => ("HTTPS URL", "URL HTTPS"),
     MatchPrefix => ("Match: {mode}", "Correspondance\u{a0}: {mode}"),

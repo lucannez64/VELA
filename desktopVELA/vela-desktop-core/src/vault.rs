@@ -1282,12 +1282,20 @@ impl VaultStore {
         // public-suffix lookup for every entry in the vault, on a path the
         // autofill bridge hits for each page load.
         let query = DomainQuery::new(base_domain);
+        let additional_query = vela_core_rich::AdditionalUrl::parse_query_url(base_domain);
 
         self.items
             .iter()
             .filter(|item| {
                 item.item_type() == ItemType::Login
-                    && item.url().is_some_and(|url| query.matches(url))
+                    && (item.url().is_some_and(|url| query.matches(url))
+                        || additional_query.as_ref().is_some_and(|q| {
+                            item.meta()
+                                .rich
+                                .additional_urls
+                                .as_deref()
+                                .is_some_and(|urls| urls.iter().any(|u| u.matches_parsed(q)))
+                        }))
             })
             .collect()
     }
@@ -1395,8 +1403,7 @@ impl DomainQuery {
 
 /// The shape the URL-matching tests are written against; real callers build a
 /// `DomainQuery` once and reuse it across the vault.
-#[cfg(test)]
-fn urls_match(current_url: &str, stored_url: &str) -> bool {
+pub(crate) fn urls_match(current_url: &str, stored_url: &str) -> bool {
     DomainQuery::new(current_url).matches(stored_url)
 }
 

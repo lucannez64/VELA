@@ -582,11 +582,19 @@ impl VaultStore {
         // public-suffix lookup for every entry in the vault, on the path
         // autofill hits for each page load.
         let query = DomainQuery::new(base_domain);
+        let additional_query = vela_core_rich::AdditionalUrl::parse_query_url(base_domain);
         self.items
             .iter()
             .filter(|item| {
                 item.item_type() == ItemType::Login
-                    && item.url().is_some_and(|url| query.matches(url))
+                    && (item.url().is_some_and(|url| query.matches(url))
+                        || additional_query.as_ref().is_some_and(|q| {
+                            item.meta()
+                                .rich
+                                .additional_urls
+                                .as_deref()
+                                .is_some_and(|urls| urls.iter().any(|u| u.matches_parsed(q)))
+                        }))
             })
             .collect()
     }
@@ -946,6 +954,84 @@ mod tests {
         assert_eq!(store.search_by_domain("evil.github.io").len(), 0);
         assert_eq!(store.search_by_domain("login.example.co.uk").len(), 1);
         assert_eq!(store.search_by_domain("attacker.co.uk").len(), 0);
+    }
+
+    #[test]
+    fn domain_search_matches_additional_urls_by_origin_and_exact() {
+        let mut store = VaultStore::new();
+        let mut item = login("1", "https://primary.example.com", "alice");
+        if let VaultItem::Login { meta, .. } = &mut item {
+            meta.rich.additional_urls = Some(vec![
+                vela_core_rich::AdditionalUrl {
+                    id: uuid::Uuid::new_v4(),
+                    url: "https://server-1.taild94bbc.ts.net".into(),
+                    match_mode: vela_core_rich::UrlMatch::Origin,
+                    extra: Default::default(),
+                },
+                vela_core_rich::AdditionalUrl {
+                    id: uuid::Uuid::new_v4(),
+                    url: "https://exact.example.test/auth/login?flow=web#frag".into(),
+                    match_mode: vela_core_rich::UrlMatch::Exact,
+                    extra: Default::default(),
+                },
+                vela_core_rich::AdditionalUrl {
+                    id: uuid::Uuid::new_v4(),
+                    url: "https://unknown.example.test".into(),
+                    match_mode: vela_core_rich::UrlMatch::Unknown("regex".into()),
+                    extra: Default::default(),
+                },
+            ]);
+        }
+        store.add_item(item);
+
+        // Origin match: same scheme, host, effective port (any path/query/fragment).
+        assert_eq!(
+            store.search_by_domain("https://server-1.taild94bbc.ts.net/login").len(),
+            1
+        );
+        assert_eq!(
+            store.search_by_domain("https://server-1.taild94bbc.ts.net:443/app?a=1").len(),
+            1
+        );
+        // Reject HTTP, wrong port, subdomain, and bare hostname without verified HTTPS.
+        assert_eq!(
+            store.search_by_domain("http://server-1.taild94bbc.ts.net/login").len(),
+            0
+        );
+        assert_eq!(
+            store.search_by_domain("https://server-1.taild94bbc.ts.net:8443/login").len(),
+            0
+        );
+        assert_eq!(
+            store.search_by_domain("https://sub.server-1.taild94bbc.ts.net/").len(),
+            0
+        );
+        assert_eq!(store.search_by_domain("server-1.taild94bbc.ts.net").len(), 0);
+
+        // Exact match: normalized URL without fragment.
+        assert_eq!(
+            store.search_by_domain("https://exact.example.test/auth/login?flow=web").len(),
+            1
+        );
+        assert_eq!(
+            store.search_by_domain("https://exact.example.test:443/auth/login?flow=web#other").len(),
+            1
+        );
+        assert_eq!(
+            store.search_by_domain("https://exact.example.test/auth/login").len(),
+            0
+        );
+        assert_eq!(
+            store.search_by_domain("https://exact.example.test/other").len(),
+            0
+        );
+        assert_eq!(
+            store.search_by_domain("http://exact.example.test/auth/login?flow=web").len(),
+            0
+        );
+
+        // Unknown match mode fails closed.
+        assert_eq!(store.search_by_domain("https://unknown.example.test/").len(), 0);
     }
 
     #[test]

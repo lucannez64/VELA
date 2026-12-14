@@ -989,7 +989,7 @@ pub mod server {
                 .collect()
         } else {
             vault
-                .search_by_domain(&base_domain)
+                .search_by_domain(&url)
                 .into_iter()
                 .cloned()
                 .collect()
@@ -1123,9 +1123,12 @@ pub mod server {
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
-        let base_domain = extract_base_domain(
-            message.payload.get("url").and_then(|v| v.as_str()).unwrap_or(""),
-        );
+        let url = message
+            .payload
+            .get("url")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let base_domain = extract_base_domain(url);
         let state = host.state();
 
         {
@@ -1135,7 +1138,7 @@ pub mod server {
             }
         }
 
-        // Match by domain first, exactly like `handle_autofill_request`: an id
+        // Match by URL first, exactly like `handle_autofill_request`: an id
         // alone must not let a caller pull a code for a login that belongs to
         // another site.
         let secret = if base_domain.is_empty() {
@@ -1143,7 +1146,7 @@ pub mod server {
         } else {
             let vault = state.vault.read();
             vault
-                .search_by_domain(&base_domain)
+                .search_by_domain(url)
                 .into_iter()
                 .find(|item| item.id() == item_id)
                 .and_then(|item| match item {
@@ -1385,9 +1388,19 @@ pub mod server {
             return save_response(false, None, Some("Item not found".to_string()));
         };
 
+        let matched_additional_only = !item_url.is_empty()
+            && !crate::vault::urls_match(&url, item_url)
+            && meta
+                .rich
+                .additional_urls
+                .as_deref()
+                .is_some_and(|urls| urls.iter().any(|u| u.matches_url(&url)));
+
         *item_pass = password;
         *item_username = username;
-        *item_url = url;
+        if !matched_additional_only {
+            *item_url = url;
+        }
         meta.name = effective_name;
         meta.updated_at = now;
         meta.last_modified_device = device_id.map(|s| s.to_string());
@@ -2284,6 +2297,140 @@ pub mod server {
             assert_eq!(items.len(), 1);
             assert_eq!(items[0]["username"], "alice");
             assert!(items[0].get("password").is_none(), "passive autofill must not leak passwords");
+        }
+
+        #[tokio::test]
+        async fn autofill_totp_and_update_support_additional_urls() {
+            let (_dir, mock) = MockHost::new(true);
+            {
+                let now = chrono::Utc::now();
+                let mut rich = vela_core::rich_items::RichItemData::default();
+                rich.additional_urls = Some(vec![
+                    vela_core::rich_items::AdditionalUrl {
+                        id: uuid::Uuid::new_v4(),
+                        url: "https://server-1.taild94bbc.ts.net".into(),
+                        match_mode: vela_core::rich_items::UrlMatch::Origin,
+                        extra: Default::default(),
+                    },
+                    vela_core::rich_items::AdditionalUrl {
+                        id: uuid::Uuid::new_v4(),
+                        url: "https://exact.example.test/login".into(),
+                        match_mode: vela_core::rich_items::UrlMatch::Exact,
+                        extra: Default::default(),
+                    },
+                ]);
+                mock.state.vault.write().add_item(VaultItem::Login {
+                    meta: VaultMeta {
+                        rich,
+                        id: "alt-1".into(),
+                        name: "Homelab".into(),
+                        notes: None,
+                        created_at: now,
+                        updated_at: now,
+                        last_modified_device: None,
+                        favorite: false,
+                        shared: false,
+                        share_recipient: None,
+                    },
+                    url: "https://primary.example.com".into(),
+                    username: "admin".into(),
+                    pass: "old-pass".into(),
+                    totp: Some("JBSWY3DPEHPK3PXP".into()),
+                    app_ids: Vec::new(),
+                    credential_change_needs_reauth: None,
+                    allow_second_factor_downgrade: None,
+                });
+            }
+            let host: Arc<dyn Host> = mock.clone();
+            let peer = test_peer();
+
+            // Origin additional URL matches passive & explicit autofill.
+            let resp = process_message(
+                message(
+                    IpcMessageType::AutofillRequest,
+                    serde_json::json!({ "domain": "https://server-1.taild94bbc.ts.net/signin", "user_initiated": false }),
+                    "cap",
+                ),
+                &host,
+                &peer,
+            )
+            .await;
+            assert_eq!(resp.payload["items"].as_array().unwrap().len(), 1);
+            assert_eq!(resp.payload["items"][0]["id"], "alt-1");
+
+            // HTTP downgrade on additional URL is rejected.
+            let resp = process_message(
+                message(
+                    IpcMessageType::AutofillRequest,
+                    serde_json::json!({ "domain": "http://server-1.taild94bbc.ts.net/signin", "user_initiated": false }),
+                    "cap",
+                ),
+                &host,
+                &peer,
+            )
+            .await;
+            assert_eq!(resp.payload["items"].as_array().unwrap().len(), 0);
+
+            // Exact additional URL matches /login but not /other.
+            let resp = process_message(
+                message(
+                    IpcMessageType::AutofillRequest,
+                    serde_json::json!({ "domain": "https://exact.example.test/login", "user_initiated": false }),
+                    "cap",
+                ),
+                &host,
+                &peer,
+            )
+            .await;
+            assert_eq!(resp.payload["items"].as_array().unwrap().len(), 1);
+
+            let resp = process_message(
+                message(
+                    IpcMessageType::AutofillRequest,
+                    serde_json::json!({ "domain": "https://exact.example.test/other", "user_initiated": false }),
+                    "cap",
+                ),
+                &host,
+                &peer,
+            )
+            .await;
+            assert_eq!(resp.payload["items"].as_array().unwrap().len(), 0);
+
+            // TOTP release also matches the additional URL.
+            let resp = process_message(
+                message(
+                    IpcMessageType::TotpCode,
+                    serde_json::json!({ "item_id": "alt-1", "url": "https://server-1.taild94bbc.ts.net/otp" }),
+                    "cap",
+                ),
+                &host,
+                &peer,
+            )
+            .await;
+            assert_eq!(resp.payload["success"], true);
+            assert!(resp.payload["code"].as_str().is_some_and(|c| c.len() == 6));
+
+            // Password update from an additional URL preserves the primary URL.
+            let resp = process_message(
+                message(
+                    IpcMessageType::SaveCredentials,
+                    serde_json::json!({
+                        "item_id": "alt-1",
+                        "username": "admin",
+                        "password": "new-pass",
+                        "url": "https://server-1.taild94bbc.ts.net"
+                    }),
+                    "cap",
+                ),
+                &host,
+                &peer,
+            )
+            .await;
+            assert_eq!(resp.payload["success"], true);
+            let vault = mock.state.vault.read();
+            let updated = vault.get_item("alt-1").unwrap();
+            assert_eq!(updated.url(), Some("https://primary.example.com"));
+            assert_eq!(updated.password(), Some("new-pass"));
         }
 
         /// Cards are not scoped to a domain: a card request returns every card

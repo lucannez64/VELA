@@ -391,19 +391,13 @@ async function handleGetLogins(data, sender, sendResponse) {
       sendResponse({ success: false, error: auth.error, logins: [] });
       return;
     }
-    const { url } = data;
-    const domain = getHttpDomain(url);
-    if (!domain) {
-      sendResponse({ success: false, ignored: true, logins: [] });
-      return;
-    }
     // Honor the caller's userInitiated flag (default passive). A passive
     // request (page-load / form-detection dropdown) must NOT receive
     // passwords — the desktop returns metadata-only until the user explicitly
     // picks an entry, at which point the content script re-requests with
     // userInitiated=true. Mirrors handleGetAvailableLogins.
     const userInitiated = data.userInitiated === true;
-    const response = await requestLogins(domain, userInitiated);
+    const response = await requestLogins(auth.url, userInitiated);
 
     if (response && response.success && Array.isArray(response.logins)) {
       const logins = await Promise.all(
@@ -432,14 +426,8 @@ async function handleGetAvailableLogins(data, sender, sendResponse) {
       sendResponse({ success: false, error: auth.error, logins: [] });
       return;
     }
-    const { url } = data;
     const userInitiated = data.userInitiated === true;
-    const domain = getHttpDomain(url);
-    if (!domain) {
-      sendResponse({ success: false, ignored: true, logins: [] });
-      return;
-    }
-    const response = await requestLogins(domain, userInitiated);
+    const response = await requestLogins(auth.url, userInitiated);
 
     if (response && response.success && Array.isArray(response.logins)) {
       const logins = await Promise.all(
@@ -1096,7 +1084,11 @@ async function authorizeCredentialRequest(data, sender) {
     if (sender.url && !sameHttpDomain(sender.url, requestedUrl)) {
       return { ok: false, error: t("bg_senderUrlMismatch") };
     }
-    return { ok: true, tabId: active.id };
+    const trustedUrl = stripUrlFragment(subFrame ? sender.url : (sender.url || active.url));
+    if (!trustedUrl) {
+      return { ok: false, error: t("bg_unsupportedUrl") };
+    }
+    return { ok: true, tabId: active.id, url: trustedUrl };
   }
 
   if (!sameHttpDomain(active.url, requestedUrl)) {
@@ -1107,7 +1099,22 @@ async function authorizeCredentialRequest(data, sender) {
   if (!sender?.url?.startsWith(extensionOrigin)) {
     return { ok: false, error: t("bg_credentialRequestsRequire") };
   }
-  return { ok: true, tabId: active.id };
+  const trustedUrl = stripUrlFragment(active.url);
+  if (!trustedUrl) {
+    return { ok: false, error: t("bg_unsupportedUrl") };
+  }
+  return { ok: true, tabId: active.id, url: trustedUrl };
+}
+
+function stripUrlFragment(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    parsed.hash = "";
+    return parsed.href;
+  } catch (_) {
+    return null;
+  }
 }
 
 function sameHttpDomain(left, right) {
@@ -1180,8 +1187,18 @@ async function handleTriggerAutofillWithLogin(data, sender, sendResponse) {
 
   if (!tabId) { sendResponse({ success: false, error: t("bg_noTabFound") }); return; }
   if (active?.url && login.url && !sameHttpDomain(active.url, login.url)) {
-    sendResponse({ success: false, error: t("bg_loginDoesNotMatchTab") });
-    return;
+    const trustedUrl = stripUrlFragment(active.url);
+    const verified = trustedUrl ? await requestLogins(trustedUrl, false) : null;
+    const allowed = !!(
+      verified
+      && verified.success
+      && Array.isArray(verified.logins)
+      && verified.logins.some((item) => String(item.id) === String(login.id))
+    );
+    if (!allowed) {
+      sendResponse({ success: false, error: t("bg_loginDoesNotMatchTab") });
+      return;
+    }
   }
   if (sender?.tab && sender.frameId !== undefined && sender.frameId !== 0) {
     sendResponse({ success: false, error: t("bg_autofillTopFrame") });
@@ -1479,7 +1496,7 @@ async function handleGetTotpCode(data, sender, sendResponse) {
       action: "getTotpCode",
       itemId: data.loginId,
       item_id: data.loginId,
-      url: data.url,
+      url: auth.url,
     });
     sendResponse(response || { success: false });
   } catch (error) {

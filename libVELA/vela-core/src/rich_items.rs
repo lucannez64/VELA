@@ -290,7 +290,7 @@ impl Drop for AdditionalUrl {
 }
 
 impl AdditionalUrl {
-    /// This validates storage only. It never authorizes a credential release.
+    /// Validate an additional URL for storage.
     /// HTTP alternates are deferred until a scoped development policy exists.
     pub fn validate_for_write(&self) -> Result<()> {
         valid_id(self.id)?;
@@ -314,6 +314,62 @@ impl AdditionalUrl {
             ));
         }
         Ok(())
+    }
+
+    /// Parse a candidate page URL for matching against [`AdditionalUrl`] entries.
+    /// Only HTTPS URLs with a host and no embedded credentials are eligible.
+    pub fn parse_query_url(query_url: &str) -> Option<url::Url> {
+        let parsed = url::Url::parse(query_url.trim()).ok()?;
+        if parsed.scheme() != "https"
+            || parsed.host_str().is_none()
+            || !parsed.username().is_empty()
+            || parsed.password().is_some()
+        {
+            return None;
+        }
+        Some(parsed)
+    }
+
+    /// Match this additional URL against a pre-parsed HTTPS query URL from
+    /// [`Self::parse_query_url`]. Unknown match modes fail closed.
+    pub fn matches_parsed(&self, query: &url::Url) -> bool {
+        if query.scheme() != "https"
+            || query.host_str().is_none()
+            || !query.username().is_empty()
+            || query.password().is_some()
+        {
+            return false;
+        }
+        if self.url.trim() != self.url {
+            return false;
+        }
+        let Ok(stored) = url::Url::parse(&self.url) else {
+            return false;
+        };
+        if stored.scheme() != "https"
+            || stored.host_str().is_none()
+            || !stored.username().is_empty()
+            || stored.password().is_some()
+        {
+            return false;
+        }
+        match self.match_mode {
+            UrlMatch::Origin => {
+                let query_origin = query.origin();
+                query_origin.is_tuple() && query_origin == stored.origin()
+            }
+            UrlMatch::Exact => {
+                let query_no_frag = query.as_str().split('#').next().unwrap_or(query.as_str());
+                let stored_no_frag = stored.as_str().split('#').next().unwrap_or(stored.as_str());
+                query_no_frag == stored_no_frag
+            }
+            UrlMatch::Unknown(_) => false,
+        }
+    }
+
+    /// Match this additional URL against a raw query URL string.
+    pub fn matches_url(&self, query_url: &str) -> bool {
+        Self::parse_query_url(query_url).is_some_and(|query| self.matches_parsed(&query))
     }
 }
 
