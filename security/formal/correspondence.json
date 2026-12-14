@@ -11,7 +11,7 @@
         "security/formal/m19c_share_v1_baseline.spthy": "5e42bb07a3c6bfddeb4467736edbab9c8d89d12f8795907dbdefdcf82fed9b57",
         "desktopVELA/vela-desktop-core/src/lib.rs": "94394163020f0484a22f5823797f48e05a67d900adad372dcadcca75f842009d",
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
-        "desktopVELA/Cargo.lock": "a20551e70a76098cf469f6c8b98ddefbe611335affb350f40d62b1107a7b7005"
+        "desktopVELA/Cargo.lock": "21d125b0b4451bc9c039e047c59e51a00566cd0eefc61848133dc9c2618b0e98"
       }
     },
     {
@@ -53,7 +53,7 @@
         "desktopVELA/vela-desktop-core/src/store.rs": "74a0e241304e4afd059d9189ef5526462dd2c2918749bd777b175aaaa20e2042",
         "desktopVELA/vela-desktop-core/src/lib.rs": "94394163020f0484a22f5823797f48e05a67d900adad372dcadcca75f842009d",
         "desktopVELA/vela-desktop-core/Cargo.toml": "ba5873c79ca09402f1f84b4594cb88b176f5d17d329f8c90049f6c5e0162c982",
-        "desktopVELA/Cargo.lock": "a20551e70a76098cf469f6c8b98ddefbe611335affb350f40d62b1107a7b7005",
+        "desktopVELA/Cargo.lock": "21d125b0b4451bc9c039e047c59e51a00566cd0eefc61848133dc9c2618b0e98",
         "security/formal/m28-trace-equivalence/M28TraceEquivalence.fst": "2e049ca0404d910891e88f33a144b3367204cb4b4130214123d01e197ca7b7a1",
         "security/formal/m28-trace-equivalence/README.md": "82efbc8111e9b22088f08f41266e82cb04ca5e45c26294c568d517cac0cfe8cd",
         "security/formal/m28-trace-equivalence/verify.sh": "7a9ab7652daf691fa3fc7220f7da6f0f47b308620e3a56fc885f8df13b10e958",
@@ -260,7 +260,7 @@
         "iosVELA/Sources/AccountViewModel.swift": "f0fb8c605cd4629d1d25ceeeaa3aafaddf90092c2afe24ca9aa284e4241b9ed8",
         "iosVELA/Sources/VaultViewModel.swift": "9cde6fcf12d8a9128937f365b976384fbda8e415aedd5561a6275a9ea0f4ce97",
         "iosVELA/Tests/Phase4Tests.swift": "01d4e994f04ef5500fda0859c5c9030079bae4d2a14d56b560e5a87ffac11d36",
-        "libVELA/vela-android-bridge/Cargo.lock": "e46eaef7f29195820e6251ea450cdb1b0155ae11f52d1c6adff00c31b2f7f7ca",
+        "libVELA/vela-android-bridge/Cargo.lock": "8bbd34fd9f56f3c3f63e174fd62defbecf8a31ce0a5bae7effaa7a751dc97122",
         "libVELA/vela-android-bridge/Cargo.toml": "318e966ddea78ee2f82a949daa8ed9337816f479ea128320a11670d873de2f8f",
         "libVELA/vela-android-bridge/src/lib.rs": "5b25f1dbbff3290234f57b0ca833e049e566ebdc0801884bb43831180cbec96b",
         "libVELA/vela-apple-bridge/Cargo.lock": "e27007d879189ae3e76567fc321357d5009d4c6ead66195ecc9050006da39471",
